@@ -4536,6 +4536,9 @@ def api_chat():
     if not texto:
         texto = (f'Disculpa, no pude responder eso por aquí. Escríbenos por WhatsApp al '
                  f'{SITE_PHONE_DISPLAY} y con gusto te ayudamos.')
+    if data.get('formato') != 'negritas':
+        # Página vieja (abierta antes de un despliegue): no sabe mostrar **negritas**, se quitan
+        texto = texto.replace('**', '')
     return jsonify({'reply': texto, 'appointment_created': cita_ok})
 
 

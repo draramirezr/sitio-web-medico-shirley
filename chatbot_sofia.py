@@ -10,7 +10,7 @@ Variables de entorno:
 import json
 import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 import contenido_sitio
 
@@ -187,7 +187,81 @@ _RE_CONFIRMA_CITA = re.compile(
 _RE_HORA = re.compile(r'\b\d{1,2}(:\d{2})?\s*(a|p)\.?\s*m\b\.?', re.IGNORECASE)
 
 
-def revisar_respuesta(texto, usadas):
+_DIAS = {'lunes': 0, 'martes': 1, 'miercoles': 2, 'miércoles': 2, 'jueves': 3,
+          'viernes': 4, 'sabado': 5, 'sábado': 5, 'domingo': 6}
+_MESES = {'enero': 1, 'febrero': 2, 'marzo': 3, 'abril': 4, 'mayo': 5, 'junio': 6, 'julio': 7,
+          'agosto': 8, 'septiembre': 9, 'setiembre': 9, 'octubre': 10, 'noviembre': 11, 'diciembre': 12}
+_RE_TOKENS = re.compile(
+    r'(?P<rango>\bde\s+\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s*m\b\.?)?\s+a\s+\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s*m\b\.?)?)'
+    r'|(?P<fechames>\b(?P<dnum>\d{1,2})\s+de\s+(?P<mes>' + '|'.join(_MESES) + r')\b)'
+    r'|(?P<dia>\b(?:' + '|'.join(_DIAS) + r'|hoy|mañana|manana)\b)'
+    r'|(?P<hora>\b(?P<h>\d{1,2}):(?P<m>\d{2})\b(?:\s*(?P<ap>[ap])\.?\s*m\b\.?)?)',
+    re.IGNORECASE)
+
+
+def verificar_horas(texto, libres, hoy):
+    """Comprueba que cada hora escrita esté libre en el día del que se habla.
+    libres: {date: set('HH:MM')} con lo que devolvió consultar_horarios en esta petición.
+    Devuelve la lista de errores (vacía si todo cuadra)."""
+    if not libres:
+        return []
+    from datetime import timedelta
+    errores = []
+    dias_ctx = None          # fechas de las que se está hablando ahora
+    pendientes = []          # horas sin a. m./p. m. esperando la siguiente que lo tenga
+
+    def candidatos_24h(h, m, ap):
+        if ap:
+            return [f"{(h % 12) + (12 if ap.lower() == 'p' else 0):02d}:{m:02d}"]
+        return [f"{h % 12:02d}:{m:02d}", f"{(h % 12) + 12:02d}:{m:02d}"]
+
+    def chequear(h, m, ap, ctx):
+        fechas = ctx if ctx else list(libres)
+        opciones = candidatos_24h(h, m, ap)
+        if not any(o in libres.get(f, set()) for f in fechas for o in opciones):
+            etiqueta = f"{h}:{m:02d}" + (f" {ap.lower()}. m." if ap else '')
+            errores.append(etiqueta)
+
+    def cerrar_pendientes(ap):
+        for h, m, ctx in pendientes:
+            chequear(h, m, ap, ctx)
+        pendientes.clear()
+
+    for t in _RE_TOKENS.finditer(texto or ''):
+        if t.group('rango'):
+            continue  # "de 3:30 a 6:00 p. m." es el horario general, no una hora ofrecida
+        if t.group('fechames'):
+            cerrar_pendientes(None)
+            dnum, mes = int(t.group('dnum')), _MESES[t.group('mes').lower()]
+            dias_ctx = [f for f in libres if f.day == dnum and f.month == mes] or dias_ctx
+        elif t.group('dia'):
+            cerrar_pendientes(None)
+            palabra = t.group('dia').lower()
+            if palabra == 'hoy':
+                dias_ctx = [hoy]
+            elif palabra in ('mañana', 'manana'):
+                dias_ctx = [hoy + timedelta(days=1)]
+            else:
+                dias_ctx = [f for f in libres if f.weekday() == _DIAS[palabra]] or None
+        else:
+            h, m, ap = int(t.group('h')), int(t.group('m')), t.group('ap')
+            if ap:
+                pendientes.append((h, m, dias_ctx))
+                cerrar_pendientes(ap)
+            else:
+                pendientes.append((h, m, dias_ctx))
+    cerrar_pendientes(None)
+    return errores
+
+
+def describir_libres(libres):
+    dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+    return '; '.join(
+        f"{dias[f.weekday()]} {f.day}: " + ', '.join(hora_12(h) for h in sorted(hs))
+        for f, hs in sorted(libres.items()))
+
+
+def revisar_respuesta(texto, usadas, libres=None, hoy=None):
     """Devuelve una corrección si la respuesta afirma algo que no salió de la agenda real
     en ESTA petición; None si está bien. No depende de que el modelo siga las reglas."""
     if _RE_CONFIRMA_CITA.search(texto or '') and 'registrar_cita' not in usadas:
@@ -199,6 +273,13 @@ def revisar_respuesta(texto, usadas):
         return ("Corrección del sistema: tu última respuesta mencionaba horas sin haber llamado a "
                 "consultar_horarios en este turno. No se envió al paciente. Las horas libres cambian: "
                 "llama ahora a consultar_horarios y usa solo las horas que devuelva.")
+    if libres and 'registrar_cita' not in usadas:
+        malas = verificar_horas(texto, libres, hoy)
+        if malas:
+            return ("Corrección del sistema: tu última respuesta ofrecía horas que NO están libres en ese "
+                    f"día ({', '.join(malas)}). No se envió al paciente. Horas libres reales por día: "
+                    f"{describir_libres(libres)}. Reescribe la respuesta usando exactamente estas horas, "
+                    "cada una con su día correcto.")
     return None
 
 
@@ -244,6 +325,7 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
     messages = list(historial)
     cita_ok = False
     usadas = set()        # herramientas que respondieron bien en ESTA petición
+    libres = {}           # {date: set('HH:MM')} según consultar_horarios en ESTA petición
     correcciones = 0
 
     for _ in range(MAX_TOOL_ROUNDS + MAX_CORRECCIONES + 1):
@@ -263,7 +345,7 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
 
         if resp.stop_reason != 'tool_use':
             texto = '\n'.join(b.text for b in resp.content if b.type == 'text').strip()
-            problema = revisar_respuesta(texto, usadas)
+            problema = revisar_respuesta(texto, usadas, libres, ahora_rd.date())
             if problema:
                 # La respuesta no se envía: se pide otra respetando la agenda real.
                 print(f"⚠️ Sofía: respuesta descartada ({problema[:40]}…)")
@@ -287,6 +369,12 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
                 if b.name == 'consultar_horarios':
                     out = consultar_horarios(args.get('desde', ''))
                     usadas.add('consultar_horarios')
+                    for d in out.get('dias', []):
+                        try:
+                            f = date.fromisoformat(d['fecha'])
+                        except (KeyError, ValueError):
+                            continue
+                        libres.setdefault(f, set()).update(x['hora'] for x in d.get('horas_libres', []))
                 elif b.name == 'registrar_cita':
                     out = registrar_cita(args)
                     if out.get('ok'):

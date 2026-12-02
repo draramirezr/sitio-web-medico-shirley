@@ -2794,7 +2794,10 @@
                     if (!Array.isArray(items) || items.length === 0) return;
                     messagesEl.innerHTML = '';
                     items.forEach(it => {
-                        addMessage(it.role === 'user' ? 'user' : 'bot', null, it.html);
+                        const isUser = it.role === 'user';
+                        // Mensajes guardados por una versión vieja con **negritas** sin convertir
+                        const html = isUser ? it.html : (it.html || '').replace(/\*\*([^*<\n]{1,120})\*\*/g, '<strong>$1</strong>');
+                        addMessage(isUser ? 'user' : 'bot', null, html);
                     });
                 } catch (_) {}
             };
@@ -3990,7 +3993,7 @@
                     const res = await fetch('/api/chat', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ messages: history })
+                        body: JSON.stringify({ messages: history, formato: 'negritas' })
                     });
                     const data = await res.json().catch(() => ({}));
                     removeTyping();
