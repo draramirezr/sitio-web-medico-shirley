@@ -2099,6 +2099,25 @@
             const LAST_ACTIVITY_KEY = 'shirley_chatbot_last_activity_v1';
             const CONTEXT_KEY = 'shirley_chatbot_context_v1';
             const STATS_KEY = 'shirley_chatbot_stats_v1';
+            const AI_HISTORY_KEY = 'shirley_sofia_history_v1';
+
+            // Sofía (IA). Si la API falla, se apaga y sigue el bot de respuestas fijas.
+            let AI_ON = {{ 'true' if chatbot_ia else 'false' }};
+            let aiBusy = false;
+            const getAiHistory = () => {
+                try {
+                    const h = JSON.parse(localStorage.getItem(AI_HISTORY_KEY) || '[]');
+                    return Array.isArray(h) ? h : [];
+                } catch (_) { return []; }
+            };
+            const setAiHistory = (h) => {
+                try { localStorage.setItem(AI_HISTORY_KEY, JSON.stringify((h || []).slice(-30))); } catch (_) {}
+            };
+            const sofiaGreeting = () => {
+                const h = new Date().getHours();
+                const saludo = h < 12 ? 'Buenos días' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
+                return `${saludo} 😊 Soy Sofía, la asistente virtual del consultorio de la Dra. Shirley. ¿Cómo te llamas?`;
+            };
 
             const normalize = (s) => (s || '')
                 .toString()
@@ -2443,6 +2462,13 @@
 
             const showWelcomeIfEmpty = () => {
                 if (messagesEl.childElementCount > 0) return;
+                if (AI_ON) {
+                    const greet = sofiaGreeting();
+                    setAiHistory([{ role: 'assistant', content: greet }]);
+                    addMessage('bot', greet);
+                    setLastActivity();
+                    return;
+                }
                 const ctx = getContext();
                 if (!ctx.name) {
                     setFlow({ mode: 'onboarding', step: 'name', data: {} });
@@ -2645,6 +2671,7 @@
                     localStorage.removeItem(STORAGE_KEY);
                     localStorage.removeItem(FLOW_KEY);
                     localStorage.removeItem(SCHEDULE_PROMPT_KEY);
+                    localStorage.removeItem(AI_HISTORY_KEY);
                 } catch (_) {}
                 setContext({ name, pregnant: false, symptoms: [], interestedInAppointment: false, lastIntent: null, awaitingFaqOffer: false, messagesSinceCTA: 0, lastCTAMs: 0 });
                 showWelcomeIfEmpty();
@@ -3264,6 +3291,7 @@
             // Reactivación suave si hay inactividad con el panel abierto.
             window.setInterval(() => {
                 if (!panel.classList.contains('is-open')) return;
+                if (AI_ON) return; // Sofía no necesita el recordatorio con botones del bot fijo
                 const last = (() => {
                     try { return parseInt(localStorage.getItem(LAST_ACTIVITY_KEY) || '0', 10) || 0; } catch (_) { return 0; }
                 })();
@@ -3788,10 +3816,55 @@
                 }
             });
 
+            const sendToSofia = async (text) => {
+                const trimmed = (text || '').trim();
+                if (!trimmed || aiBusy) return;
+                aiBusy = true;
+                addMessage('user', trimmed);
+                saveHistory();
+                setLastActivity();
+                const history = getAiHistory();
+                history.push({ role: 'user', content: trimmed });
+                setAiHistory(history);
+                addTyping();
+                try {
+                    const res = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ messages: history })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    removeTyping();
+                    if (res.status === 429) {
+                        addMessage('bot', 'Dame un momento, estoy recibiendo muchos mensajes. Inténtalo de nuevo en un minuto, por favor.');
+                    } else if (!res.ok || !data.reply) {
+                        throw new Error('sofia_' + res.status);
+                    } else {
+                        history.push({ role: 'assistant', content: data.reply });
+                        setAiHistory(history);
+                        addMessage('bot', data.reply);
+                    }
+                    saveHistory();
+                    setLastActivity();
+                } catch (_) {
+                    // IA no disponible: seguir con el bot de respuestas fijas sin perder el mensaje
+                    removeTyping();
+                    AI_ON = false;
+                    messagesEl.lastElementChild && messagesEl.lastElementChild.classList.contains('user') && messagesEl.lastElementChild.remove();
+                    send(trimmed);
+                } finally {
+                    aiBusy = false;
+                }
+            };
+
             form.addEventListener('submit', (e) => {
                 e.preventDefault();
                 const value = input.value;
                 input.value = '';
+                if (AI_ON) {
+                    sendToSofia(value);
+                    return;
+                }
                 const flow = getFlow();
                 if (flow && flow.mode === 'onboarding' && flow.step === 'name') {
                     const rawName = (value || '').trim();

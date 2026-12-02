@@ -42,7 +42,7 @@
             <div class="p-3 mb-3" style="background:#F8F4F5;border-radius:10px;">
                 <p class="mb-1"><strong>{{ appointment.first_name }} {{ appointment.last_name }}</strong></p>
                 <p class="mb-1 text-muted small">{{ appointment.appointment_date or appointment.emergency_datetime }} {% if appointment.appointment_time %}· {{ appointment.appointment_time }}{% endif %}</p>
-                <p class="mb-0 text-muted small">{{ appointment.appointment_type }}</p>
+                <p class="mb-0 text-muted small">{{ appointment.appointment_type or 'Consulta' }}</p>
             </div>
             {% endif %}
             <a href="{{ url_for('admin_appointments') }}" class="btn" style="background:#8B5A6B;color:#fff;">Ver citas en el panel</a>
@@ -61,7 +61,7 @@
             <div class="p-3 mb-4" style="background:#F8F4F5;border-radius:10px;">
                 <p class="mb-1 text-muted small">Fecha: {{ appointment.appointment_date or appointment.emergency_datetime }}</p>
                 {% if appointment.appointment_time %}<p class="mb-1 text-muted small">Hora: {{ appointment.appointment_time }}</p>{% endif %}
-                <p class="mb-0 text-muted small">Tipo: {{ appointment.appointment_type }}</p>
+                <p class="mb-0 text-muted small">Tipo: {{ appointment.appointment_type or 'Consulta' }}</p>
                 <p class="mb-0 text-muted small mt-2">Estado actual: {{ appointment.status }}</p>
             </div>
             <form method="POST" class="d-flex flex-wrap gap-2">

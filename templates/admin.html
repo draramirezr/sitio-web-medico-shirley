@@ -663,7 +663,7 @@
                             </div>
                             <div class="col-md-6 mb-2">
                                 <strong><i class="fas fa-stethoscope me-2"></i>Tipo:</strong><br>
-                                {{ appointment['appointment_type'] }}
+                                {{ appointment['appointment_type'] or 'Consulta' }}
                             </div>
                             <div class="col-md-6 mb-2">
                                 <strong><i class="fas fa-heartbeat me-2"></i>Seguro:</strong><br>
@@ -772,7 +772,7 @@
                             </div>
                             <div class="col-md-6 mb-2">
                                 <strong><i class="fas fa-stethoscope me-2"></i>Tipo:</strong><br>
-                                {{ appointment['appointment_type'] }}
+                                {{ appointment['appointment_type'] or 'Consulta' }}
                             </div>
                             <div class="col-md-6 mb-2">
                                 <strong><i class="fas fa-heartbeat me-2"></i>Seguro:</strong><br>

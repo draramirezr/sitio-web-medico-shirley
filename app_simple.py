@@ -1232,6 +1232,7 @@ def inject_recaptcha():
         'site_maps_embed_url': SITE_MAPS_EMBED_URL,
         'site_lat': SITE_LAT,
         'site_lng': SITE_LNG,
+        'chatbot_ia': chatbot_sofia.disponible(),
     }
 
 # Filtro personalizado para formatear fechas a dd/mm/yyyy
@@ -1777,8 +1778,8 @@ def init_db():
             phone TEXT NOT NULL,
             appointment_date TEXT,
             appointment_time TEXT,
-            appointment_type TEXT NOT NULL,
-            medical_insurance TEXT NOT NULL,
+            appointment_type TEXT NULL,
+            medical_insurance TEXT NULL,
             emergency_datetime TEXT,
             reason TEXT,
             status VARCHAR(50) DEFAULT 'pending',
@@ -1790,8 +1791,15 @@ def init_db():
     try:
         cursor.execute("SELECT medical_insurance FROM appointments LIMIT 1")
     except:
-        cursor.execute("ALTER TABLE appointments ADD COLUMN medical_insurance TEXT NOT NULL DEFAULT 'Otros'")
+        cursor.execute("ALTER TABLE appointments ADD COLUMN medical_insurance TEXT NULL")
         print("✅ Columna 'medical_insurance' agregada a la tabla appointments")
+
+    # Servicio y seguro ya no se piden en el formulario: permitir NULL
+    for _col in ('appointment_type', 'medical_insurance'):
+        try:
+            cursor.execute(f"ALTER TABLE appointments MODIFY COLUMN {_col} TEXT NULL")
+        except Exception as _e:
+            print(f"⚠️ No se pudo hacer nullable appointments.{_col}: {_e}")
     
     # Verificar si la columna appointment_time existe, si no, agregarla
     try:
@@ -3193,7 +3201,7 @@ def enviar_email_cita(first_name, last_name, email, phone, appointment_date, app
         # Preparar datos para el template
         fecha = emergency_datetime if appointment_type == "emergencia" else appointment_date
         hora = appointment_time if appointment_type != "emergencia" else None
-        tipo_cita = f"{appointment_type} {'(EMERGENCIA)' if appointment_type == 'emergencia' else ''}".strip()
+        tipo_cita = f"{appointment_type or 'Consulta'} {'(EMERGENCIA)' if appointment_type == 'emergencia' else ''}".strip()
         seguro = medical_insurance if medical_insurance else "No especificado"
         motivo = reason if reason else "No especificado"
 
@@ -3425,6 +3433,7 @@ def enviar_email_confirmacion_cita(
     try:
         paciente_email = (paciente_email or '').strip().lower()
         estatus = (estatus or '').strip().lower()
+        tipo = tipo or 'Consulta'
         print(f"\n📧 Confirmación cita → paciente: {paciente_email or '(vacío)'} | estatus: {estatus} | cita_id: {appointment_id}")
 
         if not EMAIL_CONFIGURED:
@@ -4343,6 +4352,137 @@ def horarios_disponibles():
         print(f"❌ Error horarios_disponibles({fecha}): {e}")
         return jsonify({'error': str(e)}), 500
 
+# ===================== Chat con IA (Sofía) =====================
+import chatbot_sofia
+
+
+def _ahora_rd():
+    from datetime import timezone
+    return datetime.now(timezone(timedelta(hours=-4))).replace(tzinfo=None)
+
+
+def _sofia_consultar_horarios(desde, dias_habiles=3):
+    """Horas libres de los próximos días habilitados (máx. 3 días) desde 'desde'."""
+    from datetime import date
+    hoy = obtener_fecha_rd()
+    try:
+        inicio = max(date.fromisoformat(str(desde)[:10]), hoy)
+    except Exception:
+        inicio = hoy
+    max_cita = fecha_maxima_cita_rd(hoy)
+    ahora_hm = _ahora_rd().strftime('%H:%M')
+    resultado = []
+    d = inicio
+    conn = get_db_connection()
+    try:
+        while d <= max_cita and len(resultado) < dias_habiles:
+            cfg = horario_del_dia(d.weekday())
+            if cfg and cfg.get('enabled'):
+                slots = generar_slots_horario(cfg['start_time'], cfg['end_time'], cfg.get('slot_minutes') or 30)
+                ocupadas = conn.execute(
+                    'SELECT appointment_time FROM appointments WHERE appointment_date = %s AND status != %s',
+                    (d.isoformat(), 'cancelled'),
+                ).fetchall() or []
+                tomadas = set()
+                for r in ocupadas:
+                    raw = r.get('appointment_time') if isinstance(r, dict) else r[0]
+                    if isinstance(raw, timedelta):
+                        s = int(raw.total_seconds())
+                        tomadas.add(f'{s // 3600:02d}:{(s % 3600) // 60:02d}')
+                    elif raw is not None:
+                        tomadas.add(str(raw)[:5])
+                libres = [h for h in slots if h not in tomadas and (d != hoy or h > ahora_hm)]
+                if libres:
+                    resultado.append({'fecha': d.isoformat(), 'dia': cfg.get('nombre') or DIAS_SEMANA_ES.get(d.weekday()), 'horas_libres': libres})
+            d += timedelta(days=1)
+    finally:
+        conn.close()
+    if not resultado:
+        return {'dias': [], 'nota': f'No hay horas libres hasta el {max_cita.isoformat()}. Ofrece el WhatsApp del consultorio.'}
+    return {'dias': resultado, 'fecha_maxima': max_cita.isoformat()}
+
+
+def _sofia_registrar_cita(args, client_ip):
+    """Guardar la cita pedida por chat (mismas validaciones y correos que el formulario)."""
+    clave = f'{client_ip}_chat_booking'
+    ahora = time.time()
+    with rate_limit_lock:
+        request_counts[clave] = [t for t in request_counts[clave] if ahora - t < 3600]
+        if len(request_counts[clave]) >= 2:
+            return {'ok': False, 'error': 'Se alcanzó el límite de citas por chat. Ofrece el WhatsApp del consultorio.'}
+
+    first_name = sanitize_input(args.get('nombre', ''))[:50]
+    last_name = sanitize_input(args.get('apellido', ''))[:50]
+    email = sanitize_input(args.get('email', '')).strip().lower()
+    phone = sanitize_input(args.get('telefono', ''))
+    if not first_name or not last_name:
+        return {'ok': False, 'error': 'Falta nombre o apellido.'}
+    if re.search(r'\d', f'{first_name} {last_name}'):
+        return {'ok': False, 'error': 'El nombre no puede contener números.'}
+    if not email or not validate_email(email):
+        return {'ok': False, 'error': 'El correo no es válido.'}
+    if not validate_phone(phone):
+        return {'ok': False, 'error': 'El teléfono no es válido (mínimo 10 dígitos).'}
+
+    ok, res = _validar_fecha_hora_cita_admin(args.get('fecha'), args.get('hora'))
+    if not ok:
+        return {'ok': False, 'error': res}
+    fecha, hora = res['fecha'], res['hora_display']
+    seguro = 'Con seguro' if args.get('con_seguro') else 'Privado'
+    motivo = 'Solicitada por el chat (Sofía)'
+
+    conn = get_db_connection()
+    try:
+        conn.execute('''
+            INSERT INTO appointments (first_name, last_name, email, phone, appointment_date, appointment_time, appointment_type, medical_insurance, emergency_datetime, reason)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ''', (first_name, last_name, email, phone, fecha, hora, None, seguro, None, motivo))
+        appointment_id = conn.lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+    with rate_limit_lock:
+        request_counts[clave].append(ahora)
+
+    try:
+        enviar_email_confirmacion_cita(email, first_name, last_name, fecha, hora, 'Consulta', 'pending', motivo,
+                                       appointment_id=appointment_id)
+        enviar_email_cita(first_name, last_name, email, phone, fecha, hora, None, seguro, None, motivo,
+                          appointment_id=appointment_id)
+    except Exception as e:
+        print(f"⚠️ Cita por chat {appointment_id} guardada, error enviando correos: {e}")
+    return {'ok': True, 'fecha': fecha, 'hora': hora}
+
+
+@app.route('/api/chat', methods=['POST'])
+@rate_limit(max_requests=15, window=60)
+def api_chat():
+    """Chat con Sofía. Si la IA no está disponible responde 503 y el navegador usa el bot de respuestas fijas."""
+    if not chatbot_sofia.disponible():
+        return jsonify({'error': 'ia_no_disponible'}), 503
+    data = request.get_json(silent=True) or {}
+    historial = chatbot_sofia.limpiar_historial(data.get('messages'))
+    if not historial:
+        return jsonify({'error': 'mensaje_vacio'}), 400
+    client_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
+    try:
+        texto, cita_ok = chatbot_sofia.responder(
+            historial,
+            ahora_rd=_ahora_rd(),
+            direccion=SITE_ADDRESS,
+            whatsapp=SITE_PHONE_DISPLAY,
+            consultar_horarios=_sofia_consultar_horarios,
+            registrar_cita=lambda a: _sofia_registrar_cita(a, client_ip),
+        )
+    except Exception as e:
+        print(f"❌ ERROR /api/chat: {type(e).__name__}: {e}")
+        return jsonify({'error': 'ia_error'}), 503
+    if not texto:
+        texto = (f'Disculpa, no pude responder eso por aquí. Escríbenos por WhatsApp al '
+                 f'{SITE_PHONE_DISPLAY} y con gusto te ayudamos.')
+    return jsonify({'reply': texto, 'appointment_created': cita_ok})
+
+
 def _appointment_form_draft_from_request():
     """Conservar lo que la paciente escribió si falla la validación."""
     return {
@@ -4419,8 +4559,9 @@ def request_appointment():
             phone = sanitize_input(request.form.get('phone', ''))
             appointment_date = sanitize_input(request.form.get('appointment_date', ''))
             appointment_time = sanitize_input(request.form.get('appointment_time', ''))
-            appointment_type = sanitize_input(request.form.get('appointment_type', ''))
-            medical_insurance = sanitize_input(request.form.get('medical_insurance', ''))
+            # Servicio y seguro ya no se piden en el formulario → NULL en BD
+            appointment_type = None
+            medical_insurance = None
 
             # Siempre derivar nombre/apellido desde "Nombre Completo" cuando viene
             if full_name:
@@ -4448,7 +4589,7 @@ def request_appointment():
                 print("⚠️ reCAPTCHA no configurada, saltando validación")
             
             # Validaciones críticas
-            if not all([first_name, last_name, phone, appointment_type, medical_insurance]):
+            if not all([first_name, last_name, phone]):
                 flash('Por favor, completa todos los campos obligatorios.', 'danger')
                 return _render_request_appointment(draft)
 
@@ -4473,10 +4614,10 @@ def request_appointment():
             
             emergency_datetime = sanitize_input(request.form.get('emergency_datetime', ''))
             reason = sanitize_input(request.form.get('reason', ''))
-            service_detail = sanitize_input(request.form.get('service_detail', ''))
+            service_detail = None
 
             # Requerir fecha y hora para servicios normales (no emergencia)
-            if appointment_type in ["consulta", "estetico"]:
+            if appointment_type != "emergencia":
                 if not appointment_date or not appointment_time:
                     flash('Por favor, selecciona una fecha y hora para tu cita.', 'danger')
                     return _render_request_appointment(draft)
@@ -4507,7 +4648,7 @@ def request_appointment():
                     return _render_request_appointment(draft)
             
             # Verificar disponibilidad de horario (solo para citas normales con fecha y hora)
-            if appointment_type in ["consulta", "estetico"] and appointment_date and appointment_time:
+            if appointment_type != "emergencia" and appointment_date and appointment_time:
                 conn = get_db_connection()
                 cita_existente = conn.execute(
                     'SELECT id FROM appointments WHERE appointment_date = %s AND appointment_time = %s AND status != "cancelled"',
@@ -4567,7 +4708,7 @@ def request_appointment():
             if request.form.get('annual_reminder_opt_in') in ('1', 'on', 'true', 'yes'):
                 upsert_annual_reminder_opt_in(email_val, first_name, last_name, phone)
 
-            tipo_paciente = service_detail or appointment_type
+            tipo_paciente = service_detail or appointment_type or 'Consulta'
             if appointment_type == 'emergencia' and emergency_datetime_val:
                 fecha_paciente = emergency_datetime_val
                 hora_paciente = emergency_datetime_val

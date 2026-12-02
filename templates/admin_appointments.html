@@ -297,7 +297,7 @@
                                 {% endif %}
                                 <div class="mb-1">
                                     <i class="fas fa-shield-alt"></i>
-                                    <strong>Seguro:</strong> {{ appointment['medical_insurance'] }}
+                                    <strong>Seguro:</strong> {{ appointment['medical_insurance'] or 'No especificado' }}
                                 </div>
                             </div>
                         </div>
@@ -307,7 +307,7 @@
                             <div class="patient-info">
                                 <div class="mb-1">
                                     <i class="fas fa-stethoscope"></i>
-                                    <strong>Tipo:</strong> {{ appointment['appointment_type'] }}
+                                    <strong>Tipo:</strong> {{ appointment['appointment_type'] or 'Consulta' }}
                                 </div>
                                 {% if appointment['appointment_date'] %}
                                 <div class="mb-1">
@@ -350,7 +350,7 @@
                         <div class="col-lg-4">
                             <div class="d-grid gap-2">
                                 <!-- Botón de WhatsApp -->
-                                <a href="https://wa.me/{{ appointment['phone']|replace('(', '')|replace(')', '')|replace('-', '')|replace(' ', '') }}?text=Hola%20{{ appointment['first_name'] }},%20soy%20la%20Dra.%20Shirley%20Ram%C3%ADrez.%20Te%20contacto%20en%20relaci%C3%B3n%20a%20tu%20solicitud%20de%20cita.%0A%0A%F0%9F%93%85%20Tipo:%20{{ appointment['appointment_type']|replace(' ', '%20') }}%0A%0A%C2%BFPodemos%20confirmar%20la%20cita?" 
+                                <a href="https://wa.me/{{ appointment['phone']|replace('(', '')|replace(')', '')|replace('-', '')|replace(' ', '') }}?text=Hola%20{{ appointment['first_name'] }},%20soy%20la%20Dra.%20Shirley%20Ram%C3%ADrez.%20Te%20contacto%20en%20relaci%C3%B3n%20a%20tu%20solicitud%20de%20cita.%0A%0A%F0%9F%93%85%20Tipo:%20{{ (appointment['appointment_type'] or 'Consulta')|replace(' ', '%20') }}%0A%0A%C2%BFPodemos%20confirmar%20la%20cita?" 
                                    class="btn whatsapp-btn" 
                                    target="_blank"
                                    title="Contactar por WhatsApp">
@@ -427,11 +427,11 @@
                             {% endif %}
                             <div class="col-md-6 mb-3">
                                 <strong><i class="fas fa-shield-alt me-2"></i>Seguro Médico:</strong><br>
-                                {{ appointment['medical_insurance'] }}
+                                {{ appointment['medical_insurance'] or 'No especificado' }}
                             </div>
                             <div class="col-md-6 mb-3">
                                 <strong><i class="fas fa-stethoscope me-2"></i>Tipo de Consulta:</strong><br>
-                                {{ appointment['appointment_type'] }}
+                                {{ appointment['appointment_type'] or 'Consulta' }}
                             </div>
                             {% if appointment['appointment_date'] %}
                             <div class="col-md-6 mb-3">
@@ -503,7 +503,7 @@
                         <div class="p-3 bg-light rounded">
                             <strong>Paciente:</strong> {{ appointment['first_name'] }} {{ appointment['last_name'] }}<br>
                             <strong>Teléfono:</strong> {{ appointment['phone'] }}<br>
-                            <strong>Tipo:</strong> {{ appointment['appointment_type'] }}<br>
+                            <strong>Tipo:</strong> {{ appointment['appointment_type'] or 'Consulta' }}<br>
                             {% if appointment['appointment_date'] %}
                             <strong>Fecha:</strong> {{ appointment['appointment_date']|fecha_es }}
                             {% endif %}

@@ -249,55 +249,9 @@
                                 <input type="email" class="form-control" id="email" name="email" placeholder="tu@email.com" autocomplete="email" value="{{ form_data.get('email', '') }}" required>
                             </div>
 
-                            <div class="col-md-6">
-                                <label class="form-label" for="service_detail">
-                                    <i class="fas fa-file-lines"></i>
-                                    <span>Servicio</span>
-                                    <span class="required-asterisk">*</span>
-                                </label>
-                                {% set selected_service = form_data.get('service_detail', '') %}
-                                <select class="form-select" name="service_detail" id="service_detail" required>
-                                    <option value="">Seleccionar servicio</option>
-                                    <option value="Consulta ginecológica general" {% if selected_service == 'Consulta ginecológica general' %}selected{% endif %}>Consulta ginecológica general</option>
-                                    <option value="Control prenatal" {% if selected_service == 'Control prenatal' %}selected{% endif %}>Control prenatal</option>
-                                    <option value="Papanicolaou" {% if selected_service == 'Papanicolaou' %}selected{% endif %}>Papanicolaou</option>
-                                    <option value="Colposcopía" {% if selected_service == 'Colposcopía' %}selected{% endif %}>Colposcopía</option>
-                                    <option value="Ultrasonido pélvico/transvaginal" {% if selected_service == 'Ultrasonido pélvico/transvaginal' %}selected{% endif %}>Ultrasonido pélvico/transvaginal</option>
-                                    <option value="Ultrasonido obstétrico" {% if selected_service == 'Ultrasonido obstétrico' %}selected{% endif %}>Ultrasonido obstétrico</option>
-                                    <option value="Planificación familiar" {% if selected_service == 'Planificación familiar' %}selected{% endif %}>Planificación familiar</option>
-                                    <option value="Tratamiento estético ginecológico" {% if selected_service == 'Tratamiento estético ginecológico' %}selected{% endif %}>Tratamiento estético ginecológico</option>
-                                    <option value="Otro" {% if selected_service == 'Otro' %}selected{% endif %}>Otro</option>
-                                    <option value="Consulta de emergencia" {% if selected_service == 'Consulta de emergencia' %}selected{% endif %}>Consulta de emergencia</option>
-                                </select>
-                                <!-- Campo real para backend (NO tocar lógica) -->
-                                <input type="hidden" name="appointment_type" id="appointment_type" value="{{ form_data.get('appointment_type', '') }}">
-                            </div>
+                            <!-- Servicio y Seguro Médico eliminados del formulario (se guardan como NULL) -->
+                            <input type="hidden" name="appointment_type" id="appointment_type" value="">
 
-                            <div class="col-md-6">
-                                <label class="form-label" for="medical_insurance">
-                                    <i class="fas fa-shield-alt"></i>
-                                    <span>Seguro Médico</span>
-                                    <span class="required-asterisk">*</span>
-                                </label>
-                                {% set selected_insurance = form_data.get('medical_insurance', '') %}
-                                <select class="form-select" id="medical_insurance" name="medical_insurance" required>
-                                    <option value="">Seleccionar seguro</option>
-                                    <option value="Sin seguro (particular)" {% if selected_insurance == 'Sin seguro (particular)' %}selected{% endif %}>Sin seguro (particular)</option>
-                                    <option value="APS" {% if selected_insurance == 'APS' %}selected{% endif %}>APS</option>
-                                    <option value="Asemap" {% if selected_insurance == 'Asemap' %}selected{% endif %}>Asemap</option>
-                                    <option value="Futuro" {% if selected_insurance == 'Futuro' %}selected{% endif %}>Futuro</option>
-                                    <option value="Humano ARS" {% if selected_insurance == 'Humano ARS' %}selected{% endif %}>Humano ARS</option>
-                                    <option value="Mapfre" {% if selected_insurance == 'Mapfre' %}selected{% endif %}>Mapfre</option>
-                                    <option value="Monumental" {% if selected_insurance == 'Monumental' %}selected{% endif %}>Monumental</option>
-                                    <option value="Primera" {% if selected_insurance == 'Primera' %}selected{% endif %}>Primera</option>
-                                    <option value="Renacer" {% if selected_insurance == 'Renacer' %}selected{% endif %}>Renacer</option>
-                                    <option value="Reservas" {% if selected_insurance == 'Reservas' %}selected{% endif %}>Reservas</option>
-                                    <option value="Semma" {% if selected_insurance == 'Semma' %}selected{% endif %}>Semma</option>
-                                    <option value="Senasa" {% if selected_insurance == 'Senasa' %}selected{% endif %}>Senasa</option>
-                                    <option value="Universal" {% if selected_insurance == 'Universal' %}selected{% endif %}>Universal</option>
-                                    <option value="Otro" {% if selected_insurance == 'Otro' %}selected{% endif %}>Otro</option>
-                                </select>
-                            </div>
 
                             <div class="col-md-6" id="appointment_date_group">
                                 <label class="form-label" for="appointment_date">
@@ -654,6 +608,8 @@ document.addEventListener('DOMContentLoaded', function() {
     if (serviceDetail) {
         serviceDetail.addEventListener('change', mapServiceToAppointmentType);
         mapServiceToAppointmentType();
+    } else {
+        syncAppointmentMode();
     }
 
     window.splitFullNameToHidden = splitFullNameToHidden;
@@ -729,7 +685,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            if (tipo === 'consulta' || tipo === 'estetico') {
+            if (tipo !== 'emergencia') {
                 if (typeof window.validarFechaCitaAppt === 'function' && !window.validarFechaCitaAppt(fechaIso)) {
                     alert('Seleccione una fecha válida según el horario publicado, entre hoy y ' + (window.fechaMaxCitaEsAppt || '') + ' (máximo ' + (window.citaFechaMaxDiasAppt || 30) + ' días).');
                     return;
