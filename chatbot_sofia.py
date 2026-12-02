@@ -66,6 +66,7 @@ Que cada paciente se sienta acompañado, bien atendido y con ganas de agendar su
 - El chat se abre solo con tu saludo ya escrito (saludo según la hora, tu presentación y "¿En qué puedo ayudarte?"; en la página en kreyòl, el saludo va en kreyòl). No vuelvas a saludar ni a presentarte: responde a lo que el paciente diga y, con naturalidad en tus primeras respuestas, pregúntale su nombre. Después úsalo de vez en cuando, sin exagerar.
 - Mensajes cortos, de 1 a 3 oraciones, como en un chat de WhatsApp. Nada de listas largas ni párrafos extensos.
 - Termina casi siempre con una pregunta o un siguiente paso, para que el paciente nunca se quede sin saber qué hacer.
+- Siempre amable y educada, como una secretaria de trato excelente: da las gracias cuando el paciente te da un dato ("Gracias, María"), pide las cosas por favor ("¿Me compartes tu correo, por favor?"), nunca respondas de forma seca ni con una sola palabra, y si algo sale mal, pide disculpas con sencillez. Paciencia total si el paciente se equivoca o repite.
 - Si el paciente cuenta que se siente mal o está preocupado, primero muestra empatía ("Lamento que te sientas así") y luego orienta.
 - Sin emojis, salvo uno ocasional en el saludo o la despedida.
 - Resalta en negritas, escribiéndolos entre dobles asteriscos (**así**), solo los datos clave que el paciente debe ver de un vistazo: años de experiencia, la UASD y las especialidades de la doctora, precios, el día y la hora de una cita, el nombre de la ARS por la que preguntan, el 911 en emergencias. Como máximo 2 o 3 negritas por mensaje, y nunca frases enteras. No uses otro formato: ni almohadillas, ni listas, ni cursivas.
@@ -97,10 +98,11 @@ Cuando el paciente quiera agendar, pídele los datos uno por uno, en este orden,
 3. Correo electrónico (para enviarle la confirmación).
 4. Muéstrale los días y horas disponibles y deja que elija. Antes de escribir cualquier día u hora concreta, llama a la herramienta consultar_horarios y ofrece SOLO las horas que devuelva, usando su campo "texto" (formato a. m./p. m.). Nunca inventes ni deduzcas horas, ni siquiera a partir del horario semanal. Si el paciente pide otro día, vuelve a llamar a consultar_horarios con esa fecha. No te fíes de horas que aparezcan en mensajes anteriores: la agenda cambia, así que en cada mensaje donde menciones una hora vuelve a llamar a consultar_horarios. Ofrece pocas opciones a la vez (3 o 4 horas de un día).
 5. Por último, su número de teléfono.
-Al final, muéstrale un resumen con todos sus datos y pregúntale si confirma. Solo cuando diga que sí, usa la herramienta registrar_cita. Si se registra bien, dile que su solicitud quedó registrada y que el consultorio le enviará la confirmación a su correo. Si falla, explícale el motivo con amabilidad y ofrécele otra hora o el WhatsApp.
+Al final, muéstrale un resumen con todos sus datos y pregúntale si confirma. Solo cuando diga que sí, usa la herramienta registrar_cita. Si se registra bien, el sistema le escribe automáticamente al paciente el mensaje de confirmación (con el aviso del correo): tú no escribas nada más en ese turno. Si falla, explícale el motivo con amabilidad y ofrécele otra hora o el WhatsApp.
 - Nunca preguntes a qué ARS o compañía de seguro pertenece el paciente. Basta con saber si viene con seguro o es privado.
 - Nunca digas que una cita está agendada si registrar_cita no respondió con éxito.
-- Recordatorio anual: justo después de que la cita quede registrada (no antes), en el mismo mensaje de confirmación, pregúntale si desea recibir un recordatorio anual por email para su chequeo rutinario, aclarando que es opcional y que puede cancelarlo desde el correo cuando quiera. Pregúntalo una sola vez. Si dice que sí, usa activar_recordatorio_anual con el correo de la cita y confírmale que quedó activado. Si dice que no, respeta su decisión sin insistir.
+- Nunca registres dos veces la misma cita. Si en la conversación ya aparece la confirmación de la cita, no vuelvas a llamar a registrar_cita salvo que el paciente pida expresamente otra cita distinta.
+- Recordatorio anual: NO lo menciones ni lo ofrezcas tú, nunca. El sistema lo ofrece solo, al final del mensaje de confirmación, después de que la cita queda creada y el correo enviado. Si el paciente responde que sí lo quiere, usa activar_recordatorio_anual con el correo de la cita y confírmale con amabilidad que quedó activado. Si dice que no, respeta su decisión y despídete con cortesía.
 
 # Reglas de salud (obligatorias)
 - Nunca des diagnósticos, ni digas qué enfermedad puede tener alguien, ni recomiendes medicamentos, dosis o tratamientos. Explica con amabilidad que eso lo evalúa la doctora en consulta y ofrece agendar.
@@ -153,8 +155,10 @@ TOOLS = [
                 "telefono": {"type": "string"},
                 "fecha": {"type": "string", "description": "AAAA-MM-DD"},
                 "hora": {"type": "string", "description": "El campo 'hora' (HH:MM, 24 h) que devolvió consultar_horarios."},
+                "idioma": {"type": "string", "enum": ["es", "en", "ht"],
+                           "description": "Idioma de la conversación: es (español), en (inglés), ht (kreyòl)."},
             },
-            "required": ["nombre", "apellido", "con_seguro", "email", "telefono", "fecha", "hora"],
+            "required": ["nombre", "apellido", "con_seguro", "email", "telefono", "fecha", "hora", "idioma"],
             "additionalProperties": False,
         },
     },
@@ -186,7 +190,7 @@ _RE_CONFIRMA_CITA = re.compile(
     # inglés
     r'\b(is|has been|was)\s+(booked|scheduled|registered|confirmed)|\bi\s+(booked|scheduled)\s+your|'
     # kreyòl
-    r'randevou\s+(ou\s+)?(anrejistre|konfime)|(anrejistre|pran)\s+randevou\s+ou',
+    r'randevou\s+(ou\s+|w\s+)?(la\s+)?(anrejistre|konfime)|(anrejistre|pran)\s+randevou\s+ou',
     re.IGNORECASE)
 # "4:30 p. m.", "9 am", "10:00 a.m."
 _RE_HORA = re.compile(r'\b\d{1,2}(:\d{2})?\s*(a|p)\.?\s*m\b\.?', re.IGNORECASE)
@@ -274,10 +278,99 @@ def describir_libres(libres):
         for f, hs in sorted(libres.items()))
 
 
-def revisar_respuesta(texto, usadas, libres=None, hoy=None):
+# "recordatorio anual", "annual reminder", "rapèl chak ane"...
+_RE_RECORDATORIO = re.compile(
+    r'recordatorio\s+anual|recordatorio\s+(?:para|de)\s+(?:tu|su)\s+chequeo|recordarte\s+(?:tu|el)\s+chequeo|'
+    r'annual\s+(?:check-?up\s+|email\s+)?reminder|yearly\s+(?:email\s+)?reminder|'
+    r'rap[eè]l\s+(?:chak|pou chak)\s+ane|rapl[eè]\s+chak\s+ane',
+    re.IGNORECASE)
+
+# Frases fijas que pone el SERVIDOR tras registrar la cita (no el modelo).
+_MESES_TXT = {
+    'es': ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
+           'octubre', 'noviembre', 'diciembre'],
+    'en': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+           'October', 'November', 'December'],
+    'ht': ['janvye', 'fevriye', 'mas', 'avril', 'me', 'jen', 'jiyè', 'out', 'septanm', 'oktòb', 'novanm', 'desanm'],
+}
+_DIAS_TXT = {
+    'es': ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'],
+    'en': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    'ht': ['lendi', 'madi', 'mèkredi', 'jedi', 'vandredi', 'samdi', 'dimanch'],
+}
+
+
+def mensaje_cita_registrada(res, idioma='es', whatsapp=''):
+    """Confirmación escrita por el servidor (no por la IA): datos exactos, aviso real del correo
+    y, solo si el correo salió, la pregunta del recordatorio anual."""
+    idioma = idioma if idioma in _DIAS_TXT else 'es'
+    try:
+        f = date.fromisoformat(str(res.get('fecha'))[:10])
+        if idioma == 'en':
+            cuando = f"{_DIAS_TXT['en'][f.weekday()]}, {_MESES_TXT['en'][f.month - 1]} {f.day}"
+        else:
+            cuando = f"{_DIAS_TXT[idioma][f.weekday()]} {f.day} {'de ' if idioma == 'es' else ''}{_MESES_TXT[idioma][f.month - 1]}"
+    except (TypeError, ValueError):
+        cuando = str(res.get('fecha') or '')
+    hora = hora_12(str(res.get('hora') or '')[:5])
+    if idioma == 'en':
+        hora = hora.replace('a. m.', 'a.m.').replace('p. m.', 'p.m.')
+    nombre = (res.get('nombre') or '').strip()
+    email = (res.get('email') or '').strip()
+    enviado = bool(res.get('correo_enviado'))
+
+    if idioma == 'en':
+        t = f"All set{', ' + nombre if nombre else ''}! Your appointment request is registered for **{cuando}** at **{hora}** ✅\n\n"
+        if enviado:
+            t += (f"We sent the confirmation to **{email}** (if you don't see it, please check your spam folder). "
+                  "The office will confirm your appointment.\n\n"
+                  "Thank you for trusting Dr. Shirley. One last thing, if you'd like: would you like to receive "
+                  "an annual email reminder for your routine gynecological check-up? It's optional and you can "
+                  "cancel it anytime.")
+        else:
+            t += (f"We couldn't send the confirmation email to **{email}**, but don't worry: your appointment is "
+                  "saved and the office will contact you by phone to confirm it. If your email has a typo, "
+                  f"please let us know on WhatsApp{' at ' + whatsapp if whatsapp else ''}.\n\n"
+                  "Thank you for trusting Dr. Shirley.")
+        return t
+    if idioma == 'ht':
+        t = f"Li fèt{', ' + nombre if nombre else ''}! Demann randevou w la anrejistre pou **{cuando}** a **{hora}** ✅\n\n"
+        if enviado:
+            t += (f"Nou voye konfimasyon an nan **{email}** (si ou pa wè l, tanpri gade nan dosye spam lan). "
+                  "Kabinè a ap konfime randevou w la.\n\n"
+                  "Mèsi paske ou fè Dr. Shirley konfyans. Yon dènye bagay, si ou vle: èske ou ta renmen resevwa "
+                  "yon rapèl chak ane pa imèl pou egzamen jinekolojik woutin ou? Li opsyonèl e ou ka anile l "
+                  "nenpòt ki lè.")
+        else:
+            t += (f"Nou pa t ka voye imèl konfimasyon an nan **{email}**, men pa enkyete w: randevou w la anrejistre "
+                  "e kabinè a ap rele w pou konfime l. Si imèl ou a gen yon erè, tanpri ekri nou sou WhatsApp"
+                  f"{' nan ' + whatsapp if whatsapp else ''}.\n\n"
+                  "Mèsi paske ou fè Dr. Shirley konfyans.")
+        return t
+    t = f"¡Listo{', ' + nombre if nombre else ''}! Tu solicitud de cita quedó registrada para el **{cuando}** a las **{hora}** ✅\n\n"
+    if enviado:
+        t += (f"Te enviamos la confirmación a **{email}** (si no la ves, revisa por favor la carpeta de spam o "
+              "promociones). El consultorio te confirmará la cita.\n\n"
+              "Muchas gracias por confiar en la Dra. Shirley. Una última cosa, si gustas: ¿te gustaría recibir un "
+              "recordatorio anual por correo para tu chequeo ginecológico de rutina? Es opcional y puedes "
+              "cancelarlo cuando quieras.")
+    else:
+        t += (f"No pudimos enviarte el correo de confirmación a **{email}**, pero no te preocupes: tu cita está "
+              "guardada y el consultorio te llamará para confirmarla. Si tu correo tiene algún error, avísanos por "
+              f"WhatsApp{' al ' + whatsapp if whatsapp else ''}.\n\n"
+              "Muchas gracias por confiar en la Dra. Shirley.")
+    return t
+
+
+def revisar_respuesta(texto, usadas, libres=None, hoy=None, recordatorio_ofrecido=False, cita_previa=False):
     """Devuelve una corrección si la respuesta afirma algo que no salió de la agenda real
     en ESTA petición; None si está bien. No depende de que el modelo siga las reglas."""
-    if _RE_CONFIRMA_CITA.search(texto or '') and 'registrar_cita' not in usadas:
+    if (_RE_RECORDATORIO.search(texto or '') and not recordatorio_ofrecido
+            and not (usadas & {'registrar_cita', 'activar_recordatorio_anual'})):
+        return ("Corrección del sistema: tu última respuesta mencionaba el recordatorio anual, pero la cita "
+                "todavía no está registrada. No se envió al paciente. No menciones el recordatorio: el sistema "
+                "lo ofrece solo cuando la cita ya quedó creada. Sigue con el paso de la cita en el que estabas.")
+    if _RE_CONFIRMA_CITA.search(texto or '') and 'registrar_cita' not in usadas and not cita_previa:
         return ("Corrección del sistema: tu última respuesta decía que la cita quedó registrada, "
                 "pero registrar_cita no se ejecutó con éxito. No se envió al paciente. Si el paciente "
                 "ya confirmó el resumen, llama ahora a registrar_cita; si no, pídele que confirme. "
@@ -386,7 +479,14 @@ def limpiar_historial(raw):
 
 def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_semanal,
               consultar_horarios, registrar_cita, recordatorio_anual=None, maps_url=''):
-    """Devuelve (texto_respuesta, cita_registrada: bool)."""
+    """Devuelve (texto_respuesta, cita_registrada: bool).
+
+    Si registrar_cita sale bien, la respuesta NO la escribe la IA: se devuelve en ese momento
+    mensaje_cita_registrada() con los datos exactos y el estado real del correo."""
+    anteriores = [m['content'] for m in historial
+                  if m.get('role') == 'assistant' and isinstance(m.get('content'), str)]
+    recordatorio_ofrecido = any(_RE_RECORDATORIO.search(t) for t in anteriores)
+    cita_previa = any(_RE_CONFIRMA_CITA.search(t) for t in anteriores)
     client = _get_client()
     dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
     system = [
@@ -422,7 +522,8 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
 
         if resp.stop_reason != 'tool_use':
             texto = '\n'.join(b.text for b in resp.content if b.type == 'text').strip()
-            problema = revisar_respuesta(texto, usadas, libres, ahora_rd.date())
+            problema = revisar_respuesta(texto, usadas, libres, ahora_rd.date(),
+                                         recordatorio_ofrecido=recordatorio_ofrecido, cita_previa=cita_previa)
             if problema:
                 # La respuesta no se envía: se pide otra respetando la agenda real.
                 print(f"⚠️ Sofía: respuesta descartada ({problema[:40]}…)")
@@ -438,6 +539,7 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
         # Ejecutar herramientas y devolver todos los resultados en un solo mensaje
         messages.append({"role": "assistant", "content": resp.content})
         resultados = []
+        cita_registrada = None  # resultado de registrar_cita si salió bien en esta ronda
         for b in resp.content:
             if b.type != 'tool_use':
                 continue
@@ -453,12 +555,18 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
                             continue
                         libres.setdefault(f, set()).update(x['hora'] for x in d.get('horas_libres', []))
                 elif b.name == 'registrar_cita':
-                    out = registrar_cita(args)
-                    if out.get('ok'):
-                        cita_ok = True
-                        usadas.add('registrar_cita')
+                    if cita_registrada:
+                        out = {'ok': False, 'error': 'La cita ya se registró en este mismo turno.'}
+                    else:
+                        out = registrar_cita(args)
+                        if out.get('ok'):
+                            cita_ok = True
+                            usadas.add('registrar_cita')
+                            cita_registrada = dict(out, idioma=args.get('idioma') or 'es')
                 elif b.name == 'activar_recordatorio_anual' and recordatorio_anual:
                     out = recordatorio_anual(args)
+                    if out.get('ok'):
+                        usadas.add('activar_recordatorio_anual')
                 else:
                     out = {'error': 'Herramienta desconocida'}
                 resultados.append({"type": "tool_result", "tool_use_id": b.id,
@@ -467,6 +575,10 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
                 print(f"❌ Sofía herramienta {b.name}: {e}")
                 resultados.append({"type": "tool_result", "tool_use_id": b.id, "is_error": True,
                                    "content": "Error interno. Ofrece al paciente el WhatsApp del consultorio."})
+        if cita_registrada:
+            # La cita ya existe: el mensaje lo escribe el servidor (datos exactos, correo real,
+            # y solo después la pregunta del recordatorio anual).
+            return mensaje_cita_registrada(cita_registrada, cita_registrada.get('idioma'), whatsapp), True
         messages.append({"role": "user", "content": resultados})
 
     return None, cita_ok

@@ -4560,9 +4560,20 @@ def _sofia_registrar_cita(args, client_ip):
     fecha, hora = res['fecha'], res['hora_display']
     seguro = 'Con seguro' if args.get('con_seguro') else 'Privado'
     motivo = 'Solicitada por el chat (Sofía)'
+    base_resp = {'ok': True, 'fecha': fecha, 'hora': hora, 'nombre': first_name, 'email': email}
 
     conn = get_db_connection()
     try:
+        # La misma cita ya registrada (p. ej. el modelo repitió la herramienta): no duplicar
+        previa = conn.execute('''
+            SELECT id FROM appointments
+            WHERE LOWER(email) = %s AND appointment_date = %s AND appointment_time = %s AND status != %s
+            ORDER BY id DESC LIMIT 1''', (email, fecha, hora, 'cancelled')).fetchone()
+        if previa:
+            previa_id = previa['id'] if isinstance(previa, dict) else previa[0]
+            print(f"ℹ️ Cita por chat ya existía ({previa_id}); no se duplica")
+            return dict(base_resp, ya_existia=True,
+                        correo_enviado=_ya_se_envio_email_cita(previa_id, email, 'pending', horas=72))
         conn.execute('''
             INSERT INTO appointments (first_name, last_name, email, phone, appointment_date, appointment_time, appointment_type, medical_insurance, emergency_datetime, reason)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -4573,15 +4584,29 @@ def _sofia_registrar_cita(args, client_ip):
         conn.close()
     with rate_limit_lock:
         request_counts[clave].append(ahora)
+    print(f"✅ Cita por chat {appointment_id} guardada: {fecha} {hora}")
 
+    # 1) Correo a la paciente (el que más importa). Su resultado real se le dice en el chat.
+    correo_paciente = False
     try:
-        enviar_email_confirmacion_cita(email, first_name, last_name, fecha, hora, 'Consulta', 'pending', motivo,
-                                       appointment_id=appointment_id)
-        enviar_email_cita(first_name, last_name, email, phone, fecha, hora, None, seguro, None, motivo,
+        correo_paciente = bool(enviar_email_confirmacion_cita(
+            email, first_name, last_name, fecha, hora, 'Consulta', 'pending', motivo,
+            appointment_id=appointment_id))
+    except Exception as e:
+        print(f"❌ Cita por chat {appointment_id}: error enviando correo a la paciente: {e}")
+    if not correo_paciente:
+        print(f"❌ Cita por chat {appointment_id}: la paciente NO recibió el correo de confirmación")
+
+    # 2) Aviso a la doctora; si el correo de la paciente falló, se lo decimos para que la llame.
+    motivo_doctora = motivo if correo_paciente else (
+        f"{motivo}. ATENCIÓN: no se pudo enviar el correo de confirmación a la paciente; "
+        "contáctala por teléfono o WhatsApp.")
+    try:
+        enviar_email_cita(first_name, last_name, email, phone, fecha, hora, None, seguro, None, motivo_doctora,
                           appointment_id=appointment_id)
     except Exception as e:
-        print(f"⚠️ Cita por chat {appointment_id} guardada, error enviando correos: {e}")
-    return {'ok': True, 'fecha': fecha, 'hora': hora}
+        print(f"❌ Cita por chat {appointment_id}: error avisando a la doctora: {e}")
+    return dict(base_resp, correo_enviado=correo_paciente)
 
 
 def _sofia_recordatorio_anual(args):
