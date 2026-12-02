@@ -182,6 +182,8 @@ TOOLS = [
 MAX_CORRECCIONES = 2
 MENSAJE_SEGURO = ("Disculpa, déjame verificarlo bien antes de darte una respuesta. "
                   "¿Me repites qué día te gustaría venir? Así reviso la agenda en este momento.")
+MENSAJE_SEGURO_GENERAL = ("Disculpa, tuve un pequeño inconveniente para responderte. ¿Me lo repites, por favor? "
+                          "Si prefieres, también te atendemos con gusto por WhatsApp.")
 
 # "tu cita quedó registrada", "está agendada", "reservé tu cita"...
 _RE_CONFIRMA_CITA = re.compile(
@@ -300,21 +302,74 @@ _DIAS_TXT = {
 }
 
 
-def mensaje_cita_registrada(res, idioma='es', whatsapp=''):
-    """Confirmación escrita por el servidor (no por la IA): datos exactos, aviso real del correo
-    y, solo si el correo salió, la pregunta del recordatorio anual."""
-    idioma = idioma if idioma in _DIAS_TXT else 'es'
+def _fecha_hora_txt(fecha, hora, idioma):
     try:
-        f = date.fromisoformat(str(res.get('fecha'))[:10])
+        f = date.fromisoformat(str(fecha)[:10])
         if idioma == 'en':
             cuando = f"{_DIAS_TXT['en'][f.weekday()]}, {_MESES_TXT['en'][f.month - 1]} {f.day}"
         else:
             cuando = f"{_DIAS_TXT[idioma][f.weekday()]} {f.day} {'de ' if idioma == 'es' else ''}{_MESES_TXT[idioma][f.month - 1]}"
     except (TypeError, ValueError):
-        cuando = str(res.get('fecha') or '')
-    hora = hora_12(str(res.get('hora') or '')[:5])
+        cuando = str(fecha or '')
+    h = hora_12(str(hora or '')[:5]) if hora else ''
     if idioma == 'en':
-        hora = hora.replace('a. m.', 'a.m.').replace('p. m.', 'p.m.')
+        h = h.replace('a. m.', 'a.m.').replace('p. m.', 'p.m.')
+    return cuando, h
+
+
+def idioma_de_conversacion(mensajes_asistente):
+    """Idioma de la última confirmación/oferta del servidor (es por defecto)."""
+    for t in reversed(mensajes_asistente):
+        m = _RE_RECORDATORIO.search(t or '')
+        if m:
+            p = m.group(0).lower()
+            return 'en' if p.startswith(('annual', 'yearly')) else ('ht' if p.startswith('rap') else 'es')
+    return 'es'
+
+
+def mensaje_recordatorio(res, idioma='es', whatsapp=''):
+    """Respuesta escrita por el servidor tras activar_recordatorio_anual (éxito o fallo)."""
+    idioma = idioma if idioma in _DIAS_TXT else 'es'
+    nombre = (res.get('nombre') or '').strip()
+    email = (res.get('email') or '').strip()
+    cuando, hora = _fecha_hora_txt(res.get('fecha'), res.get('hora'), idioma)
+    cita = bool(res.get('fecha') and hora)
+    if not res.get('ok'):
+        if idioma == 'en':
+            return ("I'm sorry, I couldn't turn on the annual reminder right now. Your appointment is still saved, "
+                    f"no problem. If you'd like, ask us on WhatsApp{' at ' + whatsapp if whatsapp else ''} and we'll set it up.")
+        if idioma == 'ht':
+            return ("Eskize m, mwen pa t ka aktive rapèl chak ane a kounye a. Randevou w la toujou anrejistre san "
+                    f"pwoblèm. Si ou vle, mande nou sou WhatsApp{' nan ' + whatsapp if whatsapp else ''} e n ap aktive l.")
+        return ("Disculpa, no pude activar el recordatorio en este momento. Tu cita sigue registrada sin problema. "
+                f"Si quieres, pídelo por WhatsApp{' al ' + whatsapp if whatsapp else ''} y con gusto lo activamos.")
+    if idioma == 'en':
+        t = (f"Perfect{', ' + nombre if nombre else ''}! Your annual reminder is on ✅ Every year we'll email you"
+             f"{' at **' + email + '**' if email else ''} to remind you of your routine check-up. You can cancel it "
+             "from that same email anytime.")
+        if cita:
+            t += f"\n\nWe look forward to seeing you on **{cuando}** at **{hora}**"
+        return t + " If you need anything else, I'm here. Have a lovely day! 😊"
+    if idioma == 'ht':
+        t = (f"Pafè{', ' + nombre if nombre else ''}! Rapèl chak ane w la aktive ✅ Chak ane n ap voye yon imèl"
+             f"{' nan **' + email + '**' if email else ''} pou raple w egzamen woutin ou. Ou ka anile l nan menm "
+             "imèl la nenpòt ki lè.")
+        if cita:
+            t += f"\n\nN ap tann ou **{cuando}** a **{hora}**"
+        return t + " Si ou bezwen lòt bagay, mwen la. Pase yon bon jounen! 😊"
+    t = (f"¡Perfecto{', ' + nombre if nombre else ''}! Tu recordatorio anual quedó activado ✅ Cada año te "
+         f"escribiremos{' a **' + email + '**' if email else ''} para recordarte tu chequeo ginecológico de rutina. "
+         "Puedes cancelarlo desde ese mismo correo cuando quieras.")
+    if cita:
+        t += f"\n\nTe esperamos el **{cuando}** a las **{hora}**"
+    return t + " Si necesitas algo más, aquí estoy. ¡Que tengas un lindo día! 😊"
+
+
+def mensaje_cita_registrada(res, idioma='es', whatsapp=''):
+    """Confirmación escrita por el servidor (no por la IA): datos exactos, aviso real del correo
+    y, solo si el correo salió, la pregunta del recordatorio anual."""
+    idioma = idioma if idioma in _DIAS_TXT else 'es'
+    cuando, hora = _fecha_hora_txt(res.get('fecha'), res.get('hora'), idioma)
     nombre = (res.get('nombre') or '').strip()
     email = (res.get('email') or '').strip()
     enviado = bool(res.get('correo_enviado'))
@@ -362,9 +417,21 @@ def mensaje_cita_registrada(res, idioma='es', whatsapp=''):
     return t
 
 
-def revisar_respuesta(texto, usadas, libres=None, hoy=None, recordatorio_ofrecido=False, cita_previa=False):
+def horas_en(texto):
+    """{'4:30p', '10:00a'} con las horas escritas en el texto (para comparar sin importar el formato)."""
+    claves = set()
+    for m in _RE_HORA.finditer(texto or ''):
+        p = re.match(r'(\d{1,2})(?::(\d{2}))?\s*([ap])', m.group(0), re.IGNORECASE)
+        if p:
+            claves.add(f"{int(p.group(1))}:{p.group(2) or '00'}{p.group(3).lower()}")
+    return claves
+
+
+def revisar_respuesta(texto, usadas, libres=None, hoy=None, recordatorio_ofrecido=False, cita_previa=False,
+                      horas_permitidas=frozenset()):
     """Devuelve una corrección si la respuesta afirma algo que no salió de la agenda real
-    en ESTA petición; None si está bien. No depende de que el modelo siga las reglas."""
+    en ESTA petición; None si está bien. No depende de que el modelo siga las reglas.
+    horas_permitidas: horas de una cita YA confirmada en la conversación (se pueden repetir)."""
     if (_RE_RECORDATORIO.search(texto or '') and not recordatorio_ofrecido
             and not (usadas & {'registrar_cita', 'activar_recordatorio_anual'})):
         return ("Corrección del sistema: tu última respuesta mencionaba el recordatorio anual, pero la cita "
@@ -375,7 +442,9 @@ def revisar_respuesta(texto, usadas, libres=None, hoy=None, recordatorio_ofrecid
                 "pero registrar_cita no se ejecutó con éxito. No se envió al paciente. Si el paciente "
                 "ya confirmó el resumen, llama ahora a registrar_cita; si no, pídele que confirme. "
                 "Nunca digas que una cita está registrada sin que registrar_cita responda ok.")
-    if _RE_HORA.search(texto or '') and not (usadas & {'consultar_horarios', 'registrar_cita'}):
+    horas_texto = horas_en(texto)
+    if (horas_texto and not horas_texto <= set(horas_permitidas)
+            and not (usadas & {'consultar_horarios', 'registrar_cita'})):
         return ("Corrección del sistema: tu última respuesta mencionaba horas sin haber llamado a "
                 "consultar_horarios en este turno. No se envió al paciente. Las horas libres cambian: "
                 "llama ahora a consultar_horarios y usa solo las horas que devuelva.")
@@ -487,6 +556,11 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
                   if m.get('role') == 'assistant' and isinstance(m.get('content'), str)]
     recordatorio_ofrecido = any(_RE_RECORDATORIO.search(t) for t in anteriores)
     cita_previa = any(_RE_CONFIRMA_CITA.search(t) for t in anteriores)
+    # La hora de una cita ya confirmada se puede repetir ("te esperamos el viernes a las 4:30 p. m.")
+    horas_permitidas = set()
+    for t in anteriores:
+        if _RE_CONFIRMA_CITA.search(t):
+            horas_permitidas |= horas_en(t)
     client = _get_client()
     dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
     system = [
@@ -523,12 +597,13 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
         if resp.stop_reason != 'tool_use':
             texto = '\n'.join(b.text for b in resp.content if b.type == 'text').strip()
             problema = revisar_respuesta(texto, usadas, libres, ahora_rd.date(),
-                                         recordatorio_ofrecido=recordatorio_ofrecido, cita_previa=cita_previa)
+                                         recordatorio_ofrecido=recordatorio_ofrecido, cita_previa=cita_previa,
+                                         horas_permitidas=horas_permitidas)
             if problema:
                 # La respuesta no se envía: se pide otra respetando la agenda real.
-                print(f"⚠️ Sofía: respuesta descartada ({problema[:40]}…)")
+                print(f"⚠️ Sofía: respuesta descartada ({problema[:90]}…) | texto: {texto[:160]!r}")
                 if correcciones >= MAX_CORRECCIONES:
-                    return MENSAJE_SEGURO, cita_ok
+                    return (MENSAJE_SEGURO if 'consultar_horarios' in problema else MENSAJE_SEGURO_GENERAL), cita_ok
                 correcciones += 1
                 if messages and messages[-1].get('role') == 'system':
                     messages.pop()  # no dejar dos mensajes de sistema seguidos
@@ -540,6 +615,7 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
         messages.append({"role": "assistant", "content": resp.content})
         resultados = []
         cita_registrada = None  # resultado de registrar_cita si salió bien en esta ronda
+        recordatorio_res = None  # resultado de activar_recordatorio_anual en esta ronda
         for b in resp.content:
             if b.type != 'tool_use':
                 continue
@@ -564,7 +640,9 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
                             usadas.add('registrar_cita')
                             cita_registrada = dict(out, idioma=args.get('idioma') or 'es')
                 elif b.name == 'activar_recordatorio_anual' and recordatorio_anual:
+                    recordatorio_res = {'ok': False}
                     out = recordatorio_anual(args)
+                    recordatorio_res = dict(out, email=out.get('email') or args.get('email'))
                     if out.get('ok'):
                         usadas.add('activar_recordatorio_anual')
                 else:
@@ -579,6 +657,9 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
             # La cita ya existe: el mensaje lo escribe el servidor (datos exactos, correo real,
             # y solo después la pregunta del recordatorio anual).
             return mensaje_cita_registrada(cita_registrada, cita_registrada.get('idioma'), whatsapp), True
+        if recordatorio_res is not None:
+            # Respuesta al recordatorio anual también escrita por el servidor (éxito o fallo).
+            return mensaje_recordatorio(recordatorio_res, idioma_de_conversacion(anteriores), whatsapp), cita_ok
         messages.append({"role": "user", "content": resultados})
 
     return None, cita_ok

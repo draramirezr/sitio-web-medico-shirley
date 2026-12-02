@@ -4617,19 +4617,28 @@ def _sofia_recordatorio_anual(args):
     conn = get_db_connection()
     try:
         cita = conn.execute(
-            '''SELECT first_name, last_name, phone FROM appointments
-               WHERE email = %s AND reason = %s AND created_at >= NOW() - INTERVAL 3 HOUR
+            '''SELECT first_name, last_name, phone, appointment_date, appointment_time FROM appointments
+               WHERE LOWER(email) = %s AND reason = %s AND status != %s
+                 AND created_at >= NOW() - INTERVAL 3 HOUR
                ORDER BY id DESC LIMIT 1''',
-            (email, 'Solicitada por el chat (Sofía)'),
+            (email, 'Solicitada por el chat (Sofía)', 'cancelled'),
         ).fetchone()
     finally:
         conn.close()
     if not cita:
         # Sin cita reciente por chat con ese correo: no inscribir correos ajenos
+        print(f"⚠️ Recordatorio anual por chat: no hay cita reciente con ese correo")
         return {'ok': False, 'error': 'Solo se puede activar con el correo de la cita que acabas de registrar.'}
-    g = (lambda k, i: cita.get(k) if isinstance(cita, dict) else cita[i])
-    ok = upsert_annual_reminder_opt_in(email, g('first_name', 0), g('last_name', 1), g('phone', 2))
-    return {'ok': bool(ok)} if ok else {'ok': False, 'error': 'No se pudo guardar. Ofrece el WhatsApp.'}
+    ok = upsert_annual_reminder_opt_in(email, cita.get('first_name'), cita.get('last_name'), cita.get('phone'))
+    _, hora = _formato_fecha_hora_cita(cita.get('appointment_date'), cita.get('appointment_time'))
+    datos = {'email': email, 'nombre': cita.get('first_name') or '',
+             # mensaje_recordatorio espera AAAA-MM-DD y HH:MM
+             'fecha': str(cita.get('appointment_date') or '')[:10], 'hora': hora or ''}
+    if ok:
+        print(f"✅ Recordatorio anual activado por chat")
+        return dict(datos, ok=True)
+    print(f"❌ Recordatorio anual por chat: no se pudo guardar")
+    return dict(datos, ok=False, error='No se pudo guardar.')
 
 
 def _sofia_horario_semanal():
