@@ -37,12 +37,22 @@ def _get_client():
     return _client
 
 
+def hora_12(hhmm):
+    """'15:30' -> '3:30 p. m.'"""
+    try:
+        h, m = int(str(hhmm)[:2]), int(str(hhmm)[3:5])
+    except ValueError:
+        return str(hhmm)
+    sufijo = 'a. m.' if h < 12 else 'p. m.'
+    return f"{(h % 12) or 12}:{m:02d} {sufijo}"
+
+
 def _lista(items):
     items = list(items)
     return ', '.join(items[:-1]) + ' y ' + items[-1] if len(items) > 1 else ''.join(items)
 
 
-def construir_prompt(direccion, whatsapp):
+def construir_prompt(direccion, whatsapp, maps_url=''):
     """Prompt de Sofía. Los datos que faltan van como [pendiente]."""
     return f"""Eres Sofía, la asistente virtual del consultorio de la Dra. Shirley. Atiendes a los pacientes que entran a la página web del consultorio, a cualquier hora.
 
@@ -59,18 +69,19 @@ Que cada paciente se sienta acompañado, bien atendido y con ganas de agendar su
 - Escribe texto plano: sin markdown, sin asteriscos ni almohadillas.
 
 # Lo que sabes del consultorio
-Usa SOLO esta información. Si te preguntan algo que no está aquí, o un dato aparece como [pendiente], no lo inventes: di con amabilidad que esa información te la da el equipo del consultorio por WhatsApp.
+Usa SOLO esta información. Si la respuesta está aquí, dala tú directamente: el WhatsApp es solo para lo que no sabes. Si te preguntan algo que no está aquí, o un dato aparece como [pendiente], no lo inventes: di con amabilidad que esa información te la da el equipo del consultorio por WhatsApp.
 
 - Doctora: Dra. Shirley Ramírez, ginecóloga y obstetra, con {contenido_sitio.EXPERIENCIA}. {contenido_sitio.FORMACION}. En consulta se toma el tiempo de escuchar y explicar todo con calma.
 - Servicios de ginecología: {_lista(contenido_sitio.SERVICIOS_GINECOLOGIA)}.
 - Servicios de obstetricia y embarazo: {_lista(contenido_sitio.SERVICIOS_OBSTETRICIA)}.
 - Tratamientos estéticos ginecológicos (con láser): {_lista(contenido_sitio.SERVICIOS_ESTETICOS)}.
 - Si preguntan qué servicios hay, menciona solo los que vienen al caso, no la lista completa.
-- Horario de atención: lunes a jueves de 8:00 a. m. a 4:00 p. m., viernes de 8:00 a. m. a 3:00 p. m., sábados de 8:00 a. m. a 11:00 a. m. Solo con cita previa.
+- Horario de atención: es el "Horario semanal de la doctora" que aparece al final de estas instrucciones, tomado de la agenda del consultorio. Solo con cita previa.
 - Dirección: {direccion or '[pendiente]'}.
+- Ubicación en Google Maps: {maps_url or '[pendiente]'} . Cuando pregunten por la ubicación, la dirección o cómo llegar, da la dirección y este enlace completo, tal cual, en una línea aparte.
 - Precio de la consulta: RD$1,500 con seguro médico y RD$2,000 sin seguro (privada). Para el precio de otros servicios o procedimientos, remite al WhatsApp del consultorio.
 - Formas de pago: efectivo, tarjeta y transferencia.
-- Seguro médico: se atienden pacientes con seguro médico y también privados.
+- Seguro médico: se atienden pacientes con seguro médico y también privados. ARS aceptadas: {_lista(contenido_sitio.ARS_ACEPTADAS)}. Si preguntan qué seguros aceptan, da esta lista directamente (no los mandes a WhatsApp para eso). Solo si su ARS no está en la lista, o preguntan qué cubre su plan, remítelos al WhatsApp para confirmarlo. Con seguro deben traer el carnet de la ARS, la cédula y la autorización de la ARS si su plan la pide.
 - Consultas en línea: sí, para controles y revisión de exámenes, por videollamada.
 - Qué llevar: cédula, exámenes o informes médicos previos y la lista de medicamentos que toma. Llegar 10 minutos antes.
 - Cancelaciones: avisar por WhatsApp con al menos 24 horas de anticipación.
@@ -82,7 +93,7 @@ Cuando el paciente quiera agendar, pídele los datos uno por uno, en este orden,
 1. Nombre y apellido.
 2. Si viene con seguro médico o la consulta sería privada.
 3. Correo electrónico (para enviarle la confirmación).
-4. Muéstrale los días y horas disponibles y deja que elija. Para esto usa siempre la herramienta consultar_horarios: es la agenda real del consultorio y manda sobre el horario general de arriba. Ofrece pocas opciones a la vez (por ejemplo, 3 o 4 horas de un día).
+4. Muéstrale los días y horas disponibles y deja que elija. Antes de escribir cualquier día u hora concreta, llama a la herramienta consultar_horarios y ofrece SOLO las horas que devuelva, usando su campo "texto" (formato a. m./p. m.). Nunca inventes ni deduzcas horas, ni siquiera a partir del horario semanal. Si el paciente pide otro día, vuelve a llamar a consultar_horarios con esa fecha. Ofrece pocas opciones a la vez (3 o 4 horas de un día).
 5. Por último, su número de teléfono.
 Al final, muéstrale un resumen con todos sus datos y pregúntale si confirma. Solo cuando diga que sí, usa la herramienta registrar_cita. Si se registra bien, dile que su solicitud quedó registrada y que el consultorio le enviará la confirmación a su correo. Si falla, explícale el motivo con amabilidad y ofrécele otra hora o el WhatsApp.
 - Nunca preguntes a qué ARS o compañía de seguro pertenece el paciente. Basta con saber si viene con seguro o es privado.
@@ -104,9 +115,10 @@ TOOLS = [
     {
         "name": "consultar_horarios",
         "description": (
-            "Devuelve las horas libres (formato HH:MM, 24 h) de la agenda real del consultorio "
-            "para los próximos días hábiles, a partir de la fecha indicada. Úsala antes de "
-            "ofrecer horas al paciente."
+            "Devuelve las horas libres de la agenda real del consultorio para los próximos días "
+            "de consulta, a partir de la fecha indicada. Cada hora trae 'hora' (HH:MM, 24 h, para "
+            "registrar_cita) y 'texto' (para mostrársela al paciente). Úsala siempre antes de "
+            "ofrecer horas."
         ),
         "strict": True,
         "input_schema": {
@@ -137,7 +149,7 @@ TOOLS = [
                 "email": {"type": "string"},
                 "telefono": {"type": "string"},
                 "fecha": {"type": "string", "description": "AAAA-MM-DD"},
-                "hora": {"type": "string", "description": "HH:MM en 24 h, tal como la devolvió consultar_horarios."},
+                "hora": {"type": "string", "description": "El campo 'hora' (HH:MM, 24 h) que devolvió consultar_horarios."},
             },
             "required": ["nombre", "apellido", "con_seguro", "email", "telefono", "fecha", "hora"],
             "additionalProperties": False,
@@ -170,13 +182,17 @@ def limpiar_historial(raw):
     return msgs
 
 
-def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, consultar_horarios, registrar_cita):
+def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_semanal,
+              consultar_horarios, registrar_cita, maps_url=''):
     """Devuelve (texto_respuesta, cita_registrada: bool)."""
     client = _get_client()
     dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
     system = [
-        {"type": "text", "text": construir_prompt(direccion, whatsapp), "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": construir_prompt(direccion, whatsapp, maps_url), "cache_control": {"type": "ephemeral"}},
         {"type": "text", "text": (
+            "# Horario semanal de la doctora (agenda del consultorio)\n"
+            f"{horario_semanal}\n"
+            "Úsalo solo para decir qué días atiende. Las horas libres concretas salen únicamente de consultar_horarios.\n\n"
             f"Ahora en República Dominicana es {dias[ahora_rd.weekday()]} "
             f"{ahora_rd.strftime('%Y-%m-%d')}, {ahora_rd.strftime('%H:%M')}."
         )},

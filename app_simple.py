@@ -2810,7 +2810,7 @@ def seo_chequeo_ginecologico():
 @app.route('/ginecologa-ars-santo-domingo')
 def seo_ginecologa_ars():
     """Landing SEO: ARS / seguros médicos aceptados"""
-    return render_template('seo_ginecologa_ars.html')
+    return render_template('seo_ginecologa_ars.html', ARS_ACEPTADAS=contenido_sitio.ARS_ACEPTADAS)
 
 @app.route('/primera-consulta-ginecologica')
 def seo_primera_consulta():
@@ -4405,7 +4405,11 @@ def _sofia_consultar_horarios(desde, dias_habiles=3):
                         tomadas.add(str(raw)[:5])
                 libres = [h for h in slots if h not in tomadas and (d != hoy or h > ahora_hm)]
                 if libres:
-                    resultado.append({'fecha': d.isoformat(), 'dia': cfg.get('nombre') or DIAS_SEMANA_ES.get(d.weekday()), 'horas_libres': libres})
+                    resultado.append({
+                        'fecha': d.isoformat(),
+                        'dia': cfg.get('nombre') or DIAS_SEMANA_ES.get(d.weekday()),
+                        'horas_libres': [{'hora': h, 'texto': chatbot_sofia.hora_12(h)} for h in libres],
+                    })
             d += timedelta(days=1)
     finally:
         conn.close()
@@ -4466,6 +4470,20 @@ def _sofia_registrar_cita(args, client_ip):
     return {'ok': True, 'fecha': fecha, 'hora': hora}
 
 
+def _sofia_horario_semanal():
+    """Texto del horario semanal configurado en el panel (appointment_weekly_schedule)."""
+    lineas = []
+    for dia in range(7):
+        cfg = horario_del_dia(dia)
+        nombre = (cfg or {}).get('nombre') or DIAS_SEMANA_ES.get(dia)
+        if cfg and cfg.get('enabled'):
+            lineas.append(f"- {nombre}: de {chatbot_sofia.hora_12(cfg['start_time'])} "
+                          f"a {chatbot_sofia.hora_12(cfg['end_time'])}")
+        else:
+            lineas.append(f"- {nombre}: no hay consulta")
+    return '\n'.join(lineas)
+
+
 @app.route('/api/chat', methods=['POST'])
 @rate_limit(max_requests=15, window=60)
 def api_chat():
@@ -4483,6 +4501,8 @@ def api_chat():
             ahora_rd=_ahora_rd(),
             direccion=SITE_ADDRESS,
             whatsapp=SITE_PHONE_DISPLAY,
+            horario_semanal=_sofia_horario_semanal(),
+            maps_url=SITE_MAPS_URL,
             consultar_horarios=_sofia_consultar_horarios,
             registrar_cita=lambda a: _sofia_registrar_cita(a, client_ip),
         )

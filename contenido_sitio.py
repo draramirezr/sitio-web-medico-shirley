@@ -34,6 +34,18 @@ SERVICIOS_ESTETICOS = [
     "Incontinencia urinaria leve a moderada",
 ]
 
+# Seguros médicos (ARS) aceptados: página /ginecologa-ars-santo-domingo y Sofía
+ARS_ACEPTADAS = [
+    "SENASA",
+    "Humano",
+    "Mapfre Salud",
+    "Universal",
+    "Palic",
+    "Asemap",
+    "Reservas",
+    "Monumental",
+]
+
 # Igual que en "Sobre mí" (about.html)
 FORMACION = (
     "Doctora en Medicina por la UASD, con formación de postgrado en ginecología y obstetricia. "

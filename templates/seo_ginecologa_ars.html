@@ -102,14 +102,10 @@
       Recibimos pacientes con las principales ARS de República Dominicana:
     </p>
     <ul class="seo-sd-copy">
-      <li>ARS SENASA</li>
-      <li>ARS Humano</li>
-      <li>ARS Mapfre Salud</li>
-      <li>ARS Universal</li>
-      <li>ARS Palic</li>
-      <li>ARS Asemap</li>
-      <li>ARS Reservas</li>
-      <li>ARS Monumental</li>
+      {# La lista vive en contenido_sitio.py (ARS_ACEPTADAS); Sofía usa la misma #}
+      {% for ars in ARS_ACEPTADAS %}
+      <li>ARS {{ ars }}</li>
+      {% endfor %}
     </ul>
     <p class="seo-sd-copy mt-3">
       Si tu ARS no aparece en la lista, escríbenos antes de agendar y te confirmamos si podemos atenderte con tu plan.

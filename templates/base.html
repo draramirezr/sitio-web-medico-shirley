@@ -3955,6 +3955,18 @@
                 }
             });
 
+            // Texto de Sofía -> HTML seguro, con los enlaces convertidos en botones/enlaces que se pueden tocar
+            const sofiaHtml = (text) => {
+                const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                return esc(text || '').replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, (url) => {
+                    const isMaps = /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(url);
+                    const isWa = /wa\.me\//i.test(url);
+                    const label = isMaps ? '📍 Ver ubicación en Google Maps' : (isWa ? 'Escribir por WhatsApp' : url);
+                    const cls = isMaps || isWa ? ` class="chatbot-action-btn${isWa ? ' chatbot-action-btn--wa' : ' chatbot-action-btn--book'}"` : '';
+                    return `<a href="${url}" target="_blank" rel="noopener noreferrer"${cls}>${label}</a>`;
+                });
+            };
+
             const sendToSofia = async (text) => {
                 const trimmed = (text || '').trim();
                 if (!trimmed || aiBusy) return;
@@ -3981,7 +3993,7 @@
                     } else {
                         history.push({ role: 'assistant', content: data.reply });
                         setAiHistory(history);
-                        addMessage('bot', data.reply);
+                        addMessage('bot', null, sofiaHtml(data.reply));
                     }
                     saveHistory();
                     setLastActivity();
