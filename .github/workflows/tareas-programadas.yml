@@ -1,0 +1,45 @@
+# Tareas automáticas de la web (hora de República Dominicana = UTC-4).
+# Necesita el secreto CRON_SECRET en GitHub (Settings > Secrets and variables > Actions),
+# con el MISMO valor que la variable CRON_SECRET en Railway.
+name: Tareas programadas
+
+on:
+  schedule:
+    - cron: '0 11 * * *'   # 7:00 a. m. RD, todos los días: resumen diario para la doctora
+    - cron: '0 14 * * *'   # 10:00 a. m. RD, todos los días: recordatorio a pacientes con cita mañana
+    - cron: '0 12 * * 1'   # 8:00 a. m. RD, los lunes: informe semanal de Sofía
+  workflow_dispatch:
+    inputs:
+      tarea:
+        description: 'Tarea a ejecutar ahora'
+        required: true
+        type: choice
+        options:
+          - resumen-diario
+          - recordatorios-cita-24h
+          - informe-sofia-semanal
+
+jobs:
+  ejecutar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Elegir tarea
+        id: elegir
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tarea=${{ inputs.tarea }}" >> "$GITHUB_OUTPUT"
+          else
+            case "${{ github.event.schedule }}" in
+              '0 11 * * *') echo "tarea=resumen-diario" >> "$GITHUB_OUTPUT" ;;
+              '0 14 * * *') echo "tarea=recordatorios-cita-24h" >> "$GITHUB_OUTPUT" ;;
+              '0 12 * * 1') echo "tarea=informe-sofia-semanal" >> "$GITHUB_OUTPUT" ;;
+            esac
+          fi
+
+      - name: Llamar a la web
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 --max-time 180 \
+            -X POST -H "X-Cron-Secret: $CRON_SECRET" \
+            "https://www.draramirez.com/cron/${{ steps.elegir.outputs.tarea }}"

@@ -2103,7 +2103,7 @@
                 </button>
             </div>
         </div>
-        <div class="chatbot-disclaimer">Sofía es una asistente virtual: no da diagnósticos. Ante una emergencia, llama al 911.</div>
+        <div class="chatbot-disclaimer">Sofía es una asistente virtual: no da diagnósticos. Ante una emergencia, llama al 911. Guardamos las conversaciones sin datos de contacto para mejorar la atención.</div>
         <div id="chatbotMessages" class="chatbot-messages" aria-live="polite"></div>
         <div id="chatbotChips" class="chatbot-chips"></div>
         <form id="chatbotForm" class="chatbot-input" autocomplete="off">
@@ -2248,11 +2248,29 @@
                     return Array.isArray(h) ? h : [];
                 } catch (_) { return []; }
             };
+            // Identificador anónimo de la conversación (nueva con cada "Nueva conversación")
+            const CONV_KEY = 'shirley_sofia_conv_v1';
+            const getConvId = () => {
+                try {
+                    let id = localStorage.getItem(CONV_KEY);
+                    if (!id) {
+                        id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+                            : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+                        localStorage.setItem(CONV_KEY, id);
+                    }
+                    return id;
+                } catch (_) { return ''; }
+            };
             const setAiHistory = (h) => {
                 try { localStorage.setItem(AI_HISTORY_KEY, JSON.stringify((h || []).slice(-30))); } catch (_) {}
             };
+            const PAGE_KREYOL = {{ 'true' if request.endpoint == 'seo_jinekolojis_santo_domingo' else 'false' }};
             const sofiaGreeting = () => {
                 const h = new Date().getHours();
+                if (PAGE_KREYOL) {
+                    const bonjou = h < 12 ? 'Bonjou' : 'Bonswa';
+                    return `${bonjou} 😊 Mwen se Sofía, asistan vityèl kabinè Dr. Shirley. Kijan mwen ka ede w?`;
+                }
                 const saludo = h < 12 ? 'Buenos días' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
                 return `${saludo} 😊 Soy Sofía, la asistente virtual del consultorio de la Dra. Shirley. ¿En qué puedo ayudarte?`;
             };
@@ -2813,6 +2831,7 @@
                     localStorage.removeItem(FLOW_KEY);
                     localStorage.removeItem(SCHEDULE_PROMPT_KEY);
                     localStorage.removeItem(AI_HISTORY_KEY);
+                    localStorage.removeItem(CONV_KEY);
                 } catch (_) {}
                 setContext({ name, pregnant: false, symptoms: [], interestedInAppointment: false, lastIntent: null, awaitingFaqOffer: false, messagesSinceCTA: 0, lastCTAMs: 0 });
                 showWelcomeIfEmpty();
@@ -3993,7 +4012,7 @@
                     const res = await fetch('/api/chat', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ messages: history, formato: 'negritas' })
+                        body: JSON.stringify({ messages: history, formato: 'negritas', conv_id: getConvId(), pagina: pagePath })
                     });
                     const data = await res.json().catch(() => ({}));
                     removeTyping();

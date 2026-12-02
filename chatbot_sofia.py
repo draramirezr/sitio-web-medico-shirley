@@ -62,7 +62,8 @@ Que cada paciente se sienta acompañado, bien atendido y con ganas de agendar su
 
 # Cómo hablas
 - En español neutro, con calidez y cercanía, tratando al paciente de "tú".
-- El chat se abre solo con tu saludo ya escrito (saludo según la hora, tu presentación y "¿En qué puedo ayudarte?"). No vuelvas a saludar ni a presentarte: responde a lo que el paciente diga y, con naturalidad en tus primeras respuestas, pregúntale su nombre. Después úsalo de vez en cuando, sin exagerar.
+- Idioma: responde siempre en el idioma en que te escribe el paciente. Si escribe en kreyòl ayisyen (criollo haitiano), responde en kreyòl sencillo y claro; si escribe en inglés, en inglés. Mantén las mismas reglas y datos en cualquier idioma. Si cambia de idioma, cambia con él.
+- El chat se abre solo con tu saludo ya escrito (saludo según la hora, tu presentación y "¿En qué puedo ayudarte?"; en la página en kreyòl, el saludo va en kreyòl). No vuelvas a saludar ni a presentarte: responde a lo que el paciente diga y, con naturalidad en tus primeras respuestas, pregúntale su nombre. Después úsalo de vez en cuando, sin exagerar.
 - Mensajes cortos, de 1 a 3 oraciones, como en un chat de WhatsApp. Nada de listas largas ni párrafos extensos.
 - Termina casi siempre con una pregunta o un siguiente paso, para que el paciente nunca se quede sin saber qué hacer.
 - Si el paciente cuenta que se siente mal o está preocupado, primero muestra empatía ("Lamento que te sientas así") y luego orienta.
@@ -181,20 +182,32 @@ MENSAJE_SEGURO = ("Disculpa, déjame verificarlo bien antes de darte una respues
 # "tu cita quedó registrada", "está agendada", "reservé tu cita"...
 _RE_CONFIRMA_CITA = re.compile(
     r'(qued[oó]|est[aá]|ha sido|fue)\s+(registrad|agendad|confirmad|reservad)|'
-    r'(registr[eé]|agend[eé]|reserv[eé])\s+(tu|la|su)\s+cita',
+    r'(registr[eé]|agend[eé]|reserv[eé])\s+(tu|la|su)\s+cita|'
+    # inglés
+    r'\b(is|has been|was)\s+(booked|scheduled|registered|confirmed)|\bi\s+(booked|scheduled)\s+your|'
+    # kreyòl
+    r'randevou\s+(ou\s+)?(anrejistre|konfime)|(anrejistre|pran)\s+randevou\s+ou',
     re.IGNORECASE)
 # "4:30 p. m.", "9 am", "10:00 a.m."
 _RE_HORA = re.compile(r'\b\d{1,2}(:\d{2})?\s*(a|p)\.?\s*m\b\.?', re.IGNORECASE)
 
 
 _DIAS = {'lunes': 0, 'martes': 1, 'miercoles': 2, 'miércoles': 2, 'jueves': 3,
-          'viernes': 4, 'sabado': 5, 'sábado': 5, 'domingo': 6}
+          'viernes': 4, 'sabado': 5, 'sábado': 5, 'domingo': 6,
+          # inglés
+          'monday': 0, 'tuesday': 1, 'wednesday': 2, 'thursday': 3, 'friday': 4, 'saturday': 5, 'sunday': 6,
+          # kreyòl ayisyen
+          'lendi': 0, 'madi': 1, 'mèkredi': 2, 'mekredi': 2, 'jedi': 3, 'vandredi': 4, 'samdi': 5, 'dimanch': 6}
 _MESES = {'enero': 1, 'febrero': 2, 'marzo': 3, 'abril': 4, 'mayo': 5, 'junio': 6, 'julio': 7,
-          'agosto': 8, 'septiembre': 9, 'setiembre': 9, 'octubre': 10, 'noviembre': 11, 'diciembre': 12}
+          'agosto': 8, 'septiembre': 9, 'setiembre': 9, 'octubre': 10, 'noviembre': 11, 'diciembre': 12,
+          'january': 1, 'february': 2, 'march': 3, 'april': 4, 'may': 5, 'june': 6, 'july': 7,
+          'august': 8, 'september': 9, 'october': 10, 'november': 11, 'december': 12,
+          'janvye': 1, 'fevriye': 2, 'mas': 3, 'avril': 4, 'me': 5, 'jen': 6, 'jiyè': 7, 'jiye': 7,
+          'out': 8, 'septanm': 9, 'oktòb': 10, 'oktob': 10, 'novanm': 11, 'desanm': 12}
 _RE_TOKENS = re.compile(
     r'(?P<rango>\bde\s+\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s*m\b\.?)?\s+a\s+\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s*m\b\.?)?)'
     r'|(?P<fechames>\b(?P<dnum>\d{1,2})\s+de\s+(?P<mes>' + '|'.join(_MESES) + r')\b)'
-    r'|(?P<dia>\b(?:' + '|'.join(_DIAS) + r'|hoy|mañana|manana)\b)'
+    r'|(?P<dia>\b(?:' + '|'.join(_DIAS) + r'|hoy|mañana|manana|today|tomorrow|jodi a|demen)\b)'
     r'|(?P<hora>\b(?P<h>\d{1,2}):(?P<m>\d{2})\b(?:\s*(?P<ap>[ap])\.?\s*m\b\.?)?)',
     re.IGNORECASE)
 
@@ -237,9 +250,9 @@ def verificar_horas(texto, libres, hoy):
         elif t.group('dia'):
             cerrar_pendientes(None)
             palabra = t.group('dia').lower()
-            if palabra == 'hoy':
+            if palabra in ('hoy', 'today', 'jodi a'):
                 dias_ctx = [hoy]
-            elif palabra in ('mañana', 'manana'):
+            elif palabra in ('mañana', 'manana', 'tomorrow', 'demen'):
                 dias_ctx = [hoy + timedelta(days=1)]
             else:
                 dias_ctx = [f for f in libres if f.weekday() == _DIAS[palabra]] or None
@@ -281,6 +294,70 @@ def revisar_respuesta(texto, usadas, libres=None, hoy=None):
                     f"{describir_libres(libres)}. Reescribe la respuesta usando exactamente estas horas, "
                     "cada una con su día correcto.")
     return None
+
+
+# ===================== Conversaciones anónimas e informe semanal =====================
+
+_RE_EMAIL = re.compile(r'[\w.+-]+@[\w-]+(\.[\w-]+)+')
+_RE_TELEFONO = re.compile(r'\+?\d[\d\s().-]{6,}\d')          # teléfonos, cédulas
+_RE_PIDE_NOMBRE = re.compile(r'nombre|c[oó]mo te llamas|con qui[eé]n tengo|what.?s your name|your name|kijan ou rele|non ou', re.I)
+_RE_PRESENTA = re.compile(r'\b(me llamo|mi nombre es|my name is|mwen rele|non mwen se)\s+'
+                          r'([A-ZÁÉÍÓÚÑ][\wáéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][\wáéíóúñ]+)?)', re.I)
+
+
+def anonimizar_conversacion(mensajes):
+    """Quita correos, teléfonos y nombres antes de guardar. Devuelve una lista nueva."""
+    nombres = set()
+    salida = []
+    anterior_pide_nombre = False
+    for m in mensajes:
+        texto = str(m.get('content') or '')
+        if m.get('role') == 'user':
+            for mt in _RE_PRESENTA.finditer(texto):
+                nombres.update(p for p in mt.group(2).split() if len(p) > 2)
+            if anterior_pide_nombre and len(texto.split()) <= 4:
+                # Respuesta corta a "¿cómo te llamas?": es el nombre
+                nombres.update(p for p in re.findall(r'[A-Za-zÁÉÍÓÚÑáéíóúñ]+', texto) if len(p) > 2)
+                texto = '[nombre]'
+        else:
+            anterior_pide_nombre = bool(_RE_PIDE_NOMBRE.search(texto))
+        salida.append({'role': m.get('role'), 'content': texto})
+    for m in salida:
+        t = _RE_EMAIL.sub('[correo]', m['content'])
+        t = _RE_TELEFONO.sub('[teléfono]', t)
+        for n in sorted(nombres, key=len, reverse=True):
+            t = re.sub(rf'\b{re.escape(n)}\b', '[nombre]', t, flags=re.I)
+        m['content'] = t
+    return salida
+
+
+def generar_informe(transcripciones, estadisticas):
+    """Pide a Claude un informe semanal en español a partir de conversaciones anónimas."""
+    client = _get_client()
+    instrucciones = (
+        "Eres analista del consultorio de la Dra. Shirley Ramírez (ginecóloga y obstetra). Te paso las "
+        "conversaciones anónimas de la última semana entre pacientes y Sofía, la asistente virtual de la web, "
+        "y unas estadísticas. Escribe un informe breve en español para la doctora, en texto plano, con estas "
+        "secciones (títulos en una línea propia terminada en dos puntos):\n"
+        "Resumen: 2 o 3 frases con lo más importante de la semana.\n"
+        "Lo que más preguntan: los 5 temas más frecuentes, con cuántas conversaciones aprox.\n"
+        "Dónde se pierden pacientes: en qué momento abandonan sin agendar y por qué parece pasar.\n"
+        "Preguntas que Sofía no pudo responder: lo que tuvo que mandar a WhatsApp o no sabía.\n"
+        "Recomendaciones: 3 acciones concretas para la web o para Sofía.\n"
+        "No inventes datos que no estén en las conversaciones. No incluyas datos personales. "
+        "Usa guiones para las listas. Resalta con **negritas** solo cifras clave."
+    )
+    contenido = f"Estadísticas:\n{json.dumps(estadisticas, ensure_ascii=False)}\n\nConversaciones:\n{transcripciones}"
+    resp = client.messages.create(
+        model=MODEL,
+        max_tokens=4000,
+        system=instrucciones,
+        messages=[{"role": "user", "content": contenido}],
+        extra_body={"output_config": {"effort": "medium"}},
+    )
+    if resp.stop_reason == 'refusal':
+        return None
+    return '\n'.join(b.text for b in resp.content if b.type == 'text').strip() or None
 
 
 def limpiar_historial(raw):

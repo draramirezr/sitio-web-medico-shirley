@@ -1816,6 +1816,21 @@ def init_db():
         cursor.execute("ALTER TABLE appointments ADD COLUMN emergency_datetime VARCHAR(50)")
         print("✅ Columna 'emergency_datetime' agregada a la tabla appointments")
 
+    # Conversaciones anónimas con Sofía (para el informe semanal; se borran a los 90 días)
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS sofia_conversaciones (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            conv_id VARCHAR(40) NOT NULL UNIQUE,
+            pagina VARCHAR(120),
+            mensajes MEDIUMTEXT,
+            turnos_paciente INT DEFAULT 0,
+            cita_creada TINYINT(1) DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_sofia_conv_updated (updated_at)
+        )
+    ''')
+
     # Horario semanal configurable (día de semana + rango de horas)
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS appointment_weekly_schedule (
@@ -4536,10 +4551,42 @@ def api_chat():
     if not texto:
         texto = (f'Disculpa, no pude responder eso por aquí. Escríbenos por WhatsApp al '
                  f'{SITE_PHONE_DISPLAY} y con gusto te ayudamos.')
+    _sofia_guardar_conversacion(data.get('conv_id'), data.get('pagina'), historial, texto, cita_ok)
     if data.get('formato') != 'negritas':
         # Página vieja (abierta antes de un despliegue): no sabe mostrar **negritas**, se quitan
         texto = texto.replace('**', '')
     return jsonify({'reply': texto, 'appointment_created': cita_ok})
+
+
+_RE_CONV_ID = re.compile(r'^[A-Za-z0-9-]{8,40}$')
+
+
+def _sofia_guardar_conversacion(conv_id, pagina, historial, respuesta, cita_ok):
+    """Guarda la conversación SIN correos, teléfonos ni nombres. Nunca rompe el chat si falla."""
+    conv_id = str(conv_id or '')
+    if not _RE_CONV_ID.match(conv_id):
+        return
+    try:
+        msgs = chatbot_sofia.anonimizar_conversacion(
+            [m for m in historial if isinstance(m.get('content'), str)]
+            + [{'role': 'assistant', 'content': respuesta}])
+        turnos = sum(1 for m in historial if m.get('role') == 'user'
+                     and not str(m.get('content', '')).startswith('(El paciente abrió'))
+        conn = get_db_connection()
+        try:
+            conn.execute('''
+                INSERT INTO sofia_conversaciones (conv_id, pagina, mensajes, turnos_paciente, cita_creada)
+                VALUES (%s, %s, %s, %s, %s)
+                ON DUPLICATE KEY UPDATE mensajes = VALUES(mensajes),
+                    turnos_paciente = VALUES(turnos_paciente),
+                    cita_creada = GREATEST(cita_creada, VALUES(cita_creada))
+            ''', (conv_id, str(pagina or '')[:120], json.dumps(msgs, ensure_ascii=False),
+                  turnos, 1 if cita_ok else 0))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"⚠️ No se pudo guardar conversación de Sofía: {e}")
 
 
 def _appointment_form_draft_from_request():
@@ -5347,6 +5394,206 @@ def cron_recordatorios_cita_24h():
         'emails_enviados': resultado['enviados'],
         'emails_fallidos': resultado['fallidos'],
     })
+
+def _cron_autorizado():
+    """Misma autenticación que los otros /cron: header X-Cron-Secret o ?key= igual a CRON_SECRET."""
+    if not CRON_SECRET:
+        return jsonify({'ok': False, 'error': 'CRON_SECRET no configurado'}), 503
+    provided = (request.headers.get('X-Cron-Secret') or request.args.get('key')
+                or request.form.get('key') or '').strip()
+    if not provided or len(provided) != len(CRON_SECRET) or not secrets.compare_digest(provided, CRON_SECRET):
+        return jsonify({'ok': False, 'error': 'No autorizado'}), 401
+    return None
+
+
+def _email_html_desde_texto(texto):
+    """Texto plano con **negritas** y saltos de línea -> HTML seguro para correo."""
+    s = str(escape(texto or ''))
+    s = re.sub(r'\*\*([^*\n]{1,200})\*\*', r'<strong>\1</strong>', s).replace('*', '')
+    return s.replace('\n', '<br>')
+
+
+def _envoltura_email(titulo, cuerpo_html):
+    return f'''<div style="font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:0 auto;color:#2E2A2C;">
+      <div style="background:linear-gradient(135deg,#8B5A6B 0%,#6B3A4B 100%);color:#fff;padding:18px 22px;border-radius:12px 12px 0 0;">
+        <div style="font-size:18px;font-weight:bold;">{escape(titulo)}</div>
+        <div style="font-size:13px;opacity:.9;">Consultorio Dra. Shirley Ramírez</div>
+      </div>
+      <div style="border:1px solid #E8D5DA;border-top:none;padding:18px 22px;border-radius:0 0 12px 12px;line-height:1.5;font-size:14px;">
+        {cuerpo_html}
+      </div></div>'''
+
+
+def generar_resumen_diario():
+    """Citas de hoy, pendientes de confirmar y actividad de Sofía (últimas 24 h)."""
+    hoy = obtener_fecha_rd()
+    conn = get_db_connection()
+    try:
+        citas_hoy = conn.execute('''
+            SELECT first_name, last_name, phone, appointment_date, appointment_time, status, reason
+            FROM appointments WHERE appointment_date = %s AND status != %s
+            ORDER BY appointment_time ASC''', (hoy.isoformat(), 'cancelled')).fetchall() or []
+        pendientes = conn.execute('''
+            SELECT first_name, last_name, appointment_date, appointment_time
+            FROM appointments WHERE status = %s AND appointment_date >= %s
+            ORDER BY appointment_date ASC, appointment_time ASC LIMIT 15''', ('pending', hoy.isoformat())).fetchall() or []
+        total_pend = conn.execute('''SELECT COUNT(*) AS n FROM appointments
+            WHERE status = %s AND appointment_date >= %s''', ('pending', hoy.isoformat())).fetchone()
+        citas_sofia = conn.execute('''SELECT COUNT(*) AS n FROM appointments
+            WHERE reason = %s AND created_at >= NOW() - INTERVAL 1 DAY''', ('Solicitada por el chat (Sofía)',)).fetchone()
+        try:
+            convs = conn.execute('''SELECT COUNT(*) AS n FROM sofia_conversaciones
+                WHERE turnos_paciente > 0 AND updated_at >= NOW() - INTERVAL 1 DAY''').fetchone()
+        except Exception:
+            convs = None
+    finally:
+        conn.close()
+
+    n = lambda r: (r.get('n') if isinstance(r, dict) else (r[0] if r else 0)) or 0
+    estados = {'pending': 'Pendiente', 'confirmed': 'Confirmada', 'completed': 'Completada'}
+
+    def fila(c, con_fecha=False):
+        f, h = _formato_fecha_hora_cita(c.get('appointment_date'), c.get('appointment_time'))
+        nombre = escape(f"{c.get('first_name') or ''} {c.get('last_name') or ''}".strip())
+        cuando = f"{f} {h}" if con_fecha else (h or '—')
+        extra = ''
+        if not con_fecha:
+            extra = f" · {estados.get(c.get('status'), c.get('status'))}"
+            if c.get('reason') == 'Solicitada por el chat (Sofía)':
+                extra += ' · <em>vía Sofía</em>'
+        return f"<li><strong>{escape(cuando)}</strong> — {nombre}{extra}</li>"
+
+    partes = [f"<p><strong>{hoy.strftime('%d/%m/%Y')}</strong></p>"]
+    partes.append(f"<h3 style='color:#6B3A4B;margin:16px 0 6px;'>Citas de hoy ({len(citas_hoy)})</h3>")
+    partes.append('<ul>' + ''.join(fila(c) for c in citas_hoy) + '</ul>' if citas_hoy else '<p>No hay citas para hoy.</p>')
+    partes.append(f"<h3 style='color:#6B3A4B;margin:16px 0 6px;'>Pendientes de confirmar ({n(total_pend)})</h3>")
+    if pendientes:
+        partes.append('<ul>' + ''.join(fila(c, True) for c in pendientes) + '</ul>')
+        if n(total_pend) > len(pendientes):
+            partes.append(f"<p>… y {n(total_pend) - len(pendientes)} más.</p>")
+    else:
+        partes.append('<p>No hay citas pendientes de confirmar.</p>')
+    partes.append("<h3 style='color:#6B3A4B;margin:16px 0 6px;'>Sofía (últimas 24 horas)</h3>")
+    partes.append(f"<p>Conversaciones con pacientes: <strong>{n(convs) if convs else 'sin datos'}</strong><br>"
+                  f"Citas agendadas por Sofía: <strong>{n(citas_sofia)}</strong></p>")
+    try:
+        panel = f"{_canonical_base_url()}{url_for('admin_appointments')}"
+        partes.append(f"<p><a href='{panel}' style='color:#8B5A6B;font-weight:bold;'>Abrir el panel de citas</a></p>")
+    except Exception:
+        pass
+    return {
+        'citas_hoy': len(citas_hoy), 'pendientes': n(total_pend),
+        'citas_sofia_24h': n(citas_sofia), 'conversaciones_24h': n(convs) if convs else None,
+        'html': _envoltura_email('Resumen del día', ''.join(partes)),
+    }
+
+
+@app.route('/cron/resumen-diario', methods=['GET', 'POST'])
+def cron_resumen_diario():
+    """Cron diario (mañana): resumen para la doctora. ?dry_run=1 para ver sin enviar."""
+    error = _cron_autorizado()
+    if error:
+        return error
+    dry_run = str(request.args.get('dry_run', '0')).lower() in ('1', 'true', 'yes')
+    r = generar_resumen_diario()
+    info = {k: v for k, v in r.items() if k != 'html'}
+    if dry_run:
+        return jsonify({'ok': True, 'dry_run': True, **info})
+    if _ya_se_envio_email_cita(None, EMAIL_DESTINATARIO, 'resumen_diario', horas=20):
+        return jsonify({'ok': True, 'omitido': 'ya enviado hoy', **info})
+    ok = send_email_api(to_email=EMAIL_DESTINATARIO,
+                        subject=f"Resumen del día: {r['citas_hoy']} cita(s) hoy, {r['pendientes']} por confirmar",
+                        html_content=r['html'])
+    if ok:
+        _registrar_email_cita_enviado(None, EMAIL_DESTINATARIO, 'resumen_diario')
+    return jsonify({'ok': bool(ok), 'enviado': bool(ok), **info})
+
+
+def generar_informe_sofia_semanal(llamar_ia=True):
+    """Estadísticas + análisis de Claude de las conversaciones anónimas de los últimos 7 días."""
+    conn = get_db_connection()
+    try:
+        conn.execute('DELETE FROM sofia_conversaciones WHERE updated_at < NOW() - INTERVAL 90 DAY')
+        conn.commit()
+        filas = conn.execute('''
+            SELECT pagina, mensajes, turnos_paciente, cita_creada FROM sofia_conversaciones
+            WHERE turnos_paciente > 0 AND updated_at >= NOW() - INTERVAL 7 DAY
+            ORDER BY updated_at DESC LIMIT 200''').fetchall() or []
+    finally:
+        conn.close()
+
+    g = lambda r, k, i: r.get(k) if isinstance(r, dict) else r[i]
+    total = len(filas)
+    con_cita = sum(1 for r in filas if g(r, 'cita_creada', 3))
+    paginas = {}
+    for r in filas:
+        p = g(r, 'pagina', 0) or '(desconocida)'
+        paginas[p] = paginas.get(p, 0) + 1
+    stats = {
+        'conversaciones': total,
+        'con_cita_agendada': con_cita,
+        'porcentaje_que_agenda': round(100 * con_cita / total, 1) if total else 0,
+        'mensajes_promedio_del_paciente': round(sum(g(r, 'turnos_paciente', 2) or 0 for r in filas) / total, 1) if total else 0,
+        'paginas_donde_empezaron': dict(sorted(paginas.items(), key=lambda x: -x[1])[:6]),
+    }
+
+    bloques, largo = [], 0
+    for i, r in enumerate(filas, 1):
+        try:
+            msgs = json.loads(g(r, 'mensajes', 1) or '[]')
+        except ValueError:
+            continue
+        lineas = [f"--- Conversación {i} (página {g(r, 'pagina', 0) or '?'}, cita: {'sí' if g(r, 'cita_creada', 3) else 'no'})"]
+        for m in msgs:
+            quien = 'Paciente' if m.get('role') == 'user' else 'Sofía'
+            lineas.append(f"{quien}: {str(m.get('content', ''))[:300]}")
+        bloque = '\n'.join(lineas)[:1500]
+        if largo + len(bloque) > 120000:
+            break
+        bloques.append(bloque)
+        largo += len(bloque)
+
+    texto = None
+    if llamar_ia and total and chatbot_sofia.disponible():
+        try:
+            texto = chatbot_sofia.generar_informe('\n\n'.join(bloques), stats)
+        except Exception as e:
+            print(f"❌ Informe semanal de Sofía: {e}")
+
+    resumen = (f"Conversaciones con pacientes: **{total}**\n"
+               f"Terminaron en cita agendada: **{con_cita}** ({stats['porcentaje_que_agenda']} %)\n"
+               f"Mensajes promedio por paciente: {stats['mensajes_promedio_del_paciente']}\n")
+    if not total:
+        cuerpo = resumen + "\nEsta semana no hubo conversaciones con Sofía."
+    elif texto:
+        cuerpo = resumen + "\n" + texto
+    else:
+        cuerpo = resumen + "\nNo se pudo generar el análisis automático esta semana."
+    cuerpo += ("\n\nLas conversaciones se guardan sin correos, teléfonos ni nombres y se borran "
+               "a los 90 días.")
+    return {'stats': stats, 'html': _envoltura_email('Informe semanal de Sofía', _email_html_desde_texto(cuerpo))}
+
+
+@app.route('/cron/informe-sofia-semanal', methods=['GET', 'POST'])
+def cron_informe_sofia_semanal():
+    """Cron semanal: análisis de las conversaciones de Sofía. ?dry_run=1 = solo estadísticas."""
+    error = _cron_autorizado()
+    if error:
+        return error
+    dry_run = str(request.args.get('dry_run', '0')).lower() in ('1', 'true', 'yes')
+    r = generar_informe_sofia_semanal(llamar_ia=not dry_run)
+    if dry_run:
+        return jsonify({'ok': True, 'dry_run': True, 'stats': r['stats']})
+    if _ya_se_envio_email_cita(None, EMAIL_DESTINATARIO, 'informe_sofia', horas=24 * 6):
+        return jsonify({'ok': True, 'omitido': 'ya enviado esta semana', 'stats': r['stats']})
+    ok = send_email_api(to_email=EMAIL_DESTINATARIO,
+                        subject=f"Informe semanal de Sofía: {r['stats']['conversaciones']} conversaciones, "
+                                f"{r['stats']['con_cita_agendada']} citas",
+                        html_content=r['html'])
+    if ok:
+        _registrar_email_cita_enviado(None, EMAIL_DESTINATARIO, 'informe_sofia')
+    return jsonify({'ok': bool(ok), 'enviado': bool(ok), 'stats': r['stats']})
+
 
 @app.route('/admin/messages')
 @login_required
