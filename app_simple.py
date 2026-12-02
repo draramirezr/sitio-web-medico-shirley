@@ -11,6 +11,7 @@ import hashlib
 import json
 import functools
 import contenido_sitio
+import articulos_ia
 from dotenv import load_dotenv
 import secrets
 import re
@@ -1234,6 +1235,7 @@ def inject_recaptcha():
         'site_lat': SITE_LAT,
         'site_lng': SITE_LNG,
         'chatbot_ia': chatbot_sofia.disponible(),
+        'hay_articulos': _hay_articulos_publicados(),
     }
 
 # Filtro personalizado para formatear fechas a dd/mm/yyyy
@@ -1828,6 +1830,29 @@ def init_db():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             INDEX idx_sofia_conv_updated (updated_at)
+        )
+    ''')
+
+    # Artículos para Google: Claude escribe borradores, la doctora los aprueba en /admin/articulos
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS articulos (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            slug VARCHAR(120) NOT NULL UNIQUE,
+            tema VARCHAR(255),
+            titulo VARCHAR(200),
+            meta_descripcion VARCHAR(300),
+            resumen TEXT,
+            cuerpo MEDIUMTEXT,
+            preguntas MEDIUMTEXT,
+            puntos_revisar TEXT,
+            estado VARCHAR(20) NOT NULL DEFAULT 'generando',
+            origen VARCHAR(20) DEFAULT 'automatico',
+            error_msg TEXT,
+            modelo VARCHAR(60),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            published_at DATETIME NULL,
+            INDEX idx_articulos_estado (estado, published_at)
         )
     ''')
 
@@ -5593,6 +5618,416 @@ def cron_informe_sofia_semanal():
     if ok:
         _registrar_email_cita_enviado(None, EMAIL_DESTINATARIO, 'informe_sofia')
     return jsonify({'ok': bool(ok), 'enviado': bool(ok), 'stats': r['stats']})
+
+
+# ===================== Artículos para Google (borradores de Claude) =====================
+# Claude escribe borradores; NADA se publica hasta que la doctora lo aprueba en /admin/articulos.
+ARTICULOS_MAX_PENDIENTES = 4          # el cron no genera más si ya hay 4 borradores sin revisar
+_ARTICULOS_CACHE = {'t': 0.0, 'v': False}
+
+
+def _art_sql(conn, query, params=()):
+    """Ejecuta con el cursor directo: el wrapper duplica los '%' del texto y los artículos pueden llevarlos."""
+    cur = conn.cursor()
+    cur.execute(query, params)
+    return cur
+
+
+def _hay_articulos_publicados():
+    """Para mostrar el enlace 'Artículos' en el pie de página (cacheado 5 min)."""
+    import time
+    ahora = time.time()
+    if ahora - _ARTICULOS_CACHE['t'] < 300:
+        return _ARTICULOS_CACHE['v']
+    valor = _ARTICULOS_CACHE['v']
+    try:
+        conn = get_db_connection()
+        try:
+            valor = bool(_art_sql(conn, "SELECT 1 FROM articulos WHERE estado = 'publicado' LIMIT 1").fetchone())
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    _ARTICULOS_CACHE.update(t=ahora, v=valor)
+    return valor
+
+
+def _articulo_desde_fila(fila):
+    if not fila:
+        return None
+    a = dict(fila)
+    for k in ('preguntas', 'puntos_revisar'):
+        try:
+            a[k] = json.loads(a.get(k) or '[]')
+        except ValueError:
+            a[k] = []
+    return a
+
+
+def _articulos_titulos_existentes(conn):
+    filas = _art_sql(conn, "SELECT titulo, tema FROM articulos "
+                           "WHERE estado IN ('generando', 'borrador', 'publicado')").fetchall() or []
+    return list(articulos_ia.PAGINAS_EXISTENTES) + [f['titulo'] or f['tema'] for f in filas if (f['titulo'] or f['tema'])]
+
+
+def _preguntas_pacientes_sofia(dias=30, max_chars=30000):
+    """Solo lo que escribieron las pacientes a Sofía (ya guardado sin datos de contacto)."""
+    conn = get_db_connection()
+    try:
+        filas = _art_sql(conn, '''SELECT mensajes FROM sofia_conversaciones
+            WHERE turnos_paciente > 0 AND updated_at >= NOW() - INTERVAL %s DAY
+            ORDER BY updated_at DESC LIMIT 300''', (int(dias),)).fetchall() or []
+    finally:
+        conn.close()
+    lineas, largo = [], 0
+    for f in filas:
+        try:
+            msgs = json.loads(f['mensajes'] or '[]')
+        except ValueError:
+            continue
+        for m in msgs:
+            if m.get('role') != 'user':
+                continue
+            t = re.sub(r'\s+', ' ', str(m.get('content') or '')).strip()
+            if len(t) < 8 or t.startswith('(El paciente abrió'):
+                continue
+            t = '- ' + t[:300]
+            if largo + len(t) > max_chars:
+                return '\n'.join(lineas)
+            lineas.append(t)
+            largo += len(t) + 1
+    return '\n'.join(lineas)
+
+
+def _slug_disponible(conn, slug, excluir_id=None):
+    base = articulos_ia.slugify(slug)
+    candidato, i = base, 2
+    while True:
+        fila = _art_sql(conn, "SELECT id FROM articulos WHERE slug = %s", (candidato,)).fetchone()
+        if not fila or fila['id'] == excluir_id:
+            return candidato
+        candidato = f"{base}-{i}"
+        i += 1
+
+
+def _articulo_marcar_error(art_id, mensaje):
+    try:
+        conn = get_db_connection()
+        try:
+            _art_sql(conn, "UPDATE articulos SET estado = 'error', error_msg = %s WHERE id = %s",
+                     (str(mensaje)[:500], art_id))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"❌ Artículos: no se pudo marcar el error de {art_id}: {e}")
+
+
+def _trabajo_borradores(ids, tema_manual, avisar_a, panel_url):
+    """Corre en segundo plano: elige temas, pide los borradores a Claude y los guarda como 'borrador'."""
+    try:
+        preguntas = _preguntas_pacientes_sofia()
+    except Exception as e:
+        print(f"⚠️ Artículos: no se pudieron leer las preguntas de Sofía: {e}")
+        preguntas = ''
+    try:
+        conn = get_db_connection()
+        try:
+            existentes = _articulos_titulos_existentes(conn)
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"⚠️ Artículos: no se pudieron leer los existentes: {e}")
+        existentes = list(articulos_ia.PAGINAS_EXISTENTES)
+
+    if tema_manual:
+        temas = [{'tema': tema_manual, 'motivo': 'Pedido desde el panel'}]
+    else:
+        temas = []
+        try:
+            temas = articulos_ia.proponer_temas(preguntas, existentes, cantidad=len(ids))
+        except Exception as e:
+            print(f"⚠️ Artículos: no se pudieron proponer temas: {e}")
+        usados = {t.lower() for t in existentes} | {t['tema'].lower() for t in temas}
+        for t in articulos_ia.TEMAS_BASE:  # completar con temas de reserva
+            if len(temas) >= len(ids):
+                break
+            if t.lower() not in usados:
+                temas.append({'tema': t, 'motivo': 'Duda frecuente en consulta'})
+                usados.add(t.lower())
+
+    hechos = []
+    for i, art_id in enumerate(ids):
+        if i >= len(temas):
+            _articulo_marcar_error(art_id, 'No se encontró un tema nuevo para escribir.')
+            continue
+        tema = temas[i]['tema']
+        try:
+            a = articulos_ia.escribir_articulo(tema, preguntas, existentes)
+            conn = get_db_connection()
+            try:
+                slug = _slug_disponible(conn, a['slug'], art_id)
+                _art_sql(conn, '''UPDATE articulos SET slug = %s, tema = %s, titulo = %s, meta_descripcion = %s,
+                        resumen = %s, cuerpo = %s, preguntas = %s, puntos_revisar = %s,
+                        estado = 'borrador', error_msg = NULL
+                    WHERE id = %s AND estado = 'generando' ''',
+                         (slug, tema[:255], a['titulo'], a['meta_descripcion'], a['resumen'], a['cuerpo'],
+                          json.dumps(a['preguntas'], ensure_ascii=False),
+                          json.dumps(a['puntos_a_revisar'], ensure_ascii=False), art_id))
+                conn.commit()
+            finally:
+                conn.close()
+            existentes.append(a['titulo'])
+            hechos.append(a['titulo'])
+            print(f"✅ Artículos: borrador listo ({art_id}) {a['titulo']}")
+        except Exception as e:
+            print(f"❌ Artículos: falló el borrador {art_id} ({tema}): {e}")
+            _articulo_marcar_error(art_id, f"No se pudo escribir: {e}")
+
+    if avisar_a and hechos:
+        lista = ''.join(f"<li>{escape(t)}</li>" for t in hechos)
+        cuerpo = (f"<p>Claude dejó listo(s) <strong>{len(hechos)}</strong> borrador(es) de artículo para la web, "
+                  f"a partir de lo que preguntan las pacientes:</p><ul>{lista}</ul>"
+                  "<p><strong>Nada se publica hasta que lo apruebes.</strong> Revisa que la información médica "
+                  "sea correcta, corrige lo que haga falta y pulsa «Aprobar y publicar».</p>")
+        if panel_url:
+            cuerpo += f"<p><a href='{escape(panel_url)}' style='color:#8B5A6B;font-weight:bold;'>Revisar artículos</a></p>"
+        try:
+            with app.app_context():
+                send_email_api(to_email=avisar_a,
+                               subject=f"{len(hechos)} artículo(s) nuevo(s) para revisar",
+                               html_content=_envoltura_email('Artículos por revisar', cuerpo))
+        except Exception as e:
+            print(f"⚠️ Artículos: no se pudo avisar por correo: {e}")
+
+
+def _iniciar_borradores(cantidad=1, tema=None, origen='automatico', avisar_a=None, panel_url=None):
+    """Crea las filas 'generando' y lanza la escritura en segundo plano. Devuelve (ids, error)."""
+    if not articulos_ia.disponible():
+        return [], 'La conexión con Claude no está configurada (falta ANTHROPIC_API_KEY o la librería anthropic).'
+    conn = get_db_connection()
+    try:
+        # Lo que quedó a medias por un reinicio del servidor pasa a 'error'
+        _art_sql(conn, '''UPDATE articulos SET estado = 'error', error_msg = %s
+                          WHERE estado = 'generando' AND created_at < NOW() - INTERVAL 20 MINUTE''',
+                 ('Se interrumpió (posible reinicio del servidor). Puedes eliminarlo y generar otro.',))
+        conn.commit()
+        if _art_sql(conn, "SELECT 1 FROM articulos WHERE estado = 'generando' LIMIT 1").fetchone():
+            return [], 'Ya se está escribiendo un artículo. Espera a que termine (1 a 3 minutos) y recarga.'
+        ids = []
+        for _ in range(max(1, int(cantidad))):
+            cur = _art_sql(conn, '''INSERT INTO articulos (slug, tema, estado, origen, modelo)
+                                    VALUES (%s, %s, 'generando', %s, %s)''',
+                           (f"generando-{secrets.token_hex(6)}", (tema or None), origen, articulos_ia.MODEL))
+            ids.append(cur.lastrowid)
+        conn.commit()
+    finally:
+        conn.close()
+    threading.Thread(target=_trabajo_borradores, args=(ids, tema, avisar_a, panel_url), daemon=True).start()
+    return ids, None
+
+
+@app.route('/cron/articulos-borradores', methods=['GET', 'POST'])
+def cron_articulos_borradores():
+    """Cron semanal: hasta 2 borradores nuevos (si no hay ya 4 sin revisar). ?dry_run=1 = solo contar."""
+    error = _cron_autorizado()
+    if error:
+        return error
+    conn = get_db_connection()
+    try:
+        fila = _art_sql(conn, "SELECT COUNT(*) AS n FROM articulos WHERE estado = 'borrador'").fetchone()
+    finally:
+        conn.close()
+    pendientes = int((fila or {}).get('n') or 0)
+    cantidad = min(2, ARTICULOS_MAX_PENDIENTES - pendientes)
+    if str(request.args.get('dry_run', '0')).lower() in ('1', 'true', 'yes'):
+        return jsonify({'ok': True, 'dry_run': True, 'borradores_sin_revisar': pendientes,
+                        'se_generarian': max(0, cantidad)})
+    if cantidad <= 0:
+        return jsonify({'ok': True, 'omitido': f'ya hay {pendientes} borradores sin revisar'})
+    ids, err = _iniciar_borradores(cantidad, avisar_a=EMAIL_DESTINATARIO,
+                                   panel_url=f"{_canonical_base_url()}{url_for('admin_articulos')}")
+    if err:
+        return jsonify({'ok': False, 'error': err}), 409
+    return jsonify({'ok': True, 'iniciados': len(ids),
+                    'nota': 'Se escriben en segundo plano; llegará un correo cuando estén listos.'}), 202
+
+
+@app.route('/admin/articulos')
+@login_required
+def admin_articulos():
+    conn = get_db_connection()
+    try:
+        filas = _art_sql(conn, '''SELECT id, slug, tema, titulo, estado, origen, error_msg,
+                                         created_at, updated_at, published_at
+                                  FROM articulos
+                                  ORDER BY FIELD(estado, 'generando', 'borrador', 'error', 'publicado', 'descartado'),
+                                           updated_at DESC
+                                  LIMIT 300''').fetchall() or []
+    finally:
+        conn.close()
+    grupos = {}
+    for f in filas:
+        grupos.setdefault(f['estado'], []).append(f)
+    return render_template('admin_articulos.html', grupos=grupos, ia_disponible=articulos_ia.disponible(),
+                           max_pendientes=ARTICULOS_MAX_PENDIENTES)
+
+
+@app.route('/admin/articulos/generar', methods=['POST'])
+@login_required
+def admin_articulos_generar():
+    tema = re.sub(r'\s+', ' ', request.form.get('tema') or '').strip()[:200]
+    ids, err = _iniciar_borradores(1, tema or None, origen='manual')
+    if err:
+        flash(err, 'warning')
+    else:
+        flash('Claude está escribiendo el borrador. Tarda de 1 a 3 minutos: recarga esta página para verlo.', 'success')
+    return redirect(url_for('admin_articulos'))
+
+
+def _preguntas_desde_texto(texto):
+    """Bloques separados por línea en blanco: 1.ª línea = pregunta, resto = respuesta."""
+    preguntas = []
+    for bloque in re.split(r'\n\s*\n', (texto or '').replace('\r\n', '\n')):
+        lineas = [l.strip() for l in bloque.strip().split('\n') if l.strip()]
+        if len(lineas) >= 2:
+            preguntas.append({'pregunta': lineas[0][:300], 'respuesta': ' '.join(lineas[1:])[:1500]})
+    return preguntas[:8]
+
+
+@app.route('/admin/articulos/<int:art_id>', methods=['GET', 'POST'])
+@login_required
+def admin_articulo_editar(art_id):
+    conn = get_db_connection()
+    try:
+        a = _articulo_desde_fila(_art_sql(conn, "SELECT * FROM articulos WHERE id = %s", (art_id,)).fetchone())
+        if not a:
+            flash('Ese artículo no existe.', 'warning')
+            return redirect(url_for('admin_articulos'))
+
+        if request.method == 'POST':
+            accion = request.form.get('accion') or ''
+            if a['estado'] == 'generando':
+                flash('Este artículo todavía se está escribiendo. Espera y recarga.', 'warning')
+                return redirect(url_for('admin_articulo_editar', art_id=art_id))
+
+            if accion in ('guardar', 'publicar'):
+                titulo = re.sub(r'\s+', ' ', request.form.get('titulo') or '').strip()[:200]
+                meta = re.sub(r'\s+', ' ', request.form.get('meta_descripcion') or '').strip()[:300]
+                resumen = (request.form.get('resumen') or '').strip()[:1500]
+                cuerpo = (request.form.get('cuerpo') or '').replace('\r\n', '\n').strip()[:30000]
+                preguntas = _preguntas_desde_texto(request.form.get('preguntas') or '')
+                if not titulo or not cuerpo:
+                    flash('El título y el texto del artículo no pueden quedar vacíos.', 'warning')
+                    return redirect(url_for('admin_articulo_editar', art_id=art_id))
+                slug = a['slug']
+                if a['estado'] != 'publicado':  # la dirección no cambia una vez publicada (Google ya la conoce)
+                    slug = _slug_disponible(conn, request.form.get('slug') or titulo, art_id)
+                estado = a['estado'] if a['estado'] in ('borrador', 'publicado') else 'borrador'
+                if accion == 'publicar':
+                    if request.form.get('revisado') != '1':
+                        flash('Para publicar, marca la casilla confirmando que revisaste el contenido médico.', 'warning')
+                        return redirect(url_for('admin_articulo_editar', art_id=art_id))
+                    estado = 'publicado'
+                _art_sql(conn, '''UPDATE articulos SET titulo = %s, slug = %s, meta_descripcion = %s, resumen = %s,
+                                  cuerpo = %s, preguntas = %s, estado = %s, error_msg = NULL,
+                                  published_at = CASE WHEN %s = 'publicado' THEN COALESCE(published_at, NOW())
+                                                      ELSE published_at END
+                                  WHERE id = %s''',
+                         (titulo, slug, meta, resumen, cuerpo, json.dumps(preguntas, ensure_ascii=False),
+                          estado, estado, art_id))
+                conn.commit()
+                _ARTICULOS_CACHE['t'] = 0.0
+                if accion == 'publicar':
+                    flash('¡Publicado! Ya está en la web y en el mapa del sitio para Google.', 'success')
+                else:
+                    flash('Cambios guardados.', 'success')
+                return redirect(url_for('admin_articulo_editar', art_id=art_id))
+
+            nuevos = {'despublicar': 'borrador', 'descartar': 'descartado', 'restaurar': 'borrador'}
+            if accion in nuevos:
+                if accion == 'restaurar' and not (a.get('cuerpo') or '').strip():
+                    flash('Este artículo no tiene texto que restaurar.', 'warning')
+                else:
+                    _art_sql(conn, "UPDATE articulos SET estado = %s WHERE id = %s", (nuevos[accion], art_id))
+                    conn.commit()
+                    _ARTICULOS_CACHE['t'] = 0.0
+                    flash({'despublicar': 'Quitado de la web. Queda como borrador.',
+                           'descartar': 'Artículo descartado.',
+                           'restaurar': 'Artículo devuelto a borradores.'}[accion], 'success')
+                return redirect(url_for('admin_articulo_editar', art_id=art_id))
+
+            if accion == 'eliminar' and a['estado'] in ('descartado', 'error'):
+                _art_sql(conn, "DELETE FROM articulos WHERE id = %s", (art_id,))
+                conn.commit()
+                flash('Artículo eliminado definitivamente.', 'success')
+                return redirect(url_for('admin_articulos'))
+
+            flash('Acción no válida.', 'warning')
+            return redirect(url_for('admin_articulo_editar', art_id=art_id))
+    finally:
+        conn.close()
+
+    preguntas_texto = '\n\n'.join(f"{p.get('pregunta', '')}\n{p.get('respuesta', '')}" for p in a['preguntas'])
+    return render_template('admin_articulo_editar.html', a=a, preguntas_texto=preguntas_texto,
+                           url_publica=url_for('articulo_detalle', slug=a['slug']))
+
+
+@app.route('/admin/articulos/<int:art_id>/vista-previa')
+@login_required
+def admin_articulo_vista_previa(art_id):
+    conn = get_db_connection()
+    try:
+        a = _articulo_desde_fila(_art_sql(conn, "SELECT * FROM articulos WHERE id = %s", (art_id,)).fetchone())
+    finally:
+        conn.close()
+    if not a or not (a.get('cuerpo') or '').strip():
+        flash('Este artículo todavía no tiene texto para mostrar.', 'warning')
+        return redirect(url_for('admin_articulos'))
+    return _render_articulo(a, vista_previa=True)
+
+
+def _render_articulo(a, vista_previa=False):
+    return render_template(
+        'articulo.html', a=a, vista_previa=vista_previa,
+        cuerpo_html=articulos_ia.cuerpo_a_html(a.get('cuerpo')),
+        resumen_html=articulos_ia.cuerpo_a_html(a.get('resumen')),
+        resumen_plano=articulos_ia.texto_plano_resumen(a.get('resumen') or a.get('meta_descripcion')),
+        preguntas=[{'pregunta': articulos_ia.texto_plano_resumen(p.get('pregunta')),
+                    'respuesta': articulos_ia.texto_plano_resumen(p.get('respuesta'))} for p in a.get('preguntas') or []],
+        url_canonica=f"{_canonical_base_url()}{url_for('articulo_detalle', slug=a['slug'])}",
+        base_url=_canonical_base_url(),
+    )
+
+
+def _articulos_publicados():
+    conn = get_db_connection()
+    try:
+        return _art_sql(conn, '''SELECT slug, titulo, meta_descripcion, published_at, updated_at FROM articulos
+                                 WHERE estado = 'publicado' ORDER BY published_at DESC LIMIT 500''').fetchall() or []
+    finally:
+        conn.close()
+
+
+@app.route('/articulos')
+def articulos_lista():
+    return render_template('articulos.html', articulos=_articulos_publicados())
+
+
+@app.route('/articulos/<slug>')
+def articulo_detalle(slug):
+    a = None
+    if re.fullmatch(r'[a-z0-9-]{1,120}', slug or ''):
+        conn = get_db_connection()
+        try:
+            a = _articulo_desde_fila(_art_sql(conn, "SELECT * FROM articulos WHERE slug = %s AND estado = 'publicado'",
+                                              (slug,)).fetchone())
+        finally:
+            conn.close()
+    if not a:
+        # 404 real (para que Google lo quite si se despublicó), mostrando los demás artículos
+        return render_template('articulos.html', articulos=_articulos_publicados(), no_encontrado=True), 404
+    return _render_articulo(a)
 
 
 @app.route('/admin/messages')
@@ -13110,7 +13545,18 @@ def sitemap():
         {'path': url_for('seo_primera_consulta'), 'priority': '0.8', 'changefreq': 'monthly'},
         {'path': url_for('seo_jinekolojis_santo_domingo'), 'priority': '0.85', 'changefreq': 'weekly'},
     ]
-    
+    try:
+        publicados = _articulos_publicados()
+    except Exception as e:
+        print(f"⚠️ sitemap: no se pudieron leer los artículos: {e}")
+        publicados = []
+    if publicados:
+        urls.append({'path': url_for('articulos_lista'), 'priority': '0.7', 'changefreq': 'weekly'})
+        for art in publicados:
+            mod = art.get('updated_at') or art.get('published_at')
+            urls.append({'path': url_for('articulo_detalle', slug=art['slug']), 'priority': '0.7',
+                         'changefreq': 'monthly', 'lastmod': mod.strftime('%Y-%m-%d') if mod else None})
+
     # XML válido (esto impacta directamente a Google Search Console)
     sitemap_xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
     sitemap_xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
@@ -13121,6 +13567,8 @@ def sitemap():
         loc = f"{base_url}{_canonicalize_path(url.get('path', '/'))}"
         sitemap_xml += '  <url>\n'
         sitemap_xml += f'    <loc>{loc}</loc>\n'
+        if url.get('lastmod'):
+            sitemap_xml += f'    <lastmod>{url["lastmod"]}</lastmod>\n'
         sitemap_xml += f'    <changefreq>{url["changefreq"]}</changefreq>\n'
         sitemap_xml += f'    <priority>{url["priority"]}</priority>\n'
         sitemap_xml += '    <image:image>\n'

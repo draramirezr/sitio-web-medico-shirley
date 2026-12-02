@@ -1961,7 +1961,8 @@
     {% set SHOW_SITE_FOOTER = request.endpoint in [
         'index', 'services', 'about', 'contact', 'request_appointment', 'aesthetic_treatments',
         'seo_ginecologa_santo_domingo', 'seo_ginecologo_zona_oriental', 'seo_control_embarazo',
-        'seo_chequeo_ginecologico', 'seo_ginecologa_ars', 'seo_primera_consulta', 'seo_jinekolojis_santo_domingo'
+        'seo_chequeo_ginecologico', 'seo_ginecologa_ars', 'seo_primera_consulta', 'seo_jinekolojis_santo_domingo',
+        'articulos_lista', 'articulo_detalle'
     ] %}
     {% if SHOW_SITE_FOOTER %}
     <footer class="site-footer-cta" role="contentinfo">
@@ -2006,6 +2007,7 @@
                         <li><a href="{{ url_for('seo_ginecologa_ars') }}">Ginecóloga que acepta ARS</a></li>
                         <li><a href="{{ url_for('seo_primera_consulta') }}">Primera consulta ginecológica</a></li>
                         <li><a href="{{ url_for('seo_jinekolojis_santo_domingo') }}">Jinekològ (Kreyòl)</a></li>
+                        {% if hay_articulos %}<li><a href="{{ url_for('articulos_lista') }}">Artículos de salud</a></li>{% endif %}
                         <li><a href="{{ google_review_url }}" target="_blank" rel="noopener noreferrer">Reseña en Google</a></li>
                     </ul>
                 </nav>

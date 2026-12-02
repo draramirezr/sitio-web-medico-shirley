@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Artículos para Google - Panel Admin | Dra. Shirley Ramírez{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+{% set etiquetas = {
+    'generando': ('Escribiéndose…', '#B58B00', 'Claude lo está escribiendo (1 a 3 minutos). Recarga la página.'),
+    'borrador': ('Por revisar', '#8B5A6B', 'Revísalo, corrige lo necesario y apruébalo para publicarlo.'),
+    'error': ('Con error', '#B02A37', 'No se pudo escribir. Puedes eliminarlo y generar otro.'),
+    'publicado': ('Publicado', '#2E7D32', 'Ya está en la web y en el mapa del sitio para Google.'),
+    'descartado': ('Descartado', '#6c757d', 'No se publicará.'),
+} %}
+<section class="py-4">
+    <div class="container" style="max-width: 960px;">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+                <h1 class="h3 mb-1" style="color: #6B5C62;">Artículos para Google</h1>
+                <p class="text-muted mb-0">
+                    Claude escribe borradores a partir de lo que preguntan las pacientes a Sofía.
+                    <strong>Nada se publica hasta que tú lo apruebes.</strong>
+                </p>
+            </div>
+            <div class="d-flex gap-2">
+                {% if grupos.get('publicado') %}
+                <a href="{{ url_for('articulos_lista') }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">Ver en la web</a>
+                {% endif %}
+                <a href="{{ url_for('admin_appointments') }}" class="btn btn-outline-secondary btn-sm">Volver a citas</a>
+            </div>
+        </div>
+
+        <div class="card mb-4" style="border-color:#E8D5DA;">
+            <div class="card-body">
+                <h2 class="h6 mb-2" style="color:#6B3A4B;">Pedir un borrador ahora</h2>
+                {% if ia_disponible %}
+                <form method="POST" action="{{ url_for('admin_articulos_generar') }}" class="d-flex gap-2 flex-wrap">
+                    <input type="text" name="tema" maxlength="200" class="form-control" style="flex:1 1 320px;"
+                           placeholder="Tema (opcional). Ej.: ¿Puedo hacer ejercicio en el embarazo?">
+                    <button type="submit" class="btn" style="background:#8B5A6B;color:#fff;">Escribir borrador</button>
+                </form>
+                <p class="text-muted small mb-0 mt-2">
+                    Si lo dejas vacío, Claude elige el tema según lo que más preguntan las pacientes.
+                    Además, cada lunes se escriben hasta 2 borradores automáticamente (si no hay ya {{ max_pendientes }} sin revisar)
+                    y te llega un correo.
+                </p>
+                {% else %}
+                <p class="text-muted mb-0">La conexión con Claude no está configurada en el servidor (ANTHROPIC_API_KEY).</p>
+                {% endif %}
+            </div>
+        </div>
+
+        {% set orden = ['generando', 'borrador', 'error', 'publicado', 'descartado'] %}
+        {% set hay = namespace(algo=false) %}
+        {% for estado in orden if grupos.get(estado) %}
+        {% set hay.algo = true %}
+        {% set et = etiquetas[estado] %}
+        <h2 class="h5 mt-4 mb-1" style="color:{{ et[1] }};">{{ et[0] }} ({{ grupos[estado]|length }})</h2>
+        <p class="text-muted small mb-2">{{ et[2] }}</p>
+        <div class="list-group mb-3">
+            {% for art in grupos[estado] %}
+            <a href="{{ url_for('admin_articulo_editar', art_id=art.id) }}" class="list-group-item list-group-item-action">
+                <div class="d-flex justify-content-between gap-2 flex-wrap">
+                    <strong style="color:#2E2A2C;">{{ art.titulo or art.tema or 'Tema a elegir por Claude' }}</strong>
+                    <small class="text-muted">
+                        {% if estado == 'publicado' and art.published_at %}Publicado {{ art.published_at.strftime('%d/%m/%Y') }}
+                        {% else %}{{ art.created_at.strftime('%d/%m/%Y %H:%M') if art.created_at else '' }}{% endif %}
+                        {% if art.origen == 'manual' %} · pedido por ti{% endif %}
+                    </small>
+                </div>
+                {% if estado == 'error' and art.error_msg %}<small class="text-danger">{{ art.error_msg }}</small>{% endif %}
+            </a>
+            {% endfor %}
+        </div>
+        {% endfor %}
+
+        {% if not hay.algo %}
+        <div class="alert alert-light border">
+            Todavía no hay artículos. Pulsa «Escribir borrador» para crear el primero.
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

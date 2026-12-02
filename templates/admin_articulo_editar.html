@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Revisar artículo - Panel Admin | Dra. Shirley Ramírez{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+<section class="py-4">
+    <div class="container" style="max-width: 960px;">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+                <h1 class="h4 mb-1" style="color: #6B5C62;">{{ a.titulo or a.tema or 'Artículo' }}</h1>
+                <span class="badge" style="background:{{ {'generando':'#B58B00','borrador':'#8B5A6B','error':'#B02A37','publicado':'#2E7D32','descartado':'#6c757d'}.get(a.estado, '#6c757d') }};">
+                    {{ {'generando':'Escribiéndose…','borrador':'Borrador por revisar','error':'Con error','publicado':'Publicado','descartado':'Descartado'}.get(a.estado, a.estado) }}
+                </span>
+                {% if a.tema and a.tema != a.titulo %}<small class="text-muted ms-2">Tema: {{ a.tema }}</small>{% endif %}
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                {% if a.cuerpo %}
+                <a href="{{ url_for('admin_articulo_vista_previa', art_id=a.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">Vista previa</a>
+                {% endif %}
+                {% if a.estado == 'publicado' %}
+                <a href="{{ url_publica }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm">Ver en la web</a>
+                {% endif %}
+                <a href="{{ url_for('admin_articulos') }}" class="btn btn-outline-secondary btn-sm">Volver</a>
+            </div>
+        </div>
+
+        {% if a.estado == 'generando' %}
+        <div class="alert alert-warning">Claude lo está escribiendo. Tarda de 1 a 3 minutos: recarga esta página.</div>
+        {% elif a.estado == 'error' and not a.cuerpo %}
+        <div class="alert alert-danger">{{ a.error_msg or 'No se pudo escribir este artículo.' }}</div>
+        <form method="POST">
+            <button name="accion" value="eliminar" class="btn btn-outline-danger btn-sm"
+                    onclick="return confirm('¿Eliminar definitivamente?');">Eliminar</button>
+        </form>
+        {% else %}
+
+        {% if a.puntos_revisar %}
+        <div class="alert" style="background:#FFF8E6;border:1px solid #F0D58C;">
+            <strong>Antes de publicar, revisa esto (nota de Claude, no sale en la web):</strong>
+            <ul class="mb-0 mt-1">
+                {% for p in a.puntos_revisar %}<li>{{ p }}</li>{% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <form method="POST">
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="titulo">Título <small class="text-muted">(como lo buscaría la paciente en Google)</small></label>
+                <input id="titulo" name="titulo" class="form-control" maxlength="200" required value="{{ a.titulo or '' }}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="slug">Dirección web</label>
+                <div class="input-group">
+                    <span class="input-group-text">draramirez.com/articulos/</span>
+                    <input id="slug" name="slug" class="form-control" maxlength="120" value="{{ a.slug }}"
+                           {% if a.estado == 'publicado' %}readonly title="No se cambia una vez publicado: Google ya la conoce"{% endif %}>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="meta_descripcion">Descripción para Google <small class="text-muted">(el texto gris bajo el título en Google; ideal 140-155 caracteres)</small></label>
+                <textarea id="meta_descripcion" name="meta_descripcion" class="form-control" rows="2" maxlength="300">{{ a.meta_descripcion or '' }}</textarea>
+                <small class="text-muted"><span id="metaLen">{{ (a.meta_descripcion or '')|length }}</span> caracteres</small>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="resumen">Respuesta corta <small class="text-muted">(sale arriba del artículo)</small></label>
+                <textarea id="resumen" name="resumen" class="form-control" rows="3" maxlength="1500">{{ a.resumen or '' }}</textarea>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="cuerpo">Artículo</label>
+                <textarea id="cuerpo" name="cuerpo" class="form-control" rows="22" required style="font-size:.95rem;line-height:1.5;">{{ a.cuerpo or '' }}</textarea>
+                <small class="text-muted">
+                    Formato: <code>## Subtítulo</code> en su propia línea · línea en blanco entre párrafos ·
+                    <code>- </code> al inicio para listas · <code>**texto**</code> para negrita.
+                </small>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="preguntas">Preguntas frecuentes</label>
+                <textarea id="preguntas" name="preguntas" class="form-control" rows="10">{{ preguntas_texto }}</textarea>
+                <small class="text-muted">Primera línea = pregunta, siguiente(s) = respuesta. Deja una línea en blanco entre cada pregunta.</small>
+            </div>
+
+            {% if a.estado != 'publicado' %}
+            <div class="form-check mb-3 p-3 rounded" style="background:#F7EEF1;padding-left:2.25rem !important;">
+                <input class="form-check-input" type="checkbox" value="1" id="revisado" name="revisado">
+                <label class="form-check-label" for="revisado">
+                    Revisé el contenido médico y estoy de acuerdo con que se publique con mi nombre.
+                </label>
+            </div>
+            {% endif %}
+
+            <div class="d-flex gap-2 flex-wrap">
+                {% if a.estado == 'publicado' %}
+                <button name="accion" value="guardar" class="btn" style="background:#2E7D32;color:#fff;">Guardar (se actualiza en la web)</button>
+                {% else %}
+                <button name="accion" value="guardar" class="btn btn-outline-secondary">Guardar sin publicar</button>
+                <button name="accion" value="publicar" class="btn" style="background:#8B5A6B;color:#fff;">Aprobar y publicar</button>
+                {% endif %}
+            </div>
+        </form>
+
+        <hr class="my-4">
+        <form method="POST" class="d-flex gap-2 flex-wrap">
+            {% if a.estado == 'publicado' %}
+            <button name="accion" value="despublicar" class="btn btn-outline-warning btn-sm"
+                    onclick="return confirm('¿Quitarlo de la web? Quedará como borrador.');">Quitar de la web</button>
+            {% endif %}
+            {% if a.estado in ('borrador', 'publicado') %}
+            <button name="accion" value="descartar" class="btn btn-outline-danger btn-sm"
+                    onclick="return confirm('¿Descartar este artículo?');">Descartar</button>
+            {% endif %}
+            {% if a.estado in ('descartado', 'error') %}
+            <button name="accion" value="restaurar" class="btn btn-outline-secondary btn-sm">Devolver a borradores</button>
+            <button name="accion" value="eliminar" class="btn btn-outline-danger btn-sm"
+                    onclick="return confirm('¿Eliminar definitivamente?');">Eliminar</button>
+            {% endif %}
+        </form>
+        {% endif %}
+    </div>
+</section>
+<script>
+(function () {
+    var m = document.getElementById('meta_descripcion'), n = document.getElementById('metaLen');
+    if (m && n) m.addEventListener('input', function () { n.textContent = m.value.length; });
+})();
+</script>
+{% endblock %}

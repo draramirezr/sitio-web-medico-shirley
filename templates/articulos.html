@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Artículos de Salud Femenina | Dra. Shirley Ramírez, Ginecóloga{% endblock %}
+{% block description %}Respuestas claras a las dudas más comunes sobre salud ginecológica y embarazo, escritas y revisadas por la Dra. Shirley Ramírez, ginecóloga en Santo Domingo Este.{% endblock %}
+{% block og_title %}Artículos de Salud Femenina | Dra. Shirley Ramírez{% endblock %}
+{% block og_description %}Respuestas claras a las dudas más comunes sobre salud ginecológica y embarazo, revisadas por la Dra. Shirley Ramírez.{% endblock %}
+{% block twitter_title %}Artículos de Salud Femenina | Dra. Shirley Ramírez{% endblock %}
+{% block twitter_description %}Respuestas claras a las dudas más comunes sobre salud ginecológica y embarazo.{% endblock %}
+{% block schema_page_name %}Artículos de Salud Femenina | Dra. Shirley Ramírez{% endblock %}
+{% block schema_page_description %}Dudas comunes sobre salud ginecológica y embarazo, revisadas por la Dra. Shirley Ramírez.{% endblock %}
+{% block robots %}{% if articulos and not no_encontrado %}index, follow, max-image-preview:large{% else %}noindex, follow{% endif %}{% endblock %}
+
+{% block content %}
+{% include 'partials/seo_sd_landing_styles.html' %}
+<section class="seo-sd-section seo-sd-page" style="padding-top: 2.5rem;">
+  <div class="container" style="max-width: 860px;">
+    {% if no_encontrado %}
+    <div class="alert alert-light border mb-4">Ese artículo ya no está disponible. Aquí tienes los demás.</div>
+    {% endif %}
+    <h1 style="color:#4A2C36;font-weight:800;font-size:clamp(1.7rem, 4vw, 2.4rem);">Artículos de salud femenina</h1>
+    <p class="seo-sd-copy">
+      Respuestas claras a las dudas que más nos hacen las pacientes, revisadas por la
+      <a href="{{ url_for('about') }}" style="color:#8B5A6B;">Dra. Shirley Ramírez</a>, ginecóloga y obstetra.
+    </p>
+
+    {% if articulos %}
+    <div class="list-group mt-4">
+      {% for art in articulos %}
+      <a class="list-group-item list-group-item-action py-3" href="{{ url_for('articulo_detalle', slug=art.slug) }}">
+        <h2 class="h5 mb-1" style="color:#6B3A4B;">{{ art.titulo }}</h2>
+        {% if art.meta_descripcion %}<p class="mb-1 text-muted">{{ art.meta_descripcion }}</p>{% endif %}
+        {% if art.published_at %}<small class="text-muted">{{ art.published_at.strftime('%d/%m/%Y') }}</small>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted mt-4">Pronto publicaremos artículos aquí.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="seo-sd-close seo-sd-page">
+  <div class="container">
+    <h2>¿Prefieres consultarlo con la doctora?</h2>
+    <p>Atención ginecológica cercana en Santo Domingo Este.</p>
+    <div class="seo-sd-ctas" style="justify-content:center;">
+      <a class="seo-sd-btn seo-sd-btn--solid" href="{{ url_for('request_appointment') }}">
+        <i class="fas fa-calendar-plus" aria-hidden="true"></i> Solicitar cita
+      </a>
+    </div>
+  </div>
+</section>
+{% endblock %}

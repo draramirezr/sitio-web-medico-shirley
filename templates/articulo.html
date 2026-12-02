@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% set titulo_seo = a.titulo ~ ' | Dra. Shirley Ramírez' %}
+{% set desc_seo = a.meta_descripcion or resumen_plano[:155] %}
+{% block title %}{{ titulo_seo }}{% endblock %}
+{% block description %}{{ desc_seo }}{% endblock %}
+{% block og_title %}{{ titulo_seo }}{% endblock %}
+{% block og_description %}{{ desc_seo }}{% endblock %}
+{% block twitter_title %}{{ titulo_seo }}{% endblock %}
+{% block twitter_description %}{{ desc_seo }}{% endblock %}
+{% block schema_page_name %}{{ titulo_seo }}{% endblock %}
+{% block schema_page_description %}{{ desc_seo }}{% endblock %}
+{% block robots %}{% if vista_previa %}noindex, nofollow{% else %}index, follow, max-image-preview:large{% endif %}{% endblock %}
+
+{% block extra_meta %}
+{% if not vista_previa %}
+{% set doctora = {
+    "@type": "Person",
+    "name": "Dra. Shirley Ramírez",
+    "jobTitle": "Ginecóloga y Obstetra",
+    "url": base_url ~ url_for('about')
+} %}
+{% set articulo_ld = {
+    "@type": "Article",
+    "headline": a.titulo,
+    "description": desc_seo,
+    "inLanguage": "es-DO",
+    "mainEntityOfPage": url_canonica,
+    "image": base_url ~ url_for('static', filename='images/dra-shirley-share.jpg'),
+    "datePublished": (a.published_at.strftime('%Y-%m-%d') if a.published_at else ''),
+    "dateModified": (a.updated_at.strftime('%Y-%m-%d') if a.updated_at else ''),
+    "author": doctora,
+    "reviewedBy": doctora,
+    "publisher": {"@type": "Organization", "name": "Consultorio Dra. Shirley Ramírez", "url": base_url}
+} %}
+{% set grafo = [articulo_ld] %}
+{% if preguntas %}
+{% set faq = [] %}
+{% for p in preguntas %}{% set _ = faq.append({"@type": "Question", "name": p.pregunta, "acceptedAnswer": {"@type": "Answer", "text": p.respuesta}}) %}{% endfor %}
+{% set _ = grafo.append({"@type": "FAQPage", "mainEntity": faq}) %}
+{% endif %}
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@graph": grafo}|tojson }}</script>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% include 'partials/seo_sd_landing_styles.html' %}
+<style>
+  .articulo-wrap { max-width: 760px; }
+  .articulo-meta { color: #6B5C62; font-size: .95rem; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+  .articulo-meta .articulo-avatar { width: 42px; height: 42px; border-radius: 50%; background: #8B5A6B; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+  .articulo-resumen { background: #F7EEF1; border-left: 4px solid #8B5A6B; border-radius: 10px; padding: 1rem 1.25rem; font-size: 1.08rem; }
+  .articulo-resumen p:last-child { margin-bottom: 0; }
+  .articulo-cuerpo { font-size: 1.06rem; line-height: 1.75; color: #2E2A2C; }
+  .articulo-cuerpo h2 { color: #6B3A4B; font-size: 1.45rem; margin: 2rem 0 .75rem; font-weight: 700; }
+  .articulo-cuerpo h3 { color: #6B3A4B; font-size: 1.2rem; margin: 1.5rem 0 .5rem; font-weight: 700; }
+  .articulo-cuerpo ul { padding-left: 1.25rem; margin-bottom: 1rem; }
+  .articulo-cuerpo li { margin-bottom: .35rem; }
+  .articulo-aviso { font-size: .9rem; color: #6B5C62; border-top: 1px solid #E8D5DA; padding-top: 1rem; }
+  .articulo-preview-banner { background: #B58B00; color: #fff; text-align: center; padding: .6rem 1rem; font-weight: 600; }
+</style>
+
+{% if vista_previa %}
+<div class="articulo-preview-banner">
+  VISTA PREVIA — así se verá en la web. {% if a.estado != 'publicado' %}Todavía NO está publicado.{% endif %}
+  <a href="{{ url_for('admin_articulo_editar', art_id=a.id) }}" style="color:#fff;text-decoration:underline;margin-left:.5rem;">Volver a editar</a>
+</div>
+{% endif %}
+
+<section class="seo-sd-section seo-sd-page" style="padding-top: 2.5rem;">
+  <div class="container articulo-wrap">
+    <p class="mb-2"><a href="{{ url_for('articulos_lista') }}" style="color:#8B5A6B;">← Artículos de salud</a></p>
+    <h1 style="color:#4A2C36;font-weight:800;line-height:1.2;font-size:clamp(1.7rem, 4vw, 2.4rem);">{{ a.titulo }}</h1>
+    <div class="articulo-meta my-3">
+      <span class="articulo-avatar" aria-hidden="true">SR</span>
+      <span>
+        Por <a href="{{ url_for('about') }}" style="color:#8B5A6B;font-weight:600;">Dra. Shirley Ramírez</a>, ginecóloga y obstetra
+        {% if a.published_at %}<br><small>Publicado el {{ a.published_at.strftime('%d/%m/%Y') }}{% if a.updated_at and a.updated_at.date() > a.published_at.date() %} · Actualizado el {{ a.updated_at.strftime('%d/%m/%Y') }}{% endif %}</small>{% endif %}
+      </span>
+    </div>
+
+    {% if a.resumen %}
+    <div class="articulo-resumen mb-4">{{ resumen_html }}</div>
+    {% endif %}
+
+    <div class="articulo-cuerpo">{{ cuerpo_html }}</div>
+
+    <div class="seo-sd-ctas my-4">
+      <a class="seo-sd-btn seo-sd-btn--solid" href="{{ url_for('request_appointment') }}">
+        <i class="fas fa-calendar-plus" aria-hidden="true"></i> Agenda tu cita
+      </a>
+      <a class="seo-sd-btn seo-sd-btn--ghost" style="color:#8B5A6B;border-color:#8B5A6B;"
+         href="https://wa.me/18297405073?text={{ ('Hola, leí el artículo «' ~ a.titulo ~ '» y quiero agendar una cita')|urlencode }}"
+         target="_blank" rel="noopener noreferrer">
+        <i class="fab fa-whatsapp" aria-hidden="true"></i> Escríbenos por WhatsApp
+      </a>
+    </div>
+  </div>
+</section>
+
+{% if preguntas %}
+<section class="seo-sd-section seo-sd-page seo-sd-section--soft">
+  <div class="container articulo-wrap">
+    <h2 class="seo-sd-h2">Preguntas frecuentes</h2>
+    <div class="accordion seo-sd-faq mt-3" id="faqArticulo">
+      {% for p in preguntas %}
+      <div class="accordion-item">
+        <h3 class="accordion-header" id="faqh{{ loop.index }}">
+          <button class="accordion-button {% if not loop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse"
+                  data-bs-target="#faqc{{ loop.index }}" aria-expanded="{{ 'true' if loop.first else 'false' }}" aria-controls="faqc{{ loop.index }}">
+            {{ p.pregunta }}
+          </button>
+        </h3>
+        <div id="faqc{{ loop.index }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" aria-labelledby="faqh{{ loop.index }}" data-bs-parent="#faqArticulo">
+          <div class="accordion-body">{{ p.respuesta }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="seo-sd-section seo-sd-page">
+  <div class="container articulo-wrap">
+    <p class="articulo-aviso">
+      Este artículo es informativo y no sustituye una consulta médica. Cada caso es distinto: si tienes síntomas o dudas,
+      consulta con tu ginecóloga. Ante una emergencia (sangrado abundante, dolor intenso, fiebre alta o desmayo),
+      acude a emergencias o llama al 911.
+    </p>
+  </div>
+</section>
+
+<section class="seo-sd-close seo-sd-page">
+  <div class="container">
+    <h2>¿Tienes esta duda? Hablemos en consulta</h2>
+    <p>Atención ginecológica cercana en Santo Domingo Este. Aceptamos las principales ARS.</p>
+    <div class="seo-sd-ctas" style="justify-content:center;">
+      <a class="seo-sd-btn seo-sd-btn--solid" href="{{ url_for('request_appointment') }}">
+        <i class="fas fa-calendar-plus" aria-hidden="true"></i> Solicitar cita
+      </a>
+      <a class="seo-sd-btn seo-sd-btn--ghost" href="{{ url_for('seo_ginecologa_ars') }}">
+        <i class="fas fa-shield-alt" aria-hidden="true"></i> Ver ARS aceptadas
+      </a>
+    </div>
+  </div>
+</section>
+{% endblock %}

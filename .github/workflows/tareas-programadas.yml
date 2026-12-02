@@ -8,6 +8,7 @@ on:
     - cron: '0 11 * * *'   # 7:00 a. m. RD, todos los días: resumen diario para la doctora
     - cron: '0 14 * * *'   # 10:00 a. m. RD, todos los días: recordatorio a pacientes con cita mañana
     - cron: '0 12 * * 1'   # 8:00 a. m. RD, los lunes: informe semanal de Sofía
+    - cron: '0 13 * * 1'   # 9:00 a. m. RD, los lunes: borradores de artículos para revisar
   workflow_dispatch:
     inputs:
       tarea:
@@ -18,6 +19,7 @@ on:
           - resumen-diario
           - recordatorios-cita-24h
           - informe-sofia-semanal
+          - articulos-borradores
 
 jobs:
   ejecutar:
@@ -33,6 +35,7 @@ jobs:
               '0 11 * * *') echo "tarea=resumen-diario" >> "$GITHUB_OUTPUT" ;;
               '0 14 * * *') echo "tarea=recordatorios-cita-24h" >> "$GITHUB_OUTPUT" ;;
               '0 12 * * 1') echo "tarea=informe-sofia-semanal" >> "$GITHUB_OUTPUT" ;;
+              '0 13 * * 1') echo "tarea=articulos-borradores" >> "$GITHUB_OUTPUT" ;;
             esac
           fi
 
