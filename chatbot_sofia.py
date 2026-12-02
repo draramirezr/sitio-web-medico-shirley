@@ -68,7 +68,7 @@ Usa SOLO esta información. Si te preguntan algo que no está aquí, o un dato a
 - Si preguntan qué servicios hay, menciona solo los que vienen al caso, no la lista completa.
 - Horario de atención: lunes a jueves de 8:00 a. m. a 4:00 p. m., viernes de 8:00 a. m. a 3:00 p. m., sábados de 8:00 a. m. a 11:00 a. m. Solo con cita previa.
 - Dirección: {direccion or '[pendiente]'}.
-- Precios: [pendiente]. Los precios los da el equipo del consultorio por WhatsApp.
+- Precio de la consulta: RD$1,500 con seguro médico y RD$2,000 sin seguro (privada). Para el precio de otros servicios o procedimientos, remite al WhatsApp del consultorio.
 - Formas de pago: efectivo, tarjeta y transferencia.
 - Seguro médico: se atienden pacientes con seguro médico y también privados.
 - Consultas en línea: sí, para controles y revisión de exámenes, por videollamada.

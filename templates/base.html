@@ -2700,6 +2700,12 @@
                     setTimeout(() => input.focus(), 0);
                     return;
                 }
+                if (AI_ON && getAiHistory().length === 0) {
+                    // Conversación vieja del bot anterior: empezar de cero con el saludo de Sofía
+                    clearConversation({ keepName: true });
+                    setTimeout(() => input.focus(), 0);
+                    return;
+                }
                 loadHistory();
                 showWelcomeIfEmpty();
                 setTimeout(() => input.focus(), 0);
