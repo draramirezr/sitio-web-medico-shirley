@@ -3010,8 +3010,12 @@ def _prepare_attachment_bytes(attachment_data):
         return attachment_data.read()
     return attachment_data
 
+_ULTIMO_ENVIO_EMAIL = {'ok': None, 'detalle': ''}  # para la herramienta "Probar correo" del panel
+
+
 def send_email_resend(to_email, subject, html_content, attachment_data=None, attachment_filename=None, reply_to=None):
     """Enviar email con Resend API."""
+    _ULTIMO_ENVIO_EMAIL.update(ok=None, detalle='')
     try:
         if not RESEND_AVAILABLE:
             print("\n⚠️ Resend no está instalado. pip install resend")
@@ -3043,13 +3047,16 @@ def send_email_resend(to_email, subject, html_content, attachment_data=None, att
         if not email_id:
             print(f"\n❌ Resend no confirmó el envío. Respuesta: {response}")
             print(f"   📧 To: {to_email}")
+            _ULTIMO_ENVIO_EMAIL.update(ok=False, detalle=f"Resend no devolvió id. Respuesta: {response}")
             return False
+        _ULTIMO_ENVIO_EMAIL.update(ok=True, detalle=f"Resend aceptó el correo (id: {email_id})")
         print(f"✅ Email enviado con Resend (id: {email_id})")
         print(f"   📧 From: {_email_from_header()}")
         print(f"   📧 To: {to_email}")
         print(f"   📝 Subject: {subject}")
         return True
     except Exception as e:
+        _ULTIMO_ENVIO_EMAIL.update(ok=False, detalle=f"{type(e).__name__}: {e}")
         print(f"\n❌ Error al enviar email con Resend: {e}")
         print(f"   📧 From configurado: {_email_from_header()}")
         print(f"   📧 To: {to_email}")
@@ -4554,26 +4561,42 @@ def _sofia_registrar_cita(args, client_ip):
     if not validate_phone(phone):
         return {'ok': False, 'error': 'El teléfono no es válido (mínimo 10 dígitos).'}
 
-    ok, res = _validar_fecha_hora_cita_admin(args.get('fecha'), args.get('hora'))
+    fecha_pedida = str(args.get('fecha') or '').strip()[:10]
+    hora_pedida = str(args.get('hora') or '').strip()[:5]
+    seguro = 'Con seguro' if args.get('con_seguro') else 'Privado'
+    motivo = 'Solicitada por el chat (Sofía)'
+
+    # 1) ¿Es la MISMA cita ya registrada (el modelo repitió la herramienta)? Antes de validar,
+    #    porque la validación la vería como "horario ocupado" por la propia paciente.
+    conn = get_db_connection()
+    try:
+        previa = conn.execute('''
+            SELECT id FROM appointments
+            WHERE LOWER(email) = %s AND appointment_date = %s AND LEFT(appointment_time, 5) = %s
+              AND status != %s
+            ORDER BY id DESC LIMIT 1''', (email, fecha_pedida, hora_pedida, 'cancelled')).fetchone()
+    finally:
+        conn.close()
+    if previa:
+        previa_id = previa['id'] if isinstance(previa, dict) else previa[0]
+        print(f"ℹ️ Cita por chat ya existía ({previa_id}); no se duplica")
+        return {'ok': True, 'fecha': fecha_pedida, 'hora': hora_pedida, 'nombre': first_name, 'email': email,
+                'ya_existia': True,
+                'correo_enviado': _ya_se_envio_email_cita(previa_id, email, 'pending', horas=72)}
+
+    # 2) Día habilitado, hora del horario y no ocupada (mismas reglas que el panel)
+    ok, res = _validar_fecha_hora_cita_admin(fecha_pedida, hora_pedida)
     if not ok:
         return {'ok': False, 'error': res}
     fecha, hora = res['fecha'], res['hora_display']
-    seguro = 'Con seguro' if args.get('con_seguro') else 'Privado'
-    motivo = 'Solicitada por el chat (Sofía)'
+    # 3) Si es para hoy, que la hora no haya pasado mientras la paciente daba sus datos
+    ahora_rd = _ahora_rd()
+    if fecha == ahora_rd.date().isoformat() and hora <= ahora_rd.strftime('%H:%M'):
+        return {'ok': False, 'error': 'Esa hora de hoy ya pasó. Ofrece al paciente las siguientes horas libres.'}
     base_resp = {'ok': True, 'fecha': fecha, 'hora': hora, 'nombre': first_name, 'email': email}
 
     conn = get_db_connection()
     try:
-        # La misma cita ya registrada (p. ej. el modelo repitió la herramienta): no duplicar
-        previa = conn.execute('''
-            SELECT id FROM appointments
-            WHERE LOWER(email) = %s AND appointment_date = %s AND appointment_time = %s AND status != %s
-            ORDER BY id DESC LIMIT 1''', (email, fecha, hora, 'cancelled')).fetchone()
-        if previa:
-            previa_id = previa['id'] if isinstance(previa, dict) else previa[0]
-            print(f"ℹ️ Cita por chat ya existía ({previa_id}); no se duplica")
-            return dict(base_resp, ya_existia=True,
-                        correo_enviado=_ya_se_envio_email_cita(previa_id, email, 'pending', horas=72))
         conn.execute('''
             INSERT INTO appointments (first_name, last_name, email, phone, appointment_date, appointment_time, appointment_type, medical_insurance, emergency_datetime, reason)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -5963,6 +5986,33 @@ def cron_articulos_borradores():
         return jsonify({'ok': False, 'error': err}), 409
     return jsonify({'ok': True, 'iniciados': len(ids),
                     'nota': 'Se escriben en segundo plano; llegará un correo cuando estén listos.'}), 202
+
+
+@app.route('/admin/probar-correo', methods=['GET', 'POST'])
+@login_required
+def admin_probar_correo():
+    """Envía un correo de prueba y muestra la respuesta exacta del proveedor (Resend/SendGrid)."""
+    resultado = None
+    destino = ''
+    if request.method == 'POST':
+        destino = (request.form.get('email') or '').strip().lower()[:200]
+        if not validate_email(destino):
+            flash('Escribe un correo válido.', 'warning')
+        else:
+            cuerpo = ("<p>Este es un <strong>correo de prueba</strong> de la web del consultorio.</p>"
+                      "<p>Si lo recibiste, los correos a pacientes (confirmación de cita, recordatorios) "
+                      "están funcionando.</p>")
+            ok = send_email_api(to_email=destino,
+                                subject='Prueba de correo — Consultorio Dra. Shirley Ramírez',
+                                html_content=_envoltura_email('Prueba de correo', cuerpo),
+                                reply_to=EMAIL_FROM)
+            resultado = {
+                'ok': bool(ok),
+                'detalle': _ULTIMO_ENVIO_EMAIL.get('detalle') or ('' if ok else 'Sin detalle (revisa los logs).'),
+            }
+    return render_template('admin_probar_correo.html', resultado=resultado, destino=destino,
+                           proveedor=(EMAIL_PROVIDER or 'ninguno'), remitente=EMAIL_FROM,
+                           configurado=EMAIL_CONFIGURED)
 
 
 @app.route('/admin/articulos')

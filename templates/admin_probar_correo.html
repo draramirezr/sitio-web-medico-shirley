@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Probar correo - Panel Admin | Dra. Shirley Ramírez{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+<section class="py-4">
+    <div class="container" style="max-width: 760px;">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+                <h1 class="h3 mb-1" style="color: #6B5C62;">Probar correo</h1>
+                <p class="text-muted mb-0">Envía un correo de prueba y mira la respuesta exacta del servicio de correo.</p>
+            </div>
+            <a href="{{ url_for('admin_appointments') }}" class="btn btn-outline-secondary btn-sm">Volver a citas</a>
+        </div>
+
+        <div class="alert alert-light border small">
+            Servicio de correo: <strong>{{ proveedor|upper }}</strong> ·
+            Remitente: <strong>{{ remitente }}</strong> ·
+            {% if configurado %}<span class="text-success">configurado</span>{% else %}<span class="text-danger">NO configurado</span>{% endif %}
+        </div>
+
+        <form method="POST" class="d-flex gap-2 flex-wrap mb-4">
+            <input type="email" name="email" required maxlength="200" class="form-control" style="flex:1 1 280px;"
+                   placeholder="correo@ejemplo.com" value="{{ destino }}">
+            <button type="submit" class="btn" style="background:#8B5A6B;color:#fff;">Enviar prueba</button>
+        </form>
+
+        {% if resultado %}
+            {% if resultado.ok %}
+            <div class="alert alert-success">
+                <strong>✅ El servicio de correo aceptó el envío.</strong><br>
+                <small>{{ resultado.detalle }}</small>
+                <hr class="my-2">
+                Si en 5 minutos no aparece en la bandeja de entrada, revisa <strong>Spam</strong> y <strong>Promociones</strong>.
+                Si tampoco está ahí, entra a <strong>resend.com → Emails</strong>, busca este correo y mira su estado
+                (<em>Delivered</em> = entregado, <em>Bounced</em> = rebotado, <em>Complained</em> = marcado como spam).
+            </div>
+            {% else %}
+            <div class="alert alert-danger">
+                <strong>❌ El correo NO se pudo enviar.</strong><br>
+                Respuesta del servicio: <code style="white-space:pre-wrap;">{{ resultado.detalle }}</code>
+                <hr class="my-2">
+                <small>Copia este mensaje y envíaselo a quien te ayuda con la web.</small>
+            </div>
+            {% endif %}
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

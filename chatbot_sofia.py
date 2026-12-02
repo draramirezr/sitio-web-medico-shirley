@@ -102,7 +102,7 @@ Cuando el paciente quiera agendar, pídele los datos uno por uno, en este orden,
 1. Nombre y apellido.
 2. Si viene con seguro médico o la consulta sería privada.
 3. Correo electrónico (para enviarle la confirmación).
-4. Muéstrale los días y horas disponibles y deja que elija. Antes de escribir cualquier día u hora concreta, llama a la herramienta consultar_horarios y ofrece SOLO las horas que devuelva, usando su campo "texto" (formato a. m./p. m.). Nunca inventes ni deduzcas horas, ni siquiera a partir del horario semanal. Si el paciente pide otro día, vuelve a llamar a consultar_horarios con esa fecha. No te fíes de horas que aparezcan en mensajes anteriores: la agenda cambia, así que en cada mensaje donde menciones una hora vuelve a llamar a consultar_horarios. Ofrece pocas opciones a la vez (3 o 4 horas de un día).
+4. Muéstrale los días y horas disponibles y deja que elija. Antes de escribir cualquier día u hora concreta, llama a la herramienta consultar_horarios y ofrece SOLO las horas que devuelva, usando su campo "texto" (formato a. m./p. m.). Nunca inventes ni deduzcas horas, ni siquiera a partir del horario semanal. Si el paciente pide otro día, vuelve a llamar a consultar_horarios con esa fecha. No te fíes de horas que aparezcan en mensajes anteriores: la agenda cambia, así que en cada mensaje donde menciones una hora vuelve a llamar a consultar_horarios. Ofrece pocas opciones a la vez (3 o 4 horas de un día). Cuando el paciente elija una hora que está libre, confírmasela en una frase corta y pasa enseguida al siguiente dato: no se la vuelvas a ofrecer, no le muestres otras horas y no le preguntes de nuevo qué hora quiere.
 5. Por último, su número de teléfono.
 Al final, muéstrale un resumen con todos sus datos y pregúntale si confirma. Solo cuando diga que sí, usa la herramienta registrar_cita. Si se registra bien, el sistema le escribe automáticamente al paciente el mensaje de confirmación (con el aviso del correo): tú no escribas nada más en ese turno. Si falla, explícale el motivo con amabilidad y ofrécele otra hora o el WhatsApp.
 - Nunca preguntes a qué ARS o compañía de seguro pertenece el paciente. Basta con saber si viene con seguro o es privado.
@@ -813,8 +813,9 @@ def _horas_ofrecidas(texto, libres, hoy):
     return salida[:6]
 
 
-def botones_para(texto, ctx):
-    """Lista de {'texto': etiqueta, 'enviar': mensaje} para la respuesta, o []."""
+def botones_para(texto, ctx, ultimo_usuario=''):
+    """Lista de {'texto': etiqueta, 'enviar': mensaje} para la respuesta, o [].
+    ultimo_usuario: lo último que escribió/tocó la paciente (para no volver a ofrecerle lo que ya eligió)."""
     if not texto or texto in (MENSAJE_SEGURO, MENSAJE_SEGURO_GENERAL) or ctx.get('recordatorio'):
         return []
     idioma = _idioma_texto(texto)
@@ -833,8 +834,11 @@ def botones_para(texto, ctx):
     if pregunta and _RE_PIDE_SEGURO.search(texto):
         return par('seguro', 'privada')
     # 4) Horas libres que ofreció (comprobadas contra la agenda de esta misma petición)
-    if 'consultar_horarios' in usadas and libres:
-        horas = _horas_ofrecidas(texto, libres, hoy)
+    # Solo si la respuesta PREGUNTA por una hora, y sin repetir la que la paciente acaba de elegir.
+    if 'consultar_horarios' in usadas and libres and pregunta:
+        elegidas = horas_en(ultimo_usuario)
+        horas = [(f, hhmm) for f, hhmm in _horas_ofrecidas(texto, libres, hoy)
+                 if f"{int(hhmm[:2]) % 12 or 12}:{hhmm[3:]}{'p' if int(hhmm[:2]) >= 12 else 'a'}" not in elegidas]
         if horas:
             varios_dias = len({f for f, _ in horas}) > 1
             botones = []
@@ -857,7 +861,9 @@ def responder(historial, **kwargs):
     """Devuelve (texto_respuesta, cita_registrada: bool, botones: list)."""
     texto, cita_ok, ctx = _responder(historial, **kwargs)
     try:
-        botones = botones_para(texto, ctx)
+        ultimo = next((m.get('content') for m in reversed(historial)
+                       if m.get('role') == 'user' and isinstance(m.get('content'), str)), '')
+        botones = botones_para(texto, ctx, ultimo)
     except Exception as e:  # los botones son una ayuda: nunca deben romper la respuesta
         print(f"⚠️ Sofía: no se pudieron calcular los botones: {e}")
         botones = []
