@@ -1265,9 +1265,78 @@
             color: #fff;
         }
 
+        /* Colores del chat (Sofía) */
+        :root {
+            --chat-primary: #8B5A6B;
+            --chat-primary-dark: #6B3A4B;
+            --chat-bg: #ffffff;
+            --chat-border: rgba(224, 208, 212, 0.9);
+            --chat-soft: #F6ECEF;
+            --chat-soft-2: #FDF8F9;
+            --chat-text: #2E2A2C;
+            --chat-muted: #6F6367;
+        }
+
+        /* Botón flotante del chat, encima del de citas */
+        .chatbot-float {
+            bottom: 245px;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+            background: linear-gradient(135deg, #CEB0B7 0%, #8B5A6B 100%);
+            color: #fff !important;
+        }
+        .chatbot-float svg { width: 28px; height: 28px; color: #fff; }
+
+        /* Burbuja de saludo de Sofía (celular) */
+        .chatbot-teaser {
+            position: fixed;
+            right: 12px;
+            bottom: 292px;
+            max-width: min(280px, calc(100vw - 24px));
+            padding: 12px 30px 12px 14px;
+            border-radius: 16px 16px 4px 16px;
+            border: 1px solid var(--chat-border);
+            background: #fff;
+            color: var(--chat-text);
+            font-size: 0.9rem;
+            line-height: 1.4;
+            text-align: left;
+            box-shadow: 0 12px 30px rgba(17, 24, 39, 0.18);
+            z-index: 1050;
+            cursor: pointer;
+            animation: chatbotTeaserIn 260ms ease-out;
+        }
+        .chatbot-teaser-x {
+            position: absolute;
+            top: 4px;
+            right: 8px;
+            font-size: 1.1rem;
+            line-height: 1;
+            color: var(--chat-muted);
+            padding: 2px 4px;
+        }
+        @keyframes chatbotTeaserIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        span.chatbot-avatar {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1rem;
+            color: #fff;
+        }
+
+        @media (max-width: 768px) {
+            .chatbot-float { bottom: 235px; }
+        }
+
         @media (max-width: 576px) {
             .chatbot-panel { right: 12px; width: calc(100vw - 24px); }
-            .chatbot-float { right: 12px; }
+            .chatbot-float { right: 12px; bottom: 230px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -1976,6 +2045,45 @@
         </svg>
     </a>
 
+    <!-- Chat (Sofía) -->
+    <button type="button" id="chatbotToggle" class="float-button chatbot-float"
+            aria-controls="chatbotPanel" aria-expanded="false" title="Chatea con Sofía">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2zm3 6v2h2V9H7zm4 0v2h2V9h-2zm4 0v2h2V9h-2z"/></svg>
+        <span class="visually-hidden">Abrir chat</span>
+    </button>
+
+    <div id="chatbotPanel" class="chatbot-panel" role="dialog" aria-label="Chat con Sofía, asistente virtual">
+        <div class="chatbot-header">
+            <div class="chatbot-title">
+                <span class="chatbot-avatar" aria-hidden="true">S</span>
+                <div class="chatbot-title-text">
+                    <span class="chatbot-title-name">Sofía · Asistente virtual</span>
+                    <span class="chatbot-title-sub"><span class="chatbot-status"><span class="chatbot-status-dot"></span>En línea</span></span>
+                </div>
+            </div>
+            <div class="chatbot-header-actions">
+                <button type="button" id="chatbotWhatsApp" class="chatbot-header-btn" title="Escribir por WhatsApp" aria-label="Escribir por WhatsApp">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.1 2C6.6 2 2.1 6.5 2.1 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.8 1.2 5.5 0 10-4.5 10-10S17.6 2 12.1 2zm0 18.2c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-3.1.8.8-3-.2-.3c-.8-1.3-1.2-2.7-1.2-4.3 0-4.5 3.7-8.2 8.2-8.2s8.2 3.7 8.2 8.2-3.7 8.1-8.3 8.1z"/></svg>
+                </button>
+                <button type="button" id="chatbotClear" class="chatbot-header-btn" title="Nueva conversación" aria-label="Nueva conversación">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+                </button>
+                <button type="button" id="chatbotClose" class="chatbot-close" title="Cerrar" aria-label="Cerrar chat">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg>
+                </button>
+            </div>
+        </div>
+        <div class="chatbot-disclaimer">Sofía es una asistente virtual: no da diagnósticos. Ante una emergencia, llama al 911.</div>
+        <div id="chatbotMessages" class="chatbot-messages" aria-live="polite"></div>
+        <div id="chatbotChips" class="chatbot-chips"></div>
+        <form id="chatbotForm" class="chatbot-input" autocomplete="off">
+            <input id="chatbotInput" type="text" maxlength="1000" placeholder="Escribe tu mensaje…" aria-label="Escribe tu mensaje">
+            <button type="submit" class="chatbot-send" aria-label="Enviar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg>
+            </button>
+        </form>
+    </div>
+
     <!-- JavaScript - Carga optimizada con defer para máxima velocidad -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" defer></script>
     
@@ -2116,7 +2224,7 @@
             const sofiaGreeting = () => {
                 const h = new Date().getHours();
                 const saludo = h < 12 ? 'Buenos días' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
-                return `${saludo} 😊 Soy Sofía, la asistente virtual del consultorio de la Dra. Shirley. ¿Cómo te llamas?`;
+                return `${saludo} 😊 Soy Sofía, la asistente virtual del consultorio de la Dra. Shirley. ¿En qué puedo ayudarte?`;
             };
 
             const normalize = (s) => (s || '')
@@ -3967,6 +4075,50 @@
 
                 send(value);
             });
+
+            // Sofía proactiva: a los ~4 s de entrar saluda sola (una vez por visita).
+            // En computadora abre el chat; en celular muestra una burbuja de saludo
+            // (abrir la ventana completa en celular tapa la página y Google lo penaliza).
+            const AUTO_KEY = 'shirley_sofia_auto_v1';
+            const AUTO_GREET = {{ 'true' if (not current_user.is_authenticated and request.endpoint != 'request_appointment') else 'false' }};
+            const alreadyGreeted = () => { try { return sessionStorage.getItem(AUTO_KEY) === '1'; } catch (_) { return false; } };
+            const markGreeted = () => { try { sessionStorage.setItem(AUTO_KEY, '1'); } catch (_) {} };
+            toggleBtn.addEventListener('click', markGreeted);
+
+            const showTeaser = () => {
+                const bubble = document.createElement('button');
+                bubble.type = 'button';
+                bubble.className = 'chatbot-teaser';
+                bubble.textContent = sofiaGreeting();
+                const closeX = document.createElement('span');
+                closeX.className = 'chatbot-teaser-x';
+                closeX.setAttribute('aria-label', 'Cerrar');
+                closeX.textContent = '×';
+                bubble.appendChild(closeX);
+                bubble.addEventListener('click', (e) => {
+                    bubble.remove();
+                    if (e.target === closeX) return;
+                    open();
+                });
+                toggleBtn.addEventListener('click', () => bubble.remove(), { once: true });
+                document.body.appendChild(bubble);
+            };
+
+            if (AUTO_GREET && !alreadyGreeted()) {
+                const elapsed = (window.performance && performance.now) ? performance.now() : 0;
+                window.setTimeout(() => {
+                    if (alreadyGreeted() || panel.classList.contains('is-open')) return;
+                    markGreeted();
+                    if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) {
+                        showTeaser();
+                    } else {
+                        // Abrir sin quitarle el cursor a quien esté escribiendo en la página
+                        const prev = document.activeElement;
+                        open();
+                        window.setTimeout(() => { if (prev && prev !== document.body && prev.focus) prev.focus(); }, 0);
+                    }
+                }, Math.max(0, 4000 - elapsed));
+            }
                 }; // end run
                 run();
             }
