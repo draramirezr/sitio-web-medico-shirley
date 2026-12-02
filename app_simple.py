@@ -2261,6 +2261,80 @@ def get_db_connection():
         
         raise e
 
+_TABLAS_NUEVAS_OK = False
+
+
+def _preparar_tablas_nuevas():
+    """Tablas y cambios recientes. init_db() solo corre con `python app_simple.py`, NO con gunicorn
+    (Railway), así que esto se ejecuta al importar la app y, si falló, otra vez al primer uso."""
+    global _TABLAS_NUEVAS_OK
+    if _TABLAS_NUEVAS_OK:
+        return True
+    try:
+        conn = get_db_connection()
+    except Exception as e:
+        print(f"⚠️ Tablas nuevas: sin conexión a MySQL todavía: {e}")
+        return False
+    try:
+        cur = conn.cursor()
+        cur.execute('''
+            CREATE TABLE IF NOT EXISTS sofia_conversaciones (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                conv_id VARCHAR(40) NOT NULL UNIQUE,
+                pagina VARCHAR(120),
+                mensajes MEDIUMTEXT,
+                turnos_paciente INT DEFAULT 0,
+                cita_creada TINYINT(1) DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_sofia_conv_updated (updated_at)
+            )
+        ''')
+        cur.execute('''
+            CREATE TABLE IF NOT EXISTS articulos (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                slug VARCHAR(120) NOT NULL UNIQUE,
+                tema VARCHAR(255),
+                titulo VARCHAR(200),
+                meta_descripcion VARCHAR(300),
+                resumen TEXT,
+                cuerpo MEDIUMTEXT,
+                preguntas MEDIUMTEXT,
+                puntos_revisar TEXT,
+                estado VARCHAR(20) NOT NULL DEFAULT 'generando',
+                origen VARCHAR(20) DEFAULT 'automatico',
+                error_msg TEXT,
+                modelo VARCHAR(60),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                published_at DATETIME NULL,
+                INDEX idx_articulos_estado (estado, published_at)
+            )
+        ''')
+        # Servicio y seguro ya no se piden en el formulario: deben aceptar NULL
+        cur.execute('''SELECT COLUMN_NAME, IS_NULLABLE FROM information_schema.COLUMNS
+                       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'appointments'
+                         AND COLUMN_NAME IN ('appointment_type', 'medical_insurance')''')
+        for col in cur.fetchall() or []:
+            if str(col['IS_NULLABLE']).upper() == 'NO':
+                cur.execute(f"ALTER TABLE appointments MODIFY COLUMN {col['COLUMN_NAME']} TEXT NULL")
+                print(f"✅ appointments.{col['COLUMN_NAME']} ahora acepta NULL")
+        conn.commit()
+        _TABLAS_NUEVAS_OK = True
+        print("✅ Tablas de Sofía y artículos listas")
+    except Exception as e:
+        print(f"⚠️ No se pudieron preparar las tablas nuevas: {e}")
+    finally:
+        conn.close()
+    return _TABLAS_NUEVAS_OK
+
+
+try:
+    _preparar_tablas_nuevas()
+except Exception as _e:
+    print(f"⚠️ Tablas nuevas al arrancar: {_e}")
+
+
 def increment_visit_counter():
     """Incrementar el contador de visitas del sitio"""
     try:
@@ -4597,6 +4671,7 @@ def _sofia_guardar_conversacion(conv_id, pagina, historial, respuesta, cita_ok):
             + [{'role': 'assistant', 'content': respuesta}])
         turnos = sum(1 for m in historial if m.get('role') == 'user'
                      and not str(m.get('content', '')).startswith('(El paciente abrió'))
+        _preparar_tablas_nuevas()
         conn = get_db_connection()
         try:
             conn.execute('''
@@ -5536,6 +5611,7 @@ def cron_resumen_diario():
 
 def generar_informe_sofia_semanal(llamar_ia=True):
     """Estadísticas + análisis de Claude de las conversaciones anónimas de los últimos 7 días."""
+    _preparar_tablas_nuevas()
     conn = get_db_connection()
     try:
         conn.execute('DELETE FROM sofia_conversaciones WHERE updated_at < NOW() - INTERVAL 90 DAY')
@@ -5628,6 +5704,7 @@ _ARTICULOS_CACHE = {'t': 0.0, 'v': False}
 
 def _art_sql(conn, query, params=()):
     """Ejecuta con el cursor directo: el wrapper duplica los '%' del texto y los artículos pueden llevarlos."""
+    _preparar_tablas_nuevas()
     cur = conn.cursor()
     cur.execute(query, params)
     return cur
