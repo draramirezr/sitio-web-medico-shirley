@@ -1279,7 +1279,6 @@
 
         /* Botón flotante del chat, encima del de citas */
         .chatbot-float {
-            bottom: 245px;
             border: none;
             cursor: pointer;
             padding: 0;
@@ -1291,8 +1290,6 @@
         /* Burbuja de saludo de Sofía (celular) */
         .chatbot-teaser {
             position: fixed;
-            right: 12px;
-            bottom: 292px;
             max-width: min(280px, calc(100vw - 24px));
             padding: 12px 30px 12px 14px;
             border-radius: 16px 16px 4px 16px;
@@ -1330,13 +1327,8 @@
             color: #fff;
         }
 
-        @media (max-width: 768px) {
-            .chatbot-float { bottom: 235px; }
-        }
-
         @media (max-width: 576px) {
             .chatbot-panel { right: 12px; width: calc(100vw - 24px); }
-            .chatbot-float { right: 12px; bottom: 230px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -1852,6 +1844,39 @@
                 font-size: 0.85rem !important;
                 padding: 0.35rem 0.9rem !important;
             }
+        }
+
+        /* Orden de los botones flotantes (de abajo hacia arriba):
+           WhatsApp, Sofía (chat), Instagram, Agendar cita.
+           La burbuja de saludo de Sofía sale a la izquierda de su botón. */
+        .whatsapp-float { bottom: 20px; }
+        .chatbot-float { bottom: 95px; }
+        .instagram-float { bottom: 170px; }
+        .appointment-float { bottom: 245px; }
+        .chatbot-teaser { right: 90px; bottom: 100px; }
+
+        @media (max-width: 768px) {
+            .whatsapp-float { bottom: 15px; }
+            .chatbot-float { bottom: 85px; }
+            .instagram-float { bottom: 155px; }
+            .appointment-float { bottom: 225px; }
+            .chatbot-teaser { right: 80px; bottom: 88px; }
+        }
+
+        @media (max-width: 576px) {
+            .whatsapp-float { bottom: 12px; }
+            .chatbot-float { bottom: 75px; }
+            .instagram-float { bottom: 138px; }
+            .appointment-float { bottom: 201px; }
+            .chatbot-teaser { right: 72px; bottom: 76px; max-width: calc(100vw - 84px); }
+        }
+
+        @media (max-width: 375px) {
+            .whatsapp-float { bottom: 10px; }
+            .chatbot-float { bottom: 68px; }
+            .instagram-float { bottom: 126px; }
+            .appointment-float { bottom: 184px; }
+            .chatbot-teaser { right: 64px; bottom: 68px; max-width: calc(100vw - 76px); }
         }
     </style>
     
@@ -4080,7 +4105,8 @@
             // En computadora abre el chat; en celular muestra una burbuja de saludo
             // (abrir la ventana completa en celular tapa la página y Google lo penaliza).
             const AUTO_KEY = 'shirley_sofia_auto_v1';
-            const AUTO_GREET = {{ 'true' if (not current_user.is_authenticated and request.endpoint != 'request_appointment') else 'false' }};
+            // Saluda en todas las páginas públicas; no al personal conectado al panel de admin.
+            const AUTO_GREET = {{ 'false' if current_user.is_authenticated else 'true' }};
             const alreadyGreeted = () => { try { return sessionStorage.getItem(AUTO_KEY) === '1'; } catch (_) { return false; } };
             const markGreeted = () => { try { sessionStorage.setItem(AUTO_KEY, '1'); } catch (_) {} };
             toggleBtn.addEventListener('click', markGreeted);
