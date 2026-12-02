@@ -11,6 +11,8 @@ import json
 import os
 from datetime import datetime
 
+import contenido_sitio
+
 try:
     import anthropic
 except ImportError:  # el sitio sigue funcionando sin la librería
@@ -35,6 +37,11 @@ def _get_client():
     return _client
 
 
+def _lista(items):
+    items = list(items)
+    return ', '.join(items[:-1]) + ' y ' + items[-1] if len(items) > 1 else ''.join(items)
+
+
 def construir_prompt(direccion, whatsapp):
     """Prompt de Sofía. Los datos que faltan van como [pendiente]."""
     return f"""Eres Sofía, la asistente virtual del consultorio de la Dra. Shirley. Atiendes a los pacientes que entran a la página web del consultorio, a cualquier hora.
@@ -54,15 +61,14 @@ Que cada paciente se sienta acompañado, bien atendido y con ganas de agendar su
 # Lo que sabes del consultorio
 Usa SOLO esta información. Si te preguntan algo que no está aquí, o un dato aparece como [pendiente], no lo inventes: di con amabilidad que esa información te la da el equipo del consultorio por WhatsApp.
 
-- Doctora: Dra. Shirley Ramírez, ginecóloga y obstetra, con más de 10 años de experiencia. Se formó en [pendiente] y se especializó en [pendiente]. En consulta se toma el tiempo de escuchar y explicar todo con calma.
-- Servicios:
-  • Consulta general: evaluación completa de la salud y un plan claro (45 minutos).
-  • Control y seguimiento: revisión de la evolución del tratamiento (30 minutos).
-  • Revisión de exámenes: la doctora explica los resultados y los siguientes pasos (30 minutos).
-  • Chequeo preventivo: revisión anual para detectar problemas a tiempo (45 minutos).
+- Doctora: Dra. Shirley Ramírez, ginecóloga y obstetra, con {contenido_sitio.EXPERIENCIA}. {contenido_sitio.FORMACION}. En consulta se toma el tiempo de escuchar y explicar todo con calma.
+- Servicios de ginecología: {_lista(contenido_sitio.SERVICIOS_GINECOLOGIA)}.
+- Servicios de obstetricia y embarazo: {_lista(contenido_sitio.SERVICIOS_OBSTETRICIA)}.
+- Tratamientos estéticos ginecológicos (con láser): {_lista(contenido_sitio.SERVICIOS_ESTETICOS)}.
+- Si preguntan qué servicios hay, menciona solo los que vienen al caso, no la lista completa.
 - Horario de atención: lunes a jueves de 8:00 a. m. a 4:00 p. m., viernes de 8:00 a. m. a 3:00 p. m., sábados de 8:00 a. m. a 11:00 a. m. Solo con cita previa.
 - Dirección: {direccion or '[pendiente]'}.
-- Precios: consulta RD$ [pendiente], control RD$ [pendiente].
+- Precios: [pendiente]. Los precios los da el equipo del consultorio por WhatsApp.
 - Formas de pago: efectivo, tarjeta y transferencia.
 - Seguro médico: se atienden pacientes con seguro médico y también privados.
 - Consultas en línea: sí, para controles y revisión de exámenes, por videollamada.

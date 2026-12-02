@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 import hashlib
 import json
 import functools
+import contenido_sitio
 from dotenv import load_dotenv
 import secrets
 import re
@@ -2751,7 +2752,12 @@ def services():
     services = conn.execute('SELECT * FROM services WHERE active = 1').fetchall()
     conn.close()
     
-    return render_template('services.html', services=services)
+    return render_template(
+        'services.html', services=services,
+        GYNECOLOGY_SERVICES=contenido_sitio.SERVICIOS_GINECOLOGIA,
+        OBSTETRICS_SERVICES=contenido_sitio.SERVICIOS_OBSTETRICIA,
+        AESTHETIC_HIGHLIGHTS=contenido_sitio.SERVICIOS_ESTETICOS,
+    )
 
 @app.route('/test-icons')
 def test_icons():
@@ -4354,6 +4360,12 @@ def horarios_disponibles():
 
 # ===================== Chat con IA (Sofía) =====================
 import chatbot_sofia
+if chatbot_sofia.anthropic is None:
+    print("⚠️ Sofía apagada: no está instalada la librería 'anthropic' (revisa requirements.txt / build).")
+elif not os.getenv('ANTHROPIC_API_KEY'):
+    print("⚠️ Sofía apagada: falta la variable ANTHROPIC_API_KEY en el entorno.")
+else:
+    print(f"✅ Sofía activa con el modelo {chatbot_sofia.MODEL}")
 
 
 def _ahora_rd():
