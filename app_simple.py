@@ -4470,6 +4470,29 @@ def _sofia_registrar_cita(args, client_ip):
     return {'ok': True, 'fecha': fecha, 'hora': hora}
 
 
+def _sofia_recordatorio_anual(args):
+    """Activar el recordatorio anual (mismo opt-in del formulario) para una cita recién hecha por chat."""
+    email = sanitize_input(args.get('email', '')).strip().lower()
+    if not email or not validate_email(email):
+        return {'ok': False, 'error': 'Correo no válido.'}
+    conn = get_db_connection()
+    try:
+        cita = conn.execute(
+            '''SELECT first_name, last_name, phone FROM appointments
+               WHERE email = %s AND reason = %s AND created_at >= NOW() - INTERVAL 3 HOUR
+               ORDER BY id DESC LIMIT 1''',
+            (email, 'Solicitada por el chat (Sofía)'),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not cita:
+        # Sin cita reciente por chat con ese correo: no inscribir correos ajenos
+        return {'ok': False, 'error': 'Solo se puede activar con el correo de la cita que acabas de registrar.'}
+    g = (lambda k, i: cita.get(k) if isinstance(cita, dict) else cita[i])
+    ok = upsert_annual_reminder_opt_in(email, g('first_name', 0), g('last_name', 1), g('phone', 2))
+    return {'ok': bool(ok)} if ok else {'ok': False, 'error': 'No se pudo guardar. Ofrece el WhatsApp.'}
+
+
 def _sofia_horario_semanal():
     """Texto del horario semanal configurado en el panel (appointment_weekly_schedule)."""
     lineas = []
@@ -4505,6 +4528,7 @@ def api_chat():
             maps_url=SITE_MAPS_URL,
             consultar_horarios=_sofia_consultar_horarios,
             registrar_cita=lambda a: _sofia_registrar_cita(a, client_ip),
+            recordatorio_anual=_sofia_recordatorio_anual,
         )
     except Exception as e:
         print(f"❌ ERROR /api/chat: {type(e).__name__}: {e}")

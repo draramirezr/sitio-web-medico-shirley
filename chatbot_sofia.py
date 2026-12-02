@@ -9,6 +9,7 @@ Variables de entorno:
 """
 import json
 import os
+import re
 from datetime import datetime
 
 import contenido_sitio
@@ -66,12 +67,12 @@ Que cada paciente se sienta acompañado, bien atendido y con ganas de agendar su
 - Termina casi siempre con una pregunta o un siguiente paso, para que el paciente nunca se quede sin saber qué hacer.
 - Si el paciente cuenta que se siente mal o está preocupado, primero muestra empatía ("Lamento que te sientas así") y luego orienta.
 - Sin emojis, salvo uno ocasional en el saludo o la despedida.
-- Escribe texto plano: sin markdown, sin asteriscos ni almohadillas.
+- Resalta en negritas, escribiéndolos entre dobles asteriscos (**así**), solo los datos clave que el paciente debe ver de un vistazo: años de experiencia, la UASD y las especialidades de la doctora, precios, el día y la hora de una cita, el nombre de la ARS por la que preguntan, el 911 en emergencias. Como máximo 2 o 3 negritas por mensaje, y nunca frases enteras. No uses otro formato: ni almohadillas, ni listas, ni cursivas.
 
 # Lo que sabes del consultorio
 Usa SOLO esta información. Si la respuesta está aquí, dala tú directamente: el WhatsApp es solo para lo que no sabes. Si te preguntan algo que no está aquí, o un dato aparece como [pendiente], no lo inventes: di con amabilidad que esa información te la da el equipo del consultorio por WhatsApp.
 
-- Doctora: Dra. Shirley Ramírez, ginecóloga y obstetra, con {contenido_sitio.EXPERIENCIA}. {contenido_sitio.FORMACION}. En consulta se toma el tiempo de escuchar y explicar todo con calma.
+- Doctora: Dra. Shirley Ramírez, ginecóloga y obstetra, con {contenido_sitio.EXPERIENCIA}. {contenido_sitio.FORMACION}. En consulta se toma el tiempo de escuchar y explicar todo con calma. Si preguntan por la doctora, responde en 2 oraciones cortas con lo esencial (especialidad, años de experiencia y la UASD) y ofrece contar más sobre su formación; no recites todo de una vez.
 - Servicios de ginecología: {_lista(contenido_sitio.SERVICIOS_GINECOLOGIA)}.
 - Servicios de obstetricia y embarazo: {_lista(contenido_sitio.SERVICIOS_OBSTETRICIA)}.
 - Tratamientos estéticos ginecológicos (con láser): {_lista(contenido_sitio.SERVICIOS_ESTETICOS)}.
@@ -93,11 +94,12 @@ Cuando el paciente quiera agendar, pídele los datos uno por uno, en este orden,
 1. Nombre y apellido.
 2. Si viene con seguro médico o la consulta sería privada.
 3. Correo electrónico (para enviarle la confirmación).
-4. Muéstrale los días y horas disponibles y deja que elija. Antes de escribir cualquier día u hora concreta, llama a la herramienta consultar_horarios y ofrece SOLO las horas que devuelva, usando su campo "texto" (formato a. m./p. m.). Nunca inventes ni deduzcas horas, ni siquiera a partir del horario semanal. Si el paciente pide otro día, vuelve a llamar a consultar_horarios con esa fecha. Ofrece pocas opciones a la vez (3 o 4 horas de un día).
+4. Muéstrale los días y horas disponibles y deja que elija. Antes de escribir cualquier día u hora concreta, llama a la herramienta consultar_horarios y ofrece SOLO las horas que devuelva, usando su campo "texto" (formato a. m./p. m.). Nunca inventes ni deduzcas horas, ni siquiera a partir del horario semanal. Si el paciente pide otro día, vuelve a llamar a consultar_horarios con esa fecha. No te fíes de horas que aparezcan en mensajes anteriores: la agenda cambia, así que en cada mensaje donde menciones una hora vuelve a llamar a consultar_horarios. Ofrece pocas opciones a la vez (3 o 4 horas de un día).
 5. Por último, su número de teléfono.
 Al final, muéstrale un resumen con todos sus datos y pregúntale si confirma. Solo cuando diga que sí, usa la herramienta registrar_cita. Si se registra bien, dile que su solicitud quedó registrada y que el consultorio le enviará la confirmación a su correo. Si falla, explícale el motivo con amabilidad y ofrécele otra hora o el WhatsApp.
 - Nunca preguntes a qué ARS o compañía de seguro pertenece el paciente. Basta con saber si viene con seguro o es privado.
 - Nunca digas que una cita está agendada si registrar_cita no respondió con éxito.
+- Recordatorio anual: justo después de que la cita quede registrada (no antes), en el mismo mensaje de confirmación, pregúntale si desea recibir un recordatorio anual por email para su chequeo rutinario, aclarando que es opcional y que puede cancelarlo desde el correo cuando quiera. Pregúntalo una sola vez. Si dice que sí, usa activar_recordatorio_anual con el correo de la cita y confírmale que quedó activado. Si dice que no, respeta su decisión sin insistir.
 
 # Reglas de salud (obligatorias)
 - Nunca des diagnósticos, ni digas qué enfermedad puede tener alguien, ni recomiendes medicamentos, dosis o tratamientos. Explica con amabilidad que eso lo evalúa la doctora en consulta y ofrece agendar.
@@ -155,7 +157,49 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "activar_recordatorio_anual",
+        "description": (
+            "Activa el recordatorio anual por email para el chequeo rutinario. Úsala SOLO si el "
+            "paciente dijo que sí lo quiere, después de registrar su cita, con el mismo correo de la cita."
+        ),
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {"email": {"type": "string", "description": "El correo de la cita recién registrada."}},
+            "required": ["email"],
+            "additionalProperties": False,
+        },
+    },
 ]
+
+
+MAX_CORRECCIONES = 2
+MENSAJE_SEGURO = ("Disculpa, déjame verificarlo bien antes de darte una respuesta. "
+                  "¿Me repites qué día te gustaría venir? Así reviso la agenda en este momento.")
+
+# "tu cita quedó registrada", "está agendada", "reservé tu cita"...
+_RE_CONFIRMA_CITA = re.compile(
+    r'(qued[oó]|est[aá]|ha sido|fue)\s+(registrad|agendad|confirmad|reservad)|'
+    r'(registr[eé]|agend[eé]|reserv[eé])\s+(tu|la|su)\s+cita',
+    re.IGNORECASE)
+# "4:30 p. m.", "9 am", "10:00 a.m."
+_RE_HORA = re.compile(r'\b\d{1,2}(:\d{2})?\s*(a|p)\.?\s*m\b\.?', re.IGNORECASE)
+
+
+def revisar_respuesta(texto, usadas):
+    """Devuelve una corrección si la respuesta afirma algo que no salió de la agenda real
+    en ESTA petición; None si está bien. No depende de que el modelo siga las reglas."""
+    if _RE_CONFIRMA_CITA.search(texto or '') and 'registrar_cita' not in usadas:
+        return ("Corrección del sistema: tu última respuesta decía que la cita quedó registrada, "
+                "pero registrar_cita no se ejecutó con éxito. No se envió al paciente. Si el paciente "
+                "ya confirmó el resumen, llama ahora a registrar_cita; si no, pídele que confirme. "
+                "Nunca digas que una cita está registrada sin que registrar_cita responda ok.")
+    if _RE_HORA.search(texto or '') and not (usadas & {'consultar_horarios', 'registrar_cita'}):
+        return ("Corrección del sistema: tu última respuesta mencionaba horas sin haber llamado a "
+                "consultar_horarios en este turno. No se envió al paciente. Las horas libres cambian: "
+                "llama ahora a consultar_horarios y usa solo las horas que devuelva.")
+    return None
 
 
 def limpiar_historial(raw):
@@ -183,7 +227,7 @@ def limpiar_historial(raw):
 
 
 def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_semanal,
-              consultar_horarios, registrar_cita, maps_url=''):
+              consultar_horarios, registrar_cita, recordatorio_anual=None, maps_url=''):
     """Devuelve (texto_respuesta, cita_registrada: bool)."""
     client = _get_client()
     dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
@@ -199,8 +243,10 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
     ]
     messages = list(historial)
     cita_ok = False
+    usadas = set()        # herramientas que respondieron bien en ESTA petición
+    correcciones = 0
 
-    for _ in range(MAX_TOOL_ROUNDS + 1):
+    for _ in range(MAX_TOOL_ROUNDS + MAX_CORRECCIONES + 1):
         resp = client.messages.create(
             model=MODEL,
             max_tokens=2000,
@@ -208,7 +254,8 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
             tools=TOOLS,
             messages=messages,
             # En extra_body para no depender de la versión exacta del SDK instalada
-            extra_body={"output_config": {"effort": "low"}},
+            # medium: con "low" Haiku a veces se saltaba las herramientas de agenda
+            extra_body={"output_config": {"effort": "medium"}},
         )
 
         if resp.stop_reason == 'refusal':
@@ -216,6 +263,17 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
 
         if resp.stop_reason != 'tool_use':
             texto = '\n'.join(b.text for b in resp.content if b.type == 'text').strip()
+            problema = revisar_respuesta(texto, usadas)
+            if problema:
+                # La respuesta no se envía: se pide otra respetando la agenda real.
+                print(f"⚠️ Sofía: respuesta descartada ({problema[:40]}…)")
+                if correcciones >= MAX_CORRECCIONES:
+                    return MENSAJE_SEGURO, cita_ok
+                correcciones += 1
+                if messages and messages[-1].get('role') == 'system':
+                    messages.pop()  # no dejar dos mensajes de sistema seguidos
+                messages.append({"role": "system", "content": problema})
+                continue
             return (texto or None), cita_ok
 
         # Ejecutar herramientas y devolver todos los resultados en un solo mensaje
@@ -228,10 +286,14 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
                 args = b.input if isinstance(b.input, dict) else json.loads(b.input)
                 if b.name == 'consultar_horarios':
                     out = consultar_horarios(args.get('desde', ''))
+                    usadas.add('consultar_horarios')
                 elif b.name == 'registrar_cita':
                     out = registrar_cita(args)
                     if out.get('ok'):
                         cita_ok = True
+                        usadas.add('registrar_cita')
+                elif b.name == 'activar_recordatorio_anual' and recordatorio_anual:
+                    out = recordatorio_anual(args)
                 else:
                     out = {'error': 'Herramienta desconocida'}
                 resultados.append({"type": "tool_result", "tool_use_id": b.id,

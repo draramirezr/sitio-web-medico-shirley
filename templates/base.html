@@ -1318,6 +1318,11 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
+        .chatbot-msg.bot strong {
+            font-weight: 800;
+            color: var(--chat-primary-dark);
+        }
+
         span.chatbot-avatar {
             display: inline-flex;
             align-items: center;
@@ -3958,7 +3963,10 @@
             // Texto de Sofía -> HTML seguro, con los enlaces convertidos en botones/enlaces que se pueden tocar
             const sofiaHtml = (text) => {
                 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-                return esc(text || '').replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, (url) => {
+                return esc(text || '')
+                    .replace(/\*\*([^*\n]{1,120})\*\*/g, '<strong>$1</strong>')   // **negritas**
+                    .replace(/\*/g, '')                                           // asteriscos sueltos
+                    .replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, (url) => {
                     const isMaps = /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(url);
                     const isWa = /wa\.me\//i.test(url);
                     const label = isMaps ? '📍 Ver ubicación en Google Maps' : (isWa ? 'Escribir por WhatsApp' : url);
