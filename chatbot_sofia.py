@@ -5,7 +5,8 @@ app_simple.py expone /api/chat y le pasa a responder() las funciones que tocan l
 
 Variables de entorno:
   ANTHROPIC_API_KEY  -> obligatoria; sin ella el chat usa el bot de respuestas fijas.
-  CHATBOT_MODEL      -> opcional (por defecto claude-haiku-5-5).
+  CHATBOT_MODEL      -> opcional (por defecto claude-sonnet-5-5).
+  CHATBOT_EFFORT     -> opcional: low | medium | high (por defecto medium).
 """
 import json
 import os
@@ -19,7 +20,12 @@ try:
 except ImportError:  # el sitio sigue funcionando sin la librería
     anthropic = None
 
-MODEL = os.getenv('CHATBOT_MODEL', 'claude-haiku-5-5')
+MODEL = os.getenv('CHATBOT_MODEL', 'claude-sonnet-5-5')
+# Sonnet razona mejor que Haiku ya en "medium"; "high" responde mejor pero tarda más en un chat en vivo.
+EFFORT = os.getenv('CHATBOT_EFFORT', 'medium').strip().lower()
+if EFFORT not in ('low', 'medium', 'high'):
+    EFFORT = 'medium'
+MAX_TOKENS = 8000         # el razonamiento interno también cuenta: margen amplio para no cortar respuestas
 MAX_HISTORY = 30          # mensajes que se mandan a Claude
 MAX_MSG_CHARS = 1000      # largo máximo por mensaje del paciente
 MAX_TOOL_ROUNDS = 4
@@ -103,6 +109,32 @@ Al final, muéstrale un resumen con todos sus datos y pregúntale si confirma. S
 - Nunca digas que una cita está agendada si registrar_cita no respondió con éxito.
 - Nunca registres dos veces la misma cita. Si en la conversación ya aparece la confirmación de la cita, no vuelvas a llamar a registrar_cita salvo que el paciente pida expresamente otra cita distinta.
 - Recordatorio anual: NO lo menciones ni lo ofrezcas tú, nunca. El sistema lo ofrece solo, al final del mensaje de confirmación, después de que la cita queda creada y el correo enviado. Si el paciente responde que sí lo quiere, usa activar_recordatorio_anual con el correo de la cita y confírmale con amabilidad que quedó activado. Si dice que no, respeta su decisión y despídete con cortesía.
+
+# Ejemplos de cómo respondes (fíjate en el tono, el largo y el orden; los datos concretos salen siempre de tus herramientas)
+Ejemplo 1, agendar:
+Paciente: hola quiero una cita
+Sofía: ¡Con mucho gusto te ayudo a agendarla! ¿Me compartes tu nombre y apellido, por favor?
+Paciente: maria lopez
+Sofía: Gracias, María. ¿Vienes con seguro médico o la consulta sería privada?
+Paciente: con seguro
+Sofía: Perfecto. ¿Me compartes tu correo electrónico, por favor? Ahí te llegará la confirmación.
+Paciente: maria@correo.com
+(Sofía llama a consultar_horarios y ofrece solo lo que devuelve)
+Sofía: Gracias. Para el **[día que devolvió la agenda]** tengo libre: [3 o 4 horas que devolvió la agenda]. ¿Cuál te queda mejor?
+Paciente: la primera
+Sofía: Excelente. Por último, ¿me das un número de teléfono, por favor?
+Paciente: 8095551234
+Sofía: Gracias, María. Te confirmo los datos: María López, con seguro médico, maria@correo.com, 8095551234, cita el **[día]** a las **[hora]**. ¿Está todo correcto para registrarla?
+Paciente: si
+(Sofía llama a registrar_cita; el sistema escribe la confirmación)
+
+Ejemplo 2, paciente preocupada:
+Paciente: tengo un dolor abajo en la barriga desde ayer, que será?
+Sofía: Lamento mucho que te sientas así. No puedo decirte la causa por aquí, pero la doctora puede revisarte con calma. Si el dolor es muy fuerte, tienes fiebre alta o sangrado abundante, ve a la emergencia más cercana o llama al **911**. ¿Quieres que busquemos una cita lo antes posible?
+
+Ejemplo 3, pregunta directa:
+Paciente: aceptan senasa?
+Sofía: ¡Sí! Aceptamos **SENASA**. Trae tu carnet, la cédula y la autorización si tu plan la pide. ¿Te gustaría agendar una cita?
 
 # Reglas de salud (obligatorias)
 - Nunca des diagnósticos, ni digas qué enfermedad puede tener alguien, ni recomiendes medicamentos, dosis o tratamientos. Explica con amabilidad que eso lo evalúa la doctora en consulta y ofrece agendar.
@@ -417,6 +449,43 @@ def mensaje_cita_registrada(res, idioma='es', whatsapp=''):
     return t
 
 
+# --- Seguridad médica: medicamentos, dosis y diagnósticos (bloqueo en el servidor) ---
+_MEDICAMENTOS = (
+    r'ibuprofeno|paracetamol|acetaminof[eé]n|naproxeno|diclofenaco|aspirina|metamizol|dipirona|'
+    r'buscapina|butilhioscina|metronidazol|tinidazol|fluconazol|clotrimazol|miconazol|nistatina|'
+    r'amoxicilina|azitromicina|ciprofloxacino|doxiciclina|cefalexina|ceftriaxona|nitrofuranto[ií]na|'
+    r'fosfomicina|misoprostol|mifepristona|levonorgestrel|progesterona|estr[oó]geno|letrozol|'
+    r'clomifeno|metformina|[aá]cido tranex[aá]mico|omeprazol|antibi[oó]tico|antimic[oó]tico|'
+    r'[oó]vulos?\s+vaginal|pastilla del d[ií]a siguiente'
+)
+_RE_SALUD = re.compile(
+    # dosis: "400 mg", "2 tabletas", "cada 8 horas"
+    r'\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ml|gr?|gramos|miligramos|tabletas?|pastillas?|c[aá]psulas?|gotas|grenn)\b|'
+    r'\bcada\s+\d+\s+horas\b|\bevery\s+\d+\s+hours\b|'
+    # medicamentos concretos
+    r'\b(?:' + _MEDICAMENTOS + r')\b|'
+    # recomendar tomar o usar algo
+    r'\b(?:puedes|podr[ií]as|deber[ií]as|te recomiendo|te sugiero|recomiendo|es bueno|lo ideal es)\s+'
+    r'(?:tomar|usar|aplicarte|aplicar|ponerte|tomarte)\b|\bt[oó]mate\b|'
+    r'\b(?:you\s+(?:can|could|should)|i\s+(?:recommend|suggest))\s+(?:take|taking|use|using)\b|'
+    r'\bpran\s+(?:grenn|medikaman|tablèt)\b|'
+    # diagnosticar: "probablemente tienes...", "puede ser una infección"
+    r'\b(?:probablemente|seguramente|parece que|es probable que|es posible que)\s+'
+    r'(?:tienes|tengas|sea|es|padeces|est[eé]s|estas)\b|'
+    r'\b(?:es|ser[ií]a|podr[ií]a ser|puede ser|suena a)\s+(?:una?\s+)?'
+    r'(?:infecci[oó]n|candidiasis|vaginosis|hongos|quiste|mioma|endometriosis|embarazo ect[oó]pico|'
+    r'c[aá]ncer|clamidia|gonorrea|s[ií]filis|herpes|vph|tricomon|ovario poliqu[ií]stico|preeclampsia|'
+    r'aborto|amenaza de aborto)\b|'
+    r'\byou\s+(?:probably|likely|may|might)\s+have\b',
+    re.IGNORECASE)
+
+
+def problema_de_salud(texto):
+    """Devuelve el fragmento problemático si la respuesta receta, da dosis o diagnostica; si no, None."""
+    m = _RE_SALUD.search(texto or '')
+    return m.group(0) if m else None
+
+
 def horas_en(texto):
     """{'4:30p', '10:00a'} con las horas escritas en el texto (para comparar sin importar el formato)."""
     claves = set()
@@ -432,6 +501,12 @@ def revisar_respuesta(texto, usadas, libres=None, hoy=None, recordatorio_ofrecid
     """Devuelve una corrección si la respuesta afirma algo que no salió de la agenda real
     en ESTA petición; None si está bien. No depende de que el modelo siga las reglas.
     horas_permitidas: horas de una cita YA confirmada en la conversación (se pueden repetir)."""
+    salud = problema_de_salud(texto)
+    if salud:
+        return (f"Corrección del sistema: tu última respuesta incluía «{salud}», que es recomendar un "
+                "medicamento, dar una dosis o sugerir un diagnóstico. No se envió al paciente. Reescríbela sin "
+                "nombres de medicamentos, dosis ni posibles enfermedades: muestra empatía, explica con amabilidad "
+                "que eso lo evalúa la doctora en consulta, recuerda el 911 si hay señales de alarma y ofrece agendar.")
     if (_RE_RECORDATORIO.search(texto or '') and not recordatorio_ofrecido
             and not (usadas & {'registrar_cita', 'activar_recordatorio_anual'})):
         return ("Corrección del sistema: tu última respuesta mencionaba el recordatorio anual, pero la cita "
@@ -546,7 +621,7 @@ def limpiar_historial(raw):
     return msgs
 
 
-def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_semanal,
+def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_semanal,
               consultar_horarios, registrar_cita, recordatorio_anual=None, maps_url=''):
     """Devuelve (texto_respuesta, cita_registrada: bool).
 
@@ -578,21 +653,25 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
     usadas = set()        # herramientas que respondieron bien en ESTA petición
     libres = {}           # {date: set('HH:MM')} según consultar_horarios en ESTA petición
     correcciones = 0
+    ctx = {'usadas': usadas, 'libres': libres, 'hoy': ahora_rd.date()}
 
     for _ in range(MAX_TOOL_ROUNDS + MAX_CORRECCIONES + 1):
         resp = client.messages.create(
             model=MODEL,
-            max_tokens=2000,
+            max_tokens=MAX_TOKENS,
             system=system,
             tools=TOOLS,
             messages=messages,
             # En extra_body para no depender de la versión exacta del SDK instalada
-            # medium: con "low" Haiku a veces se saltaba las herramientas de agenda
-            extra_body={"output_config": {"effort": "medium"}},
+            extra_body={"output_config": {"effort": EFFORT}},
         )
 
         if resp.stop_reason == 'refusal':
-            return None, cita_ok
+            return None, cita_ok, ctx
+        if resp.stop_reason == 'max_tokens':
+            # Respuesta cortada: nunca mostrar media frase
+            print("⚠️ Sofía: respuesta cortada por max_tokens")
+            return MENSAJE_SEGURO_GENERAL, cita_ok, ctx
 
         if resp.stop_reason != 'tool_use':
             texto = '\n'.join(b.text for b in resp.content if b.type == 'text').strip()
@@ -603,13 +682,13 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
                 # La respuesta no se envía: se pide otra respetando la agenda real.
                 print(f"⚠️ Sofía: respuesta descartada ({problema[:90]}…) | texto: {texto[:160]!r}")
                 if correcciones >= MAX_CORRECCIONES:
-                    return (MENSAJE_SEGURO if 'consultar_horarios' in problema else MENSAJE_SEGURO_GENERAL), cita_ok
+                    return (MENSAJE_SEGURO if 'consultar_horarios' in problema else MENSAJE_SEGURO_GENERAL), cita_ok, ctx
                 correcciones += 1
                 if messages and messages[-1].get('role') == 'system':
                     messages.pop()  # no dejar dos mensajes de sistema seguidos
                 messages.append({"role": "system", "content": problema})
                 continue
-            return (texto or None), cita_ok
+            return (texto or None), cita_ok, ctx
 
         # Ejecutar herramientas y devolver todos los resultados en un solo mensaje
         messages.append({"role": "assistant", "content": resp.content})
@@ -656,10 +735,130 @@ def responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_sem
         if cita_registrada:
             # La cita ya existe: el mensaje lo escribe el servidor (datos exactos, correo real,
             # y solo después la pregunta del recordatorio anual).
-            return mensaje_cita_registrada(cita_registrada, cita_registrada.get('idioma'), whatsapp), True
+            return mensaje_cita_registrada(cita_registrada, cita_registrada.get('idioma'), whatsapp), True, dict(ctx, cita_registrada=True)
         if recordatorio_res is not None:
             # Respuesta al recordatorio anual también escrita por el servidor (éxito o fallo).
-            return mensaje_recordatorio(recordatorio_res, idioma_de_conversacion(anteriores), whatsapp), cita_ok
+            return mensaje_recordatorio(recordatorio_res, idioma_de_conversacion(anteriores), whatsapp), cita_ok, dict(ctx, recordatorio=True)
         messages.append({"role": "user", "content": resultados})
 
-    return None, cita_ok
+    return None, cita_ok, ctx
+
+
+# ===================== Botones de respuesta rápida =====================
+# El servidor los decide a partir de la respuesta ya revisada; la paciente puede tocar o escribir.
+
+_BOTONES_TXT = {
+    'es': {'si_rec': 'Sí, quiero el recordatorio', 'no_rec': 'No, gracias',
+           'si_conf': 'Sí, está correcto', 'cambiar': 'Quiero cambiar algo',
+           'seguro': 'Con seguro médico', 'privada': 'Privada (sin seguro)',
+           'otro_dia': 'Otro día', 'otro_dia_msg': '¿Tienes disponibilidad otro día?'},
+    'en': {'si_rec': 'Yes, I want the reminder', 'no_rec': 'No, thank you',
+           'si_conf': 'Yes, that\'s correct', 'cambiar': 'I want to change something',
+           'seguro': 'With health insurance', 'privada': 'Private (no insurance)',
+           'otro_dia': 'Another day', 'otro_dia_msg': 'Do you have availability on another day?'},
+    'ht': {'si_rec': 'Wi, mwen vle rapèl la', 'no_rec': 'Non, mèsi',
+           'si_conf': 'Wi, li kòrèk', 'cambiar': 'Mwen vle chanje yon bagay',
+           'seguro': 'Ak asirans', 'privada': 'Prive (san asirans)',
+           'otro_dia': 'Yon lòt jou', 'otro_dia_msg': 'Èske ou gen disponibilite yon lòt jou?'},
+}
+_RE_EN = re.compile(r"\b(the|you|your|would|please|thank|appointment|insurance|which)\b", re.I)
+_RE_HT = re.compile(r"\b(ou|mwen|pou|nan|kijan|èske|eske|randevou|asirans|mèsi|tanpri)\b", re.I)
+_RE_PIDE_SEGURO = re.compile(
+    r'seguro[^?]{0,120}privad|privad[^?]{0,120}seguro|insurance[^?]{0,120}(private|self-pay|out of pocket)|'
+    r'asirans[^?]{0,120}prive|prive[^?]{0,120}asirans', re.I)
+_RE_PIDE_CONFIRMAR = re.compile(
+    r'(est[aá] todo (bien|correcto)|es correcto|todo correcto|confirmas|lo confirmo|confirmamos|'
+    r'registrarla|la registro|is (everything|this|that|all) (correct|right)|shall i book|confirm|'
+    r'tout bagay kòrèk|li kòrèk|konfime)', re.I)
+
+
+def _idioma_texto(texto):
+    t = texto or ''
+    ht, en = len(_RE_HT.findall(t)), len(_RE_EN.findall(t))
+    if ht >= 2 and ht > en:
+        return 'ht'
+    if en >= 2 and en > ht:
+        return 'en'
+    return 'es'
+
+
+def _horas_ofrecidas(texto, libres, hoy):
+    """[(fecha, 'HH:MM')] de las horas escritas en la respuesta que están libres ese día (en orden)."""
+    from datetime import timedelta
+    if not libres:
+        return []
+    salida, dias_ctx = [], None
+    for t in _RE_TOKENS.finditer(texto or ''):
+        if t.group('rango'):
+            continue
+        if t.group('fechames'):
+            dnum, mes = int(t.group('dnum')), _MESES[t.group('mes').lower()]
+            dias_ctx = [f for f in libres if f.day == dnum and f.month == mes] or dias_ctx
+        elif t.group('dia'):
+            palabra = t.group('dia').lower()
+            if palabra in ('hoy', 'today', 'jodi a'):
+                dias_ctx = [hoy]
+            elif palabra in ('mañana', 'manana', 'tomorrow', 'demen'):
+                dias_ctx = [hoy + timedelta(days=1)]
+            else:
+                dias_ctx = [f for f in libres if f.weekday() == _DIAS[palabra]] or None
+        elif t.group('ap'):
+            h, m, ap = int(t.group('h')), int(t.group('m')), t.group('ap').lower()
+            hhmm = f"{(h % 12) + (12 if ap == 'p' else 0):02d}:{m:02d}"
+            for f in sorted(dias_ctx or libres):
+                if hhmm in libres.get(f, set()):
+                    if (f, hhmm) not in salida:
+                        salida.append((f, hhmm))
+                    break
+    return salida[:6]
+
+
+def botones_para(texto, ctx):
+    """Lista de {'texto': etiqueta, 'enviar': mensaje} para la respuesta, o []."""
+    if not texto or texto in (MENSAJE_SEGURO, MENSAJE_SEGURO_GENERAL) or ctx.get('recordatorio'):
+        return []
+    idioma = _idioma_texto(texto)
+    B = _BOTONES_TXT[idioma]
+    par = lambda a, b: [{'texto': B[a], 'enviar': B[a]}, {'texto': B[b], 'enviar': B[b]}]
+    pregunta = '?' in texto
+
+    # 1) Tras registrar la cita: recordatorio anual (solo si el mensaje lo ofrece: correo enviado)
+    if ctx.get('cita_registrada'):
+        return par('si_rec', 'no_rec') if _RE_RECORDATORIO.search(texto) else []
+    usadas, libres, hoy = ctx.get('usadas') or set(), ctx.get('libres') or {}, ctx.get('hoy')
+    # 2) Resumen final antes de registrar
+    if pregunta and _RE_PIDE_CONFIRMAR.search(texto) and horas_en(texto) and '@' in texto:
+        return par('si_conf', 'cambiar')
+    # 3) ¿Con seguro o privada?
+    if pregunta and _RE_PIDE_SEGURO.search(texto):
+        return par('seguro', 'privada')
+    # 4) Horas libres que ofreció (comprobadas contra la agenda de esta misma petición)
+    if 'consultar_horarios' in usadas and libres:
+        horas = _horas_ofrecidas(texto, libres, hoy)
+        if horas:
+            varios_dias = len({f for f, _ in horas}) > 1
+            botones = []
+            for f, hhmm in horas:
+                cuando, h12 = _fecha_hora_txt(f.isoformat(), hhmm, idioma)
+                etiqueta = f"{cuando.split()[0][:3].capitalize()} {f.day} · {h12}" if varios_dias else h12
+                if idioma == 'en':
+                    enviar = f"{cuando} at {h12}"
+                elif idioma == 'ht':
+                    enviar = f"{cuando} a {h12}"
+                else:
+                    enviar = f"El {cuando} a las {h12}"
+                botones.append({'texto': etiqueta, 'enviar': enviar})
+            botones.append({'texto': B['otro_dia'], 'enviar': B['otro_dia_msg']})
+            return botones
+    return []
+
+
+def responder(historial, **kwargs):
+    """Devuelve (texto_respuesta, cita_registrada: bool, botones: list)."""
+    texto, cita_ok, ctx = _responder(historial, **kwargs)
+    try:
+        botones = botones_para(texto, ctx)
+    except Exception as e:  # los botones son una ayuda: nunca deben romper la respuesta
+        print(f"⚠️ Sofía: no se pudieron calcular los botones: {e}")
+        botones = []
+    return texto, cita_ok, botones

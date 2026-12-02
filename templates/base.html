@@ -1200,6 +1200,23 @@
         /* El usuario prefirió sin quick replies */
         .chatbot-chips { display: none !important; }
 
+        /* Botones de respuesta rápida de Sofía (día/hora, seguro, confirmar) */
+        .chatbot-opciones { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 4px; max-width: 92%; }
+        .chatbot-opcion {
+            border-radius: 999px;
+            padding: 8px 14px;
+            border: 1.5px solid var(--chat-primary);
+            background: #fff;
+            color: var(--chat-primary-dark);
+            font-weight: 700;
+            font-size: 0.86rem;
+            cursor: pointer;
+            transition: background 150ms ease, color 150ms ease, transform 150ms ease;
+        }
+        .chatbot-opcion:hover { background: var(--chat-primary); color: #fff; transform: translateY(-1px); }
+        .chatbot-opcion:focus-visible { outline: 3px solid rgba(139, 90, 107, 0.35); outline-offset: 2px; }
+        .chatbot-opciones.usadas .chatbot-opcion { opacity: .45; cursor: default; pointer-events: none; }
+
         .chatbot-chip {
             border-radius: 14px;
             padding: 10px 12px;
@@ -4000,10 +4017,38 @@
                 });
             };
 
+            // Botones de respuesta rápida que manda el servidor (no se guardan en el historial)
+            const clearOpciones = () => {
+                messagesEl.querySelectorAll('.chatbot-opciones:not(.usadas)').forEach(g => g.remove());
+            };
+            const addOpciones = (botones) => {
+                if (!Array.isArray(botones) || !botones.length) return;
+                const grupo = document.createElement('div');
+                grupo.className = 'chatbot-opciones';
+                grupo.setAttribute('role', 'group');
+                botones.slice(0, 8).forEach((b) => {
+                    if (!b || !b.texto || !b.enviar) return;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'chatbot-opcion';
+                    btn.textContent = String(b.texto).slice(0, 60);
+                    btn.addEventListener('click', () => {
+                        if (aiBusy) return;
+                        grupo.classList.add('usadas');
+                        sendToSofia(String(b.enviar).slice(0, 300));
+                    });
+                    grupo.appendChild(btn);
+                });
+                if (!grupo.children.length) return;
+                messagesEl.appendChild(grupo);
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            };
+
             const sendToSofia = async (text) => {
                 const trimmed = (text || '').trim();
                 if (!trimmed || aiBusy) return;
                 aiBusy = true;
+                clearOpciones();
                 addMessage('user', trimmed);
                 saveHistory();
                 setLastActivity();
@@ -4027,6 +4072,7 @@
                         history.push({ role: 'assistant', content: data.reply });
                         setAiHistory(history);
                         addMessage('bot', null, sofiaHtml(data.reply));
+                        addOpciones(data.botones);
                     }
                     saveHistory();
                     setLastActivity();

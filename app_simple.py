@@ -4667,7 +4667,7 @@ def api_chat():
         return jsonify({'error': 'mensaje_vacio'}), 400
     client_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
     try:
-        texto, cita_ok = chatbot_sofia.responder(
+        texto, cita_ok, botones = chatbot_sofia.responder(
             historial,
             ahora_rd=_ahora_rd(),
             direccion=SITE_ADDRESS,
@@ -4682,13 +4682,14 @@ def api_chat():
         print(f"❌ ERROR /api/chat: {type(e).__name__}: {e}")
         return jsonify({'error': 'ia_error'}), 503
     if not texto:
+        botones = []
         texto = (f'Disculpa, no pude responder eso por aquí. Escríbenos por WhatsApp al '
                  f'{SITE_PHONE_DISPLAY} y con gusto te ayudamos.')
     _sofia_guardar_conversacion(data.get('conv_id'), data.get('pagina'), historial, texto, cita_ok)
     if data.get('formato') != 'negritas':
         # Página vieja (abierta antes de un despliegue): no sabe mostrar **negritas**, se quitan
         texto = texto.replace('**', '')
-    return jsonify({'reply': texto, 'appointment_created': cita_ok})
+    return jsonify({'reply': texto, 'appointment_created': cita_ok, 'botones': botones or []})
 
 
 _RE_CONV_ID = re.compile(r'^[A-Za-z0-9-]{8,40}$')
