@@ -2311,6 +2311,19 @@ def _preparar_tablas_nuevas():
                 INDEX idx_articulos_estado (estado, published_at)
             )
         ''')
+        # Registro de cada correo enviado (para auditar entregas desde el panel)
+        cur.execute('''
+            CREATE TABLE IF NOT EXISTS email_envios (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                destino VARCHAR(255),
+                asunto VARCHAR(255),
+                ok TINYINT(1) DEFAULT 0,
+                proveedor_id VARCHAR(120),
+                detalle TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_email_envios_fecha (created_at)
+            )
+        ''')
         # Servicio y seguro ya no se piden en el formulario: deben aceptar NULL
         cur.execute('''SELECT COLUMN_NAME, IS_NULLABLE FROM information_schema.COLUMNS
                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'appointments'
@@ -3013,6 +3026,24 @@ def _prepare_attachment_bytes(attachment_data):
 _ULTIMO_ENVIO_EMAIL = {'ok': None, 'detalle': ''}  # para la herramienta "Probar correo" del panel
 
 
+def _anotar_envio_email(destino, asunto, ok, proveedor_id=None, detalle=''):
+    """Guarda el resultado de cada envío (panel → Probar correo). Nunca rompe el envío si falla."""
+    try:
+        _preparar_tablas_nuevas()
+        conn = get_db_connection()
+        try:
+            cur = conn.cursor()  # cursor directo: no duplicar '%' del detalle
+            cur.execute('''INSERT INTO email_envios (destino, asunto, ok, proveedor_id, detalle)
+                           VALUES (%s, %s, %s, %s, %s)''',
+                        (str(destino or '')[:255], str(asunto or '')[:255], 1 if ok else 0,
+                         (str(proveedor_id)[:120] if proveedor_id else None), str(detalle or '')[:2000]))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"⚠️ No se pudo anotar el envío de correo: {e}")
+
+
 def send_email_resend(to_email, subject, html_content, attachment_data=None, attachment_filename=None, reply_to=None):
     """Enviar email con Resend API."""
     _ULTIMO_ENVIO_EMAIL.update(ok=None, detalle='')
@@ -3048,8 +3079,10 @@ def send_email_resend(to_email, subject, html_content, attachment_data=None, att
             print(f"\n❌ Resend no confirmó el envío. Respuesta: {response}")
             print(f"   📧 To: {to_email}")
             _ULTIMO_ENVIO_EMAIL.update(ok=False, detalle=f"Resend no devolvió id. Respuesta: {response}")
+            _anotar_envio_email(to_email, subject, False, None, f"Resend no devolvió id. Respuesta: {response}")
             return False
         _ULTIMO_ENVIO_EMAIL.update(ok=True, detalle=f"Resend aceptó el correo (id: {email_id})")
+        _anotar_envio_email(to_email, subject, True, email_id, 'Aceptado por Resend')
         print(f"✅ Email enviado con Resend (id: {email_id})")
         print(f"   📧 From: {_email_from_header()}")
         print(f"   📧 To: {to_email}")
@@ -3057,6 +3090,7 @@ def send_email_resend(to_email, subject, html_content, attachment_data=None, att
         return True
     except Exception as e:
         _ULTIMO_ENVIO_EMAIL.update(ok=False, detalle=f"{type(e).__name__}: {e}")
+        _anotar_envio_email(to_email, subject, False, None, f"{type(e).__name__}: {e}")
         print(f"\n❌ Error al enviar email con Resend: {e}")
         print(f"   📧 From configurado: {_email_from_header()}")
         print(f"   📧 To: {to_email}")
@@ -3573,6 +3607,8 @@ def enviar_email_confirmacion_cita(
 
         if not force and _ya_se_envio_email_cita(appointment_id, paciente_email, estatus):
             print(f"⏭️ Omitido email duplicado ({estatus}) para {paciente_email} cita={appointment_id}")
+            _anotar_envio_email(paciente_email, f'(cita {appointment_id} · {estatus})', False, None,
+                                'NO se envió: el sistema creyó que ya se había enviado antes (anti-duplicados).')
             return True  # tratado como éxito: ya se notificó
 
         fecha_fmt, hora_fmt = _formato_fecha_hora_cita(fecha, hora)
@@ -4614,7 +4650,7 @@ def _sofia_registrar_cita(args, client_ip):
     try:
         correo_paciente = bool(enviar_email_confirmacion_cita(
             email, first_name, last_name, fecha, hora, 'Consulta', 'pending', motivo,
-            appointment_id=appointment_id))
+            appointment_id=appointment_id, force=True))  # cita recién creada: nunca es duplicado
     except Exception as e:
         print(f"❌ Cita por chat {appointment_id}: error enviando correo a la paciente: {e}")
     if not correo_paciente:
@@ -4984,7 +5020,7 @@ def request_appointment():
             paciente_email_ok = enviar_email_confirmacion_cita(
                 email, first_name, last_name,
                 fecha_paciente, hora_paciente, tipo_paciente, 'pending', reason_val,
-                appointment_id=appointment_id,
+                appointment_id=appointment_id, force=True,  # cita recién creada: nunca es duplicado
             )
             if not paciente_email_ok:
                 print(f"⚠️ Cita guardada pero confirmación NO enviada al paciente {email}")
@@ -6010,9 +6046,48 @@ def admin_probar_correo():
                 'ok': bool(ok),
                 'detalle': _ULTIMO_ENVIO_EMAIL.get('detalle') or ('' if ok else 'Sin detalle (revisa los logs).'),
             }
+
+    # Últimos envíos y, si se pide, su estado de entrega real en Resend
+    envios, estado = [], None
+    try:
+        _preparar_tablas_nuevas()
+        conn = get_db_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute('''SELECT id, destino, asunto, ok, proveedor_id, detalle, created_at
+                           FROM email_envios ORDER BY id DESC LIMIT 40''')
+            envios = cur.fetchall() or []
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"⚠️ No se pudieron leer los envíos: {e}")
+    consultar = (request.args.get('consultar') or '').strip()
+    if consultar and re.fullmatch(r'[A-Za-z0-9-]{8,120}', consultar) and RESEND_AVAILABLE and RESEND_API_KEY:
+        traduccion = {
+            'delivered': 'ENTREGADO en el servidor de la paciente (si no lo ve, está en Spam/Promociones)',
+            'bounced': 'REBOTADO: el correo no existe o el servidor lo rechazó',
+            'complained': 'La persona lo marcó como spam',
+            'delivery_delayed': 'Entrega retrasada: el servidor de la paciente aún no lo acepta',
+            'sent': 'Enviado por Resend, esperando confirmación de entrega',
+            'opened': 'ENTREGADO y abierto',
+            'clicked': 'ENTREGADO, abierto y con clic',
+            'queued': 'En cola',
+            'scheduled': 'Programado',
+            'failed': 'FALLÓ el envío',
+            'suppressed': 'BLOQUEADO por Resend: ese correo rebotó o se quejó antes (lista de supresión)',
+        }
+        try:
+            resend.api_key = RESEND_API_KEY
+            r = resend.Emails.get(consultar)
+            ev = (r.get('last_event') if isinstance(r, dict) else getattr(r, 'last_event', None)) or 'desconocido'
+            para = r.get('to') if isinstance(r, dict) else getattr(r, 'to', '')
+            estado = {'id': consultar, 'evento': ev, 'texto': traduccion.get(str(ev).lower(), str(ev)),
+                      'para': ', '.join(para) if isinstance(para, list) else (para or '')}
+        except Exception as e:
+            estado = {'id': consultar, 'evento': 'error', 'texto': f'No se pudo consultar: {type(e).__name__}: {e}', 'para': ''}
     return render_template('admin_probar_correo.html', resultado=resultado, destino=destino,
                            proveedor=(EMAIL_PROVIDER or 'ninguno'), remitente=EMAIL_FROM,
-                           configurado=EMAIL_CONFIGURED)
+                           configurado=EMAIL_CONFIGURED, envios=envios, estado=estado)
 
 
 @app.route('/admin/articulos')
@@ -6660,6 +6735,11 @@ def delete_appointment(appointment_id):
         
         # Eliminar la cita
         conn.execute('DELETE FROM appointments WHERE id = %s', (appointment_id,))
+        try:
+            # Si MySQL reutiliza el id, el registro viejo bloquearía el correo de la cita nueva
+            conn.execute('DELETE FROM appointment_email_log WHERE appointment_id = %s', (appointment_id,))
+        except Exception:
+            pass
         conn.commit()
         conn.close()
         

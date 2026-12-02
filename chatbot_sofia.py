@@ -102,7 +102,11 @@ Cuando el paciente quiera agendar, pídele los datos uno por uno, en este orden,
 1. Nombre y apellido.
 2. Si viene con seguro médico o la consulta sería privada.
 3. Correo electrónico (para enviarle la confirmación).
-4. Muéstrale los días y horas disponibles y deja que elija. Antes de escribir cualquier día u hora concreta, llama a la herramienta consultar_horarios y ofrece SOLO las horas que devuelva, usando su campo "texto" (formato a. m./p. m.). Nunca inventes ni deduzcas horas, ni siquiera a partir del horario semanal. Si el paciente pide otro día, vuelve a llamar a consultar_horarios con esa fecha. No te fíes de horas que aparezcan en mensajes anteriores: la agenda cambia, así que en cada mensaje donde menciones una hora vuelve a llamar a consultar_horarios. Ofrece pocas opciones a la vez (3 o 4 horas de un día). Cuando el paciente elija una hora que está libre, confírmasela en una frase corta y pasa enseguida al siguiente dato: no se la vuelvas a ofrecer, no le muestres otras horas y no le preguntes de nuevo qué hora quiere.
+4. El día y la hora, en DOS pasos y siempre en este orden:
+   a) Primero el DÍA. Llama a consultar_horarios y muéstrale solo los días que tienen horas libres (hasta 4 o 5 días, cada uno con su fecha, por ejemplo **miércoles 2 de diciembre**) y pregúntale qué día le queda mejor. En este mensaje NO escribas ninguna hora.
+   b) Después la HORA. Cuando elija el día, vuelve a llamar a consultar_horarios con esa fecha y ofrécele 3 o 4 horas libres SOLO de ese día, usando su campo "texto" (formato a. m./p. m.), y pregúntale cuál prefiere.
+   Si el paciente ya dijo desde el principio el día que quiere, sáltate el paso a) y ofrécele directamente las horas de ese día; si ese día no tiene horas libres, díselo con amabilidad y muéstrale los días disponibles. Si pide otro día, vuelve a llamar a consultar_horarios con esa fecha.
+   Nunca inventes ni deduzcas días u horas, ni siquiera a partir del horario semanal. No te fíes de horas que aparezcan en mensajes anteriores: la agenda cambia, así que en cada mensaje donde menciones una hora vuelve a llamar a consultar_horarios. Cuando el paciente elija una hora que está libre, confírmasela en una frase corta y pasa enseguida al siguiente dato: no se la vuelvas a ofrecer, no le muestres otras horas y no le preguntes de nuevo qué hora quiere.
 5. Por último, su número de teléfono.
 Al final, muéstrale un resumen con todos sus datos y pregúntale si confirma. Solo cuando diga que sí, usa la herramienta registrar_cita. Si se registra bien, el sistema le escribe automáticamente al paciente el mensaje de confirmación (con el aviso del correo): tú no escribas nada más en ese turno. Si falla, explícale el motivo con amabilidad y ofrécele otra hora o el WhatsApp.
 - Nunca preguntes a qué ARS o compañía de seguro pertenece el paciente. Basta con saber si viene con seguro o es privado.
@@ -119,8 +123,11 @@ Sofía: Gracias, María. ¿Vienes con seguro médico o la consulta sería privad
 Paciente: con seguro
 Sofía: Perfecto. ¿Me compartes tu correo electrónico, por favor? Ahí te llegará la confirmación.
 Paciente: maria@correo.com
-(Sofía llama a consultar_horarios y ofrece solo lo que devuelve)
-Sofía: Gracias. Para el **[día que devolvió la agenda]** tengo libre: [3 o 4 horas que devolvió la agenda]. ¿Cuál te queda mejor?
+(Sofía llama a consultar_horarios y ofrece solo los días que devuelve, sin horas)
+Sofía: Gracias. Tengo disponibilidad el **[día 1]**, el **[día 2]** y el **[día 3]**. ¿Qué día te queda mejor?
+Paciente: el jueves
+(Sofía llama a consultar_horarios con la fecha de ese jueves)
+Sofía: Perfecto. Para el **[jueves elegido]** tengo libre: [3 o 4 horas que devolvió la agenda para ese día]. ¿Cuál prefieres?
 Paciente: la primera
 Sofía: Excelente. Por último, ¿me das un número de teléfono, por favor?
 Paciente: 8095551234
@@ -247,6 +254,14 @@ _RE_TOKENS = re.compile(
     r'|(?P<fechames>\b(?P<dnum>\d{1,2})\s+de\s+(?P<mes>' + '|'.join(_MESES) + r')\b)'
     r'|(?P<dia>\b(?:' + '|'.join(_DIAS) + r'|hoy|mañana|manana|today|tomorrow|jodi a|demen)\b)'
     r'|(?P<hora>\b(?P<h>\d{1,2}):(?P<m>\d{2})\b(?:\s*(?P<ap>[ap])\.?\s*m\b\.?)?)',
+    re.IGNORECASE)
+
+
+_RE_DIA_PACIENTE = re.compile(
+    r'\b(?:' + '|'.join(_DIAS) + r'|hoy|ma[ñn]ana|today|tomorrow|jodi a|demen|semana|week|semèn|'
+    r'd[ií]a|day|jou|fecha|date|dat|pronto|posible|antes|soon|possible|earliest|primer[oa]?|first|'
+    r'urgente|urgent|cuando sea|whenever|nenpòt)\b'
+    r'|\b\d{1,2}\s*(?:de\s+)?(?:' + '|'.join(_MESES) + r')\b|\b\d{1,2}/\d{1,2}\b',
     re.IGNORECASE)
 
 
@@ -653,6 +668,12 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
     usadas = set()        # herramientas que respondieron bien en ESTA petición
     libres = {}           # {date: set('HH:MM')} según consultar_horarios en ESTA petición
     correcciones = 0
+    # ¿La paciente ya habló de un día (o pidió "lo antes posible")? Entonces se pueden ofrecer horas.
+    dia_mencionado = any(
+        _RE_DIA_PACIENTE.search(m['content']) for m in historial
+        if m.get('role') == 'user' and isinstance(m.get('content'), str)
+        and not m['content'].startswith('(El paciente abrió'))
+    pidio_dias = False
     ctx = {'usadas': usadas, 'libres': libres, 'hoy': ahora_rd.date()}
 
     for _ in range(MAX_TOOL_ROUNDS + MAX_CORRECCIONES + 1):
@@ -678,6 +699,18 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
             problema = revisar_respuesta(texto, usadas, libres, ahora_rd.date(),
                                          recordatorio_ofrecido=recordatorio_ofrecido, cita_previa=cita_previa,
                                          horas_permitidas=horas_permitidas)
+            if (not problema and not pidio_dias and not dia_mencionado and '?' in texto
+                    and '@' not in texto and len(horas_en(texto)) >= 2):
+                # Ofreció horas sin que la paciente eligiera día: primero los días (una sola corrección).
+                pidio_dias = True
+                print(f"⚠️ Sofía: ofreció horas antes del día | texto: {texto[:160]!r}")
+                if messages and messages[-1].get('role') == 'system':
+                    messages.pop()
+                messages.append({"role": "system", "content": (
+                    "Ese mensaje no se envió: ofreciste horas antes de que el paciente eligiera el día. "
+                    "Primero muéstrale solo los días con horas libres (según consultar_horarios), sin escribir "
+                    "ninguna hora, y pregúntale qué día le queda mejor.")})
+                continue
             if problema:
                 # La respuesta no se envía: se pide otra respetando la agenda real.
                 print(f"⚠️ Sofía: respuesta descartada ({problema[:90]}…) | texto: {texto[:160]!r}")
@@ -813,6 +846,29 @@ def _horas_ofrecidas(texto, libres, hoy):
     return salida[:6]
 
 
+_RE_DIA_OFRECIDO = re.compile(
+    r'\b(?P<wd>' + '|'.join(_DIAS) + r')\b(?:,?\s+(?:(?P<mesa>' + '|'.join(_MESES) + r')\s+)?(?P<n>\d{1,2})\b(?!\s*:))?'
+    r'|\b(?P<n2>\d{1,2})\s+(?:de\s+)?(?P<mes>' + '|'.join(_MESES) + r')\b',
+    re.IGNORECASE)
+
+
+def _dias_ofrecidos(texto, libres):
+    """Fechas (en orden) de los días que menciona la respuesta y que tienen horas libres."""
+    con_horas = sorted(f for f, hs in (libres or {}).items() if hs)
+    salida = []
+    for t in _RE_DIA_OFRECIDO.finditer(texto or ''):
+        if t.group('wd'):
+            wd = _DIAS[t.group('wd').lower()]
+            n = int(t.group('n')) if t.group('n') else None
+            cands = [f for f in con_horas if f.weekday() == wd and (n is None or f.day == n)]
+        else:
+            n, mes = int(t.group('n2')), _MESES[t.group('mes').lower()]
+            cands = [f for f in con_horas if f.day == n and f.month == mes]
+        if cands and cands[0] not in salida:
+            salida.append(cands[0])
+    return salida[:6]
+
+
 def botones_para(texto, ctx, ultimo_usuario=''):
     """Lista de {'texto': etiqueta, 'enviar': mensaje} para la respuesta, o [].
     ultimo_usuario: lo último que escribió/tocó la paciente (para no volver a ofrecerle lo que ya eligió)."""
@@ -833,7 +889,23 @@ def botones_para(texto, ctx, ultimo_usuario=''):
     # 3) ¿Con seguro o privada?
     if pregunta and _RE_PIDE_SEGURO.search(texto):
         return par('seguro', 'privada')
-    # 4) Horas libres que ofreció (comprobadas contra la agenda de esta misma petición)
+    # 4) Días libres que ofreció (paso 1 de 2: aún sin horas en el mensaje)
+    if 'consultar_horarios' in usadas and libres and pregunta and not horas_en(texto):
+        dias = _dias_ofrecidos(texto, libres)
+        if dias:
+            botones = []
+            for f in dias:
+                cuando, _ = _fecha_hora_txt(f.isoformat(), None, idioma)
+                if idioma == 'en':
+                    etiqueta, enviar = cuando.replace(',', ''), cuando
+                elif idioma == 'ht':
+                    etiqueta, enviar = cuando[:1].upper() + cuando[1:], cuando
+                else:
+                    etiqueta, enviar = cuando[:1].upper() + cuando[1:], f"El {cuando}"
+                botones.append({'texto': etiqueta, 'enviar': enviar})
+            botones.append({'texto': B['otro_dia'], 'enviar': B['otro_dia_msg']})
+            return botones
+    # 5) Horas libres que ofreció (comprobadas contra la agenda de esta misma petición)
     # Solo si la respuesta PREGUNTA por una hora, y sin repetir la que la paciente acaba de elegir.
     if 'consultar_horarios' in usadas and libres and pregunta:
         elegidas = horas_en(ultimo_usuario)

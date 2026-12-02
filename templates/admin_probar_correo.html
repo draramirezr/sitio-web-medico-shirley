@@ -45,6 +45,37 @@
             </div>
             {% endif %}
         {% endif %}
+
+        {% if estado %}
+        <div class="alert {% if estado.evento in ['delivered','opened','clicked'] %}alert-success{% elif estado.evento in ['sent','queued','scheduled','delivery_delayed'] %}alert-warning{% else %}alert-danger{% endif %}">
+            <strong>Estado en Resend{% if estado.para %} · {{ estado.para }}{% endif %}:</strong> {{ estado.texto }}
+            <br><small class="text-muted">id {{ estado.id }} · evento: {{ estado.evento }}</small>
+        </div>
+        {% endif %}
+
+        <h2 class="h5 mt-4" style="color:#6B5C62;">Últimos correos enviados</h2>
+        <p class="text-muted small">Cada correo que envía la web queda aquí. Toca <strong>Ver entrega</strong> para preguntarle a Resend si llegó.</p>
+        {% if envios %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle small">
+                <thead><tr><th>Fecha</th><th>Para</th><th>Asunto</th><th>Resultado</th><th></th></tr></thead>
+                <tbody>
+                {% for e in envios %}
+                <tr>
+                    <td class="text-nowrap">{{ e.created_at.strftime('%d/%m %H:%M') if e.created_at else '' }}</td>
+                    <td>{{ e.destino }}</td>
+                    <td>{{ e.asunto }}</td>
+                    <td>{% if e.ok %}<span class="text-success">Aceptado</span>{% else %}<span class="text-danger">{{ e.detalle }}</span>{% endif %}</td>
+                    <td>{% if e.proveedor_id %}<a class="btn btn-outline-secondary btn-sm py-0" href="{{ url_for('admin_probar_correo', consultar=e.proveedor_id) }}">Ver entrega</a>{% endif %}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="text-muted small">La hora es la del servidor (puede verse adelantada respecto a RD).</p>
+        {% else %}
+        <p class="text-muted small">Todavía no hay envíos registrados (se registran desde esta actualización).</p>
+        {% endif %}
     </div>
 </section>
 {% endblock %}
