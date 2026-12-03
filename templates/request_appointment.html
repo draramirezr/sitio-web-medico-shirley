@@ -225,7 +225,7 @@
                                     <span>Nombre Completo</span>
                                     <span class="required-asterisk">*</span>
                                 </label>
-                                <input type="text" class="form-control" id="full_name" name="full_name" placeholder="Tu nombre completo" autocomplete="name" inputmode="text" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+" title="Solo letras, sin números" value="{{ form_data.get('full_name', '') }}" required>
+                                <input type="text" class="form-control" id="full_name" name="full_name" placeholder="Tu nombre completo" autocomplete="name" inputmode="text" pattern="[^0-9]+" title="Escribe tu nombre y apellido, sin números" value="{{ form_data.get('full_name', '') }}" required>
                                 <!-- Mantener compatibilidad con backend -->
                                 <input type="hidden" name="first_name" id="first_name">
                                 <input type="hidden" name="last_name" id="last_name">
@@ -315,6 +315,11 @@
 
                         <!-- reCAPTCHA v3 - Invisible -->
                         <input type="hidden" id="recaptcha-token" name="g-recaptcha-response">
+                        <!-- Campo trampa para robots: invisible para personas -->
+                        <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;">
+                            <label for="hp_cita_zz">No llenar este campo</label>
+                            <input type="text" id="hp_cita_zz" name="hp_cita_zz" tabindex="-1" autocomplete="off">
+                        </div>
 
                         <div class="mt-4">
                             <button type="submit" class="appointment-submit-btn" id="submit-btn">
@@ -552,7 +557,7 @@ document.addEventListener('DOMContentLoaded', function() {
     bindPhoneOnly(document.getElementById('phone'));
     if (fullName) {
         fullName.setAttribute('inputmode', 'text');
-        fullName.setAttribute('pattern', '[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+');
+        fullName.setAttribute('pattern', '[^0-9]+');
         fullName.setAttribute('title', 'Solo letras (sin números)');
     }
     const phoneEl = document.getElementById('phone');
@@ -698,21 +703,28 @@ document.addEventListener('DOMContentLoaded', function() {
                 submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Procesando...';
             }
             
-            // Ejecutar reCAPTCHA v3
-            grecaptcha.ready(function() {
-                grecaptcha.execute('{{ RECAPTCHA_SITE_KEY }}', {action: 'appointment_form'}).then(function(token) {
-                    document.getElementById('recaptcha-token').value = token;
-                    form.removeEventListener('submit', onAppointmentSubmit);
-                    form.submit();
-                }).catch(function(error) {
-                    console.error('Error reCAPTCHA:', error);
-                    alert('Error al verificar seguridad. Por favor, intenta de nuevo.');
-                    if (submitBtn) {
-                        submitBtn.disabled = false;
-                        submitBtn.innerHTML = '<i class="fas fa-calendar-check me-2"></i>Enviar Solicitud de Cita';
-                    }
+            // Ejecutar reCAPTCHA v3. Si Google no carga (bloqueador de anuncios, Brave, internet
+            // lento) o falla, la solicitud se envía igual: nunca dejamos a la paciente trabada.
+            let enviado = false;
+            const enviar = function(token) {
+                if (enviado) return;
+                enviado = true;
+                if (token) document.getElementById('recaptcha-token').value = token;
+                form.removeEventListener('submit', onAppointmentSubmit);
+                form.submit();
+            };
+            setTimeout(function() { enviar(''); }, 8000);
+            try {
+                if (!window.grecaptcha || !grecaptcha.ready) throw new Error('reCAPTCHA no cargó');
+                grecaptcha.ready(function() {
+                    grecaptcha.execute('{{ RECAPTCHA_SITE_KEY }}', {action: 'appointment_form'})
+                        .then(function(token) { enviar(token); })
+                        .catch(function(error) { console.error('Error reCAPTCHA:', error); enviar(''); });
                 });
-            });
+            } catch (error) {
+                console.error('Error reCAPTCHA:', error);
+                enviar('');
+            }
         }
         appointmentForm.addEventListener('submit', onAppointmentSubmit);
     }

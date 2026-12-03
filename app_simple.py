@@ -402,15 +402,21 @@ def security_and_performance_headers(response):
             "form-action 'self' https://wa.me https://www.draramirez.com; "
             "script-src 'self' 'unsafe-inline' "
             "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com "
-            "https://www.googletagmanager.com https://www.google.com https://www.gstatic.com "
+            "https://*.googletagmanager.com https://www.google.com https://www.gstatic.com "
             "https://www.googleadservices.com https://googleads.g.doubleclick.net; "
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
             "img-src 'self' data: https:; "
+            # Google Analytics 4 y Google Ads envían datos a varios dominios (analytics.google.com,
+            # region1.google-analytics.com, stats.g.doubleclick.net, ad.doubleclick.net…). Si falta
+            # alguno, el navegador bloquea el envío y las visitas/conversiones NO se registran.
             "connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com "
-            "https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com "
-            "https://googleads.g.doubleclick.net https://www.googleadservices.com; "
-            "frame-src https://www.googletagmanager.com https://www.google.com https://www.google.com/maps https://www.google.com/maps/embed;"
+            "https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com "
+            "https://*.googletagmanager.com "
+            "https://*.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://*.google.com "
+            "https://googleads.g.doubleclick.net https://www.googleadservices.com https://pagead2.googlesyndication.com; "
+            "frame-src https://*.googletagmanager.com https://www.google.com https://www.google.com/maps "
+            "https://www.google.com/maps/embed https://td.doubleclick.net;"
         )
     return response
 
@@ -1205,9 +1211,9 @@ def verificar_recaptcha(response_token):
         if result.get('success'):
             score = result.get('score', 0)
             print(f"   Score: {score} | Action: {result.get('action')}")
-            # Score >= 0.5 se considera humano (ajustable según necesidad)
-            # 1.0 = muy probablemente humano, 0.0 = muy probablemente bot
-            return score >= 0.5
+            # 1.0 = muy probablemente humano, 0.0 = muy probablemente bot.
+            # 0.3: con 0.5 se quedaban fuera pacientes reales desde el celular.
+            return score >= 0.3
         else:
             print(f"   Error codes: {result.get('error-codes', [])}")
             return False
@@ -4880,11 +4886,20 @@ def request_appointment():
             print(f"🔑 RECAPTCHA_SITE_KEY configurada: {'Sí' if RECAPTCHA_SITE_KEY else 'No'}")
             print(f"🔑 RECAPTCHA_SECRET_KEY configurada: {'Sí' if RECAPTCHA_SECRET_KEY else 'No'}")
             
-            # Solo validar reCAPTCHA si está configurada
+            # Campo trampa invisible: solo lo rellenan robots. Se finge éxito y no se guarda nada.
+            if (request.form.get('hp_cita_zz') or '').strip():
+                print("🤖 Solicitud de cita descartada: campo trampa relleno")
+                flash('¡Cita solicitada correctamente!', 'success')
+                return redirect(url_for('request_appointment'))
+
+            # reCAPTCHA: NUNCA rechaza a la paciente (bloqueadores, Brave o celular con nota baja).
+            # Si no se pudo verificar, la cita se guarda marcada, sin correo automático a ese correo,
+            # y la doctora la confirma por teléfono.
+            sin_verificar = False
             if RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY:
                 if not verificar_recaptcha(recaptcha_response):
-                    flash('⚠️ Por favor, completa la verificación de seguridad (reCAPTCHA).', 'warning')
-                    return _render_request_appointment(draft)
+                    sin_verificar = True
+                    print("⚠️ Cita sin verificación reCAPTCHA: se guarda marcada para confirmar por teléfono")
             else:
                 print("⚠️ reCAPTCHA no configurada, saltando validación")
             
@@ -4995,7 +5010,10 @@ def request_appointment():
             emergency_datetime_val = emergency_datetime if emergency_datetime else None
             reason_val = reason if reason else None
             email_val = email if email else None
-            
+            if sin_verificar:
+                aviso = 'SIN VERIFICACIÓN ANTI-ROBOTS: confirmar por teléfono antes de darla por buena.'
+                reason_val = f'{aviso} {reason_val}' if reason_val else aviso
+
             conn.execute('''
                 INSERT INTO appointments (first_name, last_name, email, phone, appointment_date, appointment_time, appointment_type, medical_insurance, emergency_datetime, reason)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -5016,24 +5034,29 @@ def request_appointment():
                 fecha_paciente = appointment_date_val
                 hora_paciente = appointment_time_val
 
-            print(f"\n📬 Enviando confirmación de solicitud al paciente: {email}")
-            paciente_email_ok = enviar_email_confirmacion_cita(
-                email, first_name, last_name,
-                fecha_paciente, hora_paciente, tipo_paciente, 'pending', reason_val,
-                appointment_id=appointment_id, force=True,  # cita recién creada: nunca es duplicado
-            )
-            if not paciente_email_ok:
-                print(f"⚠️ Cita guardada pero confirmación NO enviada al paciente {email}")
+            paciente_email_ok = False
+            if not sin_verificar:
+                print(f"\n📬 Enviando confirmación de solicitud al paciente: {email}")
+                paciente_email_ok = enviar_email_confirmacion_cita(
+                    email, first_name, last_name,
+                    fecha_paciente, hora_paciente, tipo_paciente, 'pending', reason or None,
+                    appointment_id=appointment_id, force=True,  # cita recién creada: nunca es duplicado
+                )
+                if not paciente_email_ok:
+                    print(f"⚠️ Cita guardada pero confirmación NO enviada al paciente {email}")
 
             email_ok = enviar_email_cita(
                 first_name, last_name, email, phone, appointment_date, appointment_time,
-                appointment_type, medical_insurance, emergency_datetime, reason,
+                appointment_type, medical_insurance, emergency_datetime, reason_val,
                 appointment_id=appointment_id,
             )
             if not email_ok:
                 print(f"⚠️ Cita guardada pero email NO enviado a {EMAIL_DESTINATARIO}")
-            
-            if paciente_email_ok:
+
+            if sin_verificar:
+                flash('¡Recibimos tu solicitud de cita! El consultorio te llamará o escribirá por WhatsApp '
+                      'para confirmarla.', 'success')
+            elif paciente_email_ok:
                 flash('¡Cita solicitada correctamente! Te enviamos un correo de confirmación.', 'success')
             else:
                 flash('¡Cita solicitada correctamente! Si no recibes el correo en unos minutos, revisa spam o contáctanos.', 'warning')
