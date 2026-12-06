@@ -2564,7 +2564,6 @@ def create_sample_data():
         ('Lesiones cervicales leves (ej. NIC I)', 'Vaporización controlada de lesiones benignas o displásicas superficiales.', 'fas fa-stethoscope'),
         ('Quistes o pólipos pequeños del cuello uterino o vulvares', 'Resección con mínimo sangrado y rápida cicatrización.', 'fas fa-cut'),
         ('Liquen escleroso vulvar (casos seleccionados)', 'Mejora la textura y síntomas, reduciendo picazón y ardor.\nEstimula la regeneración epitelial.', 'fas fa-microscope'),
-        ('Bartolinitis crónica o recidivante (marsupialización asistida con láser)', 'Facilita drenaje y recuperación más rápida.', 'fas fa-bolt'),
     ]
     
     cursor.executemany('INSERT INTO aesthetic_treatments (name, description, icon) VALUES (%s, %s, %s)', aesthetic_treatments)
@@ -2909,6 +2908,10 @@ def aesthetic_treatments():
     conn = get_db_connection()
     treatments = conn.execute('SELECT * FROM aesthetic_treatments ORDER BY id').fetchall()
     conn.close()
+    # Tratamientos retirados de la web (siguen en la base de datos)
+    _ocultos = ('bartolinitis',)
+    treatments = [t for t in treatments
+                  if not str(t['name'] or '').strip().lower().startswith(_ocultos)]
     
     return render_template('tratamientos-esteticos.html', treatments=treatments)
 
