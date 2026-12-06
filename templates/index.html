@@ -22,8 +22,8 @@
 {# home.min.css quitado: duplicaba estilos, añadía ~20KB y fade-in con opacity:0 (mata LCP) #}
 
 {# Imágenes (se usan en secciones de inicio) #}
-{% set GYNECOLOGY_IMAGE = url_for('static', filename='images/servicios-ginecologia-general-400.webp') ~ '?v=5' %}
-{% set GYNECOLOGY_IMAGE_2X = url_for('static', filename='images/servicios-ginecologia-general.webp') ~ '?v=5' %}
+{% set GYNECOLOGY_IMAGE = url_for('static', filename='images/servicios-ginecologia-general-400.webp') ~ '?v=6' %}
+{% set GYNECOLOGY_IMAGE_2X = url_for('static', filename='images/servicios-ginecologia-general.webp') ~ '?v=6' %}
 {% set OBSTETRICS_IMAGE = url_for('static', filename='images/servicios-obstetricia-embarazo-400.webp') ~ '?v=5' %}
 {% set OBSTETRICS_IMAGE_2X = url_for('static', filename='images/servicios-obstetricia-embarazo.webp') ~ '?v=5' %}
 {% set AESTHETIC_IMAGE = url_for('static', filename='images/servicios-tratamientos-esteticos-400.webp') ~ '?v=5' %}
@@ -1866,7 +1866,8 @@
                     <img src="{{ GYNECOLOGY_IMAGE }}"
                          srcset="{{ GYNECOLOGY_IMAGE }} 400w, {{ GYNECOLOGY_IMAGE_2X }} 900w"
                          sizes="(max-width: 991px) 92vw, 378px"
-                         width="400" height="266"
+                         width="400" height="267"
+                         style="object-position: center 15%;"
                          alt="Ginecología General" loading="lazy" decoding="async">
                     <div class="home-service-body">
                         <div class="home-service-icon" aria-hidden="true">
@@ -1974,11 +1975,12 @@
             </div>
             <div class="col-lg-6">
                 <div class="home-why-media">
-                    <img src="{{ GYNECOLOGY_IMAGE }}"
-                         srcset="{{ GYNECOLOGY_IMAGE }} 400w, {{ GYNECOLOGY_IMAGE_2X }} 900w"
+                    <img src="{{ url_for('static', filename='images/consulta-dra-shirley-560.webp') }}?v=1"
+                         srcset="{{ url_for('static', filename='images/consulta-dra-shirley-560.webp') }}?v=1 560w, {{ url_for('static', filename='images/consulta-dra-shirley-1100.webp') }}?v=1 1100w"
                          sizes="(max-width: 991px) 92vw, 540px"
-                         width="400" height="266"
-                         alt="Consulta ginecológica" loading="lazy" decoding="async">
+                         width="560" height="400"
+                         style="object-position: center 20%;"
+                         alt="La Dra. Shirley Ramírez en consulta con una paciente en su consultorio" loading="lazy" decoding="async">
                     <div class="home-why-badge" aria-label="Más de 10 años de experiencia">
                         <strong>10+</strong>
                         <span>Años de experiencia</span>
