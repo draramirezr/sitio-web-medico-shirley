@@ -1242,7 +1242,6 @@ def inject_recaptcha():
         'site_lng': SITE_LNG,
         'chatbot_ia': chatbot_sofia.disponible(),
         'hay_articulos': _hay_articulos_publicados(),
-        'horario_pie': _horario_pie_pagina(),
         'ars_aceptadas': contenido_sitio.ARS_ACEPTADAS,
     }
 
@@ -5827,36 +5826,6 @@ def _art_sql(conn, query, params=()):
     cur = conn.cursor()
     cur.execute(query, params)
     return cur
-
-
-_HORARIO_PIE_CACHE = {'t': 0.0, 'v': []}
-
-
-def _horario_pie_pagina():
-    """Días con consulta para el pie de página, desde la agenda del panel (cacheado 5 min).
-    [{'dia': 'Lunes', 'horas': '3:30 – 6:00 p. m.'}, …]"""
-    import time
-    ahora = time.time()
-    if ahora - _HORARIO_PIE_CACHE['t'] < 300:
-        return _HORARIO_PIE_CACHE['v']
-    valor = _HORARIO_PIE_CACHE['v']
-    try:
-        filas = []
-        for r in obtener_horario_semanal_citas():
-            if not r.get('enabled'):
-                continue
-            ini, fin = chatbot_sofia.hora_12(r['start_time']), chatbot_sofia.hora_12(r['end_time'])
-            # "3:30 p. m. – 6:00 p. m." → "3:30 – 6:00 p. m." cuando ambas son de la misma mitad del día
-            if ini[-5:] == fin[-5:] and ini.endswith(('a. m.', 'p. m.')):
-                horas = f"{ini[:-6]} – {fin}"
-            else:
-                horas = f"{ini} – {fin}"
-            filas.append({'dia': r['nombre'], 'horas': horas})
-        valor = filas
-    except Exception as e:
-        print(f"⚠️ Horario del pie de página: {e}")
-    _HORARIO_PIE_CACHE.update(t=ahora, v=valor)
-    return valor
 
 
 def _hay_articulos_publicados():
