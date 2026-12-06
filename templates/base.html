@@ -1915,21 +1915,24 @@
             display: block;
             padding: 10px 14px;
             border-radius: 10px;
-            color: #2D2D2D;
+            color: #734253 !important;
+            opacity: 1 !important;
+            font-weight: 600;
             text-decoration: none;
             font-size: 0.95rem;
             white-space: nowrap;
             transition: background-color 0.2s ease, color 0.2s ease;
         }
         .nav-sub-menu a:hover,
-        .nav-sub-menu a.active { background: #FBF0F3; color: #8B5A6B; }
+        .nav-sub-menu a.active { background: #F5E6EA; color: #734253 !important; }
 
         @media (min-width: 992px) {
             .nav-sub-menu {
                 position: absolute;
                 top: 100%;
                 left: 50%;
-                min-width: 220px;
+                min-width: 150px;
+                text-align: center;
                 background: #fff;
                 border: 1px solid rgba(224, 208, 212, 0.9);
                 border-radius: 14px;
@@ -1962,7 +1965,7 @@
         @media (max-width: 991.98px) {
             .nav-sub-caret { display: none; }
             .nav-sub-menu { padding: 0 0 6px 18px; }
-            .nav-sub-menu a { padding: 8px 12px; font-size: 0.95rem; color: #6B6B6B; }
+            .nav-sub-menu a { padding: 8px 12px; font-size: 0.95rem; }
         }
     </style>
     
@@ -2001,7 +2004,7 @@
                             <svg class="nav-sub-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                         </a>
                         <ul class="nav-sub-menu">
-                            <li><a class="{% if request.endpoint == 'aesthetic_treatments' %}active{% endif %}" href="{{ url_for('aesthetic_treatments') }}">Tratamientos estéticos</a></li>
+                            <li><a class="{% if request.endpoint == 'aesthetic_treatments' %}active{% endif %}" href="{{ url_for('aesthetic_treatments') }}">Estético</a></li>
                         </ul>
                     </li>
                     <!-- Testimonios oculto del menú - solo accesible desde la página de inicio -->
