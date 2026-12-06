@@ -1515,120 +1515,121 @@
             box-shadow: none;
         }
 
-        .site-footer-seo {
-            margin-top: 26px;
-            padding-top: 22px;
-            border-top: 1px solid rgba(255, 255, 255, 0.22);
-            text-align: center;
-        }
-
-        .site-footer-seo-title {
-            color: rgba(255, 255, 255, 0.92) !important;
-            font-weight: 700 !important;
-            font-size: 0.95rem !important;
-            margin: 0 0 12px;
-            letter-spacing: 0.02em;
-        }
-
-        .site-footer-seo-links {
+        /* ===== Pie de página: invitación + 4 columnas + seguros ===== */
+        .site-footer-cta { text-align: left; padding: 56px 0 28px; }
+        .site-footer-top {
             display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px 28px;
             flex-wrap: wrap;
-            justify-content: center;
-            gap: 10px 18px;
-            list-style: none;
-            margin: 0;
-            padding: 0;
+            padding-bottom: 30px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.20);
         }
-
-        .site-footer-seo-links a {
-            color: rgba(255, 255, 255, 0.88) !important;
-            text-decoration: none;
-            font-size: 0.88rem;
-            font-weight: 600;
-            line-height: 1.4;
+        .site-footer-top h2 { margin: 0 !important; }
+        .site-footer-grid {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr 1fr 1.1fr;
+            gap: 32px;
+            padding: 34px 0 28px;
         }
-
-        .site-footer-seo-links a:hover,
-        .site-footer-seo-links a:focus-visible {
+        .site-footer-name {
+            font-family: "Playfair Display", "Playfair Display Fallback", serif !important;
+            font-size: 1.35rem !important;
+            font-weight: 700 !important;
             color: #fff !important;
-            text-decoration: underline;
+            margin: 0 0 8px;
         }
-
-        .site-footer-insurance {
-            margin-top: 32px;
-            text-align: center;
+        .site-footer-text {
+            color: rgba(255, 255, 255, 0.80) !important;
+            font-size: 0.92rem !important;
+            line-height: 1.6;
+            margin: 0 0 16px;
         }
-
-        .site-footer-insurance-card {
-            padding: 26px 24px 22px;
-            border-radius: 18px;
-            background: rgba(255, 255, 255, 0.10);
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.12);
-        }
-
-        .site-footer-insurance-kicker {
+        .site-footer-social { display: flex; gap: 10px; }
+        .site-footer-social a {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            margin-bottom: 10px;
-            color: rgba(255, 255, 255, 0.88) !important;
-            font-size: 0.78rem !important;
-            font-weight: 700 !important;
-            letter-spacing: 0.14em;
-            text-transform: uppercase;
-        }
-
-        .site-footer-insurance-kicker i {
-            font-size: 0.95rem;
-        }
-
-        .site-footer-insurance-title {
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.28);
             color: #fff !important;
-            font-family: "Playfair Display", "Playfair Display Fallback", serif !important;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+        .site-footer-social a:hover,
+        .site-footer-social a:focus-visible { background: rgba(255, 255, 255, 0.26); transform: translateY(-2px); }
+        .site-footer-social svg { width: 18px; height: 18px; display: block; }
+        .site-footer-h {
+            color: #fff !important;
+            font-size: 0.8rem !important;
             font-weight: 700 !important;
-            font-size: clamp(1.15rem, 2vw, 1.45rem) !important;
-            margin: 0 0 8px;
-            line-height: 1.3;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            margin: 0 0 14px !important;
+            font-family: inherit !important;
         }
-
-        .site-footer-insurance-sub {
-            color: rgba(255, 255, 255, 0.78) !important;
-            font-size: 0.92rem !important;
-            margin: 0 0 18px;
-            line-height: 1.5;
-        }
-
-        .site-footer-insurance-badges {
+        .site-footer-list,
+        .site-footer-links,
+        .site-footer-hours { list-style: none; margin: 0; padding: 0; }
+        .site-footer-list li {
             display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
             gap: 10px;
-            list-style: none;
-            margin: 0;
-            padding: 0;
+            align-items: flex-start;
+            color: rgba(255, 255, 255, 0.86);
+            font-size: 0.92rem;
+            line-height: 1.5;
+            margin-bottom: 10px;
         }
-
-        .site-footer-insurance-badges li {
-            padding: 8px 16px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.94);
-            color: #8B5A6B !important;
-            font-weight: 700 !important;
-            font-size: 0.82rem !important;
-            line-height: 1.2;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        .site-footer-list svg { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 3px; opacity: 0.9; }
+        .site-footer-list a,
+        .site-footer-links a,
+        .site-footer-more {
+            color: rgba(255, 255, 255, 0.88) !important;
+            text-decoration: none;
         }
-
-        .site-footer-insurance-badges li:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+        .site-footer-list a:hover,
+        .site-footer-links a:hover,
+        .site-footer-more:hover,
+        .site-footer-list a:focus-visible,
+        .site-footer-links a:focus-visible,
+        .site-footer-more:focus-visible { color: #fff !important; text-decoration: underline; text-underline-offset: 3px; }
+        .site-footer-more { font-weight: 700; font-size: 0.9rem; }
+        .site-footer-hours li {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            color: rgba(255, 255, 255, 0.86);
+            font-size: 0.9rem;
+            padding: 6px 0;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.16);
         }
-
-        .site-footer-insurance .site-footer-copy {
-            margin-top: 18px;
+        .site-footer-hours li span:first-child { font-weight: 700; color: #fff; }
+        .site-footer-note { color: rgba(255, 255, 255, 0.70) !important; font-size: 0.82rem !important; margin: 10px 0 0; }
+        .site-footer-links li { margin-bottom: 8px; }
+        .site-footer-links a { font-size: 0.9rem; line-height: 1.45; }
+        .site-footer-bottom {
+            border-top: 1px solid rgba(255, 255, 255, 0.20);
+            padding-top: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px 24px;
+            flex-wrap: wrap;
+        }
+        .site-footer-ars { color: rgba(255, 255, 255, 0.80) !important; font-size: 0.86rem !important; margin: 0; line-height: 1.6; }
+        .site-footer-ars strong { color: #fff; }
+        .site-footer-bottom .site-footer-copy { margin-top: 0; }
+        @media (max-width: 991px) {
+            .site-footer-grid { grid-template-columns: 1fr 1fr; gap: 28px; }
+        }
+        @media (max-width: 575px) {
+            .site-footer-cta { padding: 40px 0 24px; }
+            .site-footer-top { flex-direction: column; align-items: flex-start; }
+            .site-footer-grid { grid-template-columns: 1fr; gap: 26px; }
+            .site-footer-bottom { flex-direction: column; align-items: flex-start; }
         }
 
         .site-footer-copy {
@@ -1681,12 +1682,6 @@
             }
             .site-footer-btn:hover,
             .site-footer-btn:active {
-                transform: none !important;
-            }
-            .site-footer-insurance-badges li {
-                transition: none !important;
-            }
-            .site-footer-insurance-badges li:hover {
                 transform: none !important;
             }
         }
@@ -2017,53 +2012,87 @@
     ] %}
     {% if SHOW_SITE_FOOTER %}
     <footer class="site-footer-cta" role="contentinfo">
+        {% set fkr = request.endpoint == 'seo_jinekolojis_santo_domingo' %}
+        {% set dias_kr = {'Lunes': 'Lendi', 'Martes': 'Madi', 'Miércoles': 'Mèkredi', 'Jueves': 'Jedi', 'Viernes': 'Vandredi', 'Sábado': 'Samdi', 'Domingo': 'Dimanch'} %}
+        {% set wa_footer = 'https://wa.me/18297405073?text=Bonjou%20Dokt%C3%A8%2C%20mwen%20ta%20renmen%20pran%20yon%20randevou%20(jinekol%C3%B2g).' if fkr else 'https://wa.me/18297405073?text=Hola,%20me%20gustar%C3%ADa%20agendar%20una%20consulta' %}
         <div class="container">
-            <div style="max-width: 860px; margin: 0 auto;">
-                {% if request.endpoint == 'seo_jinekolojis_santo_domingo' %}
-                <h2>Ou pare pou pran swen sante w?</h2>
-                {% else %}
-                <h2>¿Lista para Cuidar tu Salud?</h2>
-                {% endif %}
+            {# 1) Invitación + las dos acciones principales #}
+            <div class="site-footer-top">
+                <h2>{{ 'Ou pare pou pran swen sante w?' if fkr else '¿Lista para cuidar tu salud?' }}</h2>
                 <div class="site-footer-actions">
-                    {% if request.endpoint != 'seo_jinekolojis_santo_domingo' %}
+                    {% if not fkr %}
                     <a class="site-footer-btn" href="{{ url_for('request_appointment') }}">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path fill="currentColor" d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1.5A2.5 2.5 0 0 1 22 6.5v13A2.5 2.5 0 0 1 19.5 22h-15A2.5 2.5 0 0 1 2 19.5v-13A2.5 2.5 0 0 1 4.5 4H6V3a1 1 0 0 1 1-1zm0 5H4v12.5c0 .28.22.5.5.5h15c.28 0 .5-.22.5-.5V7h-3v1a1 1 0 1 1-2 0V7H8v1a1 1 0 1 1-2 0V7z"/>
                             <path fill="currentColor" d="M6.5 10.5h3v3h-3v-3zm4.5 0h3v3h-3v-3zm4.5 0h3v3h-3v-3zM6.5 15h3v3h-3v-3zm4.5 0h3v3h-3v-3z"/>
                         </svg>
-                        Agendar Consulta
+                        Agendar cita
                     </a>
                     {% endif %}
-                    <a class="site-footer-btn"
-                       href="{% if request.endpoint == 'seo_jinekolojis_santo_domingo' %}https://wa.me/18297405073?text=Bonjou%20Dokt%C3%A8%2C%20mwen%20ta%20renmen%20pran%20yon%20randevou%20(jinekol%C3%B2g).{% else %}https://wa.me/18297405073?text=Hola,%20me%20gustar%C3%ADa%20agendar%20una%20consulta{% endif %}"
-                       target="_blank"
-                       rel="noopener noreferrer"
-                       data-gtm-event="whatsapp_click"
-                       data-gtm-location="footer"
-                       aria-label="{% if request.endpoint == 'seo_jinekolojis_santo_domingo' %}Pran randevou sou WhatsApp{% else %}Agendar por WhatsApp{% endif %}">
+                    <a class="site-footer-btn" href="{{ wa_footer }}" target="_blank" rel="noopener noreferrer"
+                       data-gtm-event="whatsapp_click" data-gtm-location="footer"
+                       aria-label="{{ 'Pran randevou sou WhatsApp' if fkr else 'Agendar por WhatsApp' }}">
                         <svg viewBox="0 0 32 32" aria-hidden="true">
                             <path fill="currentColor" d="M19.11 17.2c-.26-.13-1.54-.76-1.78-.85-.24-.09-.42-.13-.6.13-.18.26-.69.85-.85 1.03-.15.18-.31.2-.57.07-.26-.13-1.11-.41-2.12-1.3-.78-.7-1.31-1.56-1.46-1.82-.15-.26-.02-.4.11-.53.11-.11.26-.31.39-.46.13-.15.18-.26.26-.44.09-.18.04-.33-.02-.46-.07-.13-.6-1.45-.82-1.99-.22-.53-.44-.46-.6-.46h-.52c-.18 0-.46.07-.7.33-.24.26-.93.91-.93 2.23 0 1.32.95 2.59 1.09 2.77.13.18 1.87 2.86 4.54 4.01.64.28 1.14.44 1.52.56.64.2 1.22.17 1.68.1.51-.08 1.54-.63 1.76-1.24.22-.61.22-1.13.15-1.24-.06-.11-.24-.18-.5-.31z"/>
                             <path fill="currentColor" d="M16.02 3.2c-7.05 0-12.8 5.75-12.8 12.8 0 2.26.6 4.47 1.73 6.41L3.2 28.8l6.56-1.72a12.75 12.75 0 0 0 6.26 1.64h.01c7.05 0 12.8-5.75 12.8-12.8s-5.75-12.8-12.81-12.8zm0 22.2h-.01c-1.94 0-3.84-.52-5.5-1.51l-.39-.23-3.89 1.02 1.04-3.79-.25-.39a9.98 9.98 0 0 1-1.55-5.4c0-5.52 4.49-10.01 10.01-10.01 5.52 0 10.01 4.49 10.01 10.01s-4.49 10.01-10.01 10.01z"/>
                         </svg>
                         WhatsApp
                     </a>
-                    <a class="site-footer-btn"
-                       href="https://www.instagram.com/dra.ramirezr/"
-                       target="_blank"
-                       rel="noopener noreferrer"
-                       data-gtm-event="instagram_click"
-                       data-gtm-location="footer"
-                       aria-label="{% if request.endpoint == 'seo_jinekolojis_santo_domingo' %}Swiv nou sou Instagram{% else %}Síguenos en Instagram{% endif %}">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H7zm5 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5zm5.25-3.75a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1z"/>
-                        </svg>
-                        Instagram
-                    </a>
+                </div>
+            </div>
+
+            {# 2) Cuatro columnas: doctora · contacto · horario · páginas #}
+            <div class="site-footer-grid">
+                <div class="site-footer-col site-footer-brand">
+                    <p class="site-footer-name">Dra. Shirley Ramírez</p>
+                    <p class="site-footer-text">{{ 'Jinekològ ak obstetrisyen nan Santo Domingo Este.' if fkr else 'Ginecóloga y obstetra en Santo Domingo Este. Atención cercana, con calma y sin prisas.' }}</p>
+                    <div class="site-footer-social">
+                        <a href="https://www.instagram.com/dra.ramirezr/" target="_blank" rel="noopener noreferrer"
+                           data-gtm-event="instagram_click" data-gtm-location="footer"
+                           aria-label="{{ 'Swiv nou sou Instagram' if fkr else 'Síguenos en Instagram' }}">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H7zm5 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5zm5.25-3.75a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1z"/></svg>
+                        </a>
+                        <a href="{{ wa_footer }}" target="_blank" rel="noopener noreferrer"
+                           data-gtm-event="whatsapp_click" data-gtm-location="footer_icon" aria-label="WhatsApp">
+                            <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16.02 3.2c-7.05 0-12.8 5.75-12.8 12.8 0 2.26.6 4.47 1.73 6.41L3.2 28.8l6.56-1.72a12.75 12.75 0 0 0 6.26 1.64h.01c7.05 0 12.8-5.75 12.8-12.8s-5.75-12.8-12.81-12.8zm3.09 14c-.26-.13-1.54-.76-1.78-.85-.24-.09-.42-.13-.6.13-.18.26-.69.85-.85 1.03-.15.18-.31.2-.57.07-.26-.13-1.11-.41-2.12-1.3-.78-.7-1.31-1.56-1.46-1.82-.15-.26-.02-.4.11-.53.11-.11.26-.31.39-.46.13-.15.18-.26.26-.44.09-.18.04-.33-.02-.46-.07-.13-.6-1.45-.82-1.99-.22-.53-.44-.46-.6-.46h-.52c-.18 0-.46.07-.7.33-.24.26-.93.91-.93 2.23 0 1.32.95 2.59 1.09 2.77.13.18 1.87 2.86 4.54 4.01 1.52.65 2.1.7 2.86.6.51-.08 1.54-.63 1.76-1.24.22-.61.22-1.13.15-1.24-.06-.11-.24-.18-.5-.31z"/></svg>
+                        </a>
+                    </div>
                 </div>
 
-                <nav class="site-footer-seo" aria-label="Atención ginecológica por zona y servicio">
-                    <p class="site-footer-seo-title">Atención ginecológica en tu zona</p>
-                    <ul class="site-footer-seo-links">
+                <div class="site-footer-col">
+                    <h3 class="site-footer-h">{{ 'Kontak' if fkr else 'Contacto' }}</h3>
+                    <ul class="site-footer-list">
+                        <li>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+                            <span>{{ site_address }}</span>
+                        </li>
+                        <li>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
+                            <a href="tel:+18297405073">{{ site_phone_display }}</a>
+                        </li>
+                    </ul>
+                    {% if site_maps_url %}
+                    <a class="site-footer-more" href="{{ site_maps_url }}" target="_blank" rel="noopener noreferrer">{{ 'Kijan pou rive' if fkr else 'Cómo llegar' }} <span aria-hidden="true">→</span></a>
+                    {% endif %}
+                </div>
+
+                <div class="site-footer-col">
+                    <h3 class="site-footer-h">{{ 'Orè konsiltasyon' if fkr else 'Horario de consulta' }}</h3>
+                    {% if horario_pie %}
+                    <ul class="site-footer-hours">
+                        {% for h in horario_pie %}
+                        <li><span>{{ dias_kr.get(h.dia, h.dia) if fkr else h.dia }}</span><span>{{ h.horas }}</span></li>
+                        {% endfor %}
+                    </ul>
+                    <p class="site-footer-note">{{ 'Sèlman ak randevou.' if fkr else 'Solo con cita previa.' }}</p>
+                    {% else %}
+                    <p class="site-footer-text">{{ 'Ekri nou sou WhatsApp pou orè a.' if fkr else 'Escríbenos por WhatsApp para conocer el horario.' }}</p>
+                    {% endif %}
+                </div>
+
+                <nav class="site-footer-col" aria-label="Atención ginecológica por zona y servicio">
+                    <h3 class="site-footer-h">{{ 'Nan zòn ou' if fkr else 'Atención en tu zona' }}</h3>
+                    <ul class="site-footer-links">
                         <li><a href="{{ url_for('seo_ginecologa_santo_domingo') }}">Ginecóloga en Santo Domingo Este</a></li>
                         <li><a href="{{ url_for('seo_control_embarazo') }}">Control de embarazo</a></li>
                         <li><a href="{{ url_for('seo_chequeo_ginecologico') }}">Chequeo ginecológico</a></li>
@@ -2071,31 +2100,19 @@
                         <li><a href="{{ url_for('seo_primera_consulta') }}">Primera consulta ginecológica</a></li>
                         <li><a href="{{ url_for('seo_jinekolojis_santo_domingo') }}">Jinekològ (Kreyòl)</a></li>
                         {% if hay_articulos %}<li><a href="{{ url_for('articulos_lista') }}">Artículos de salud</a></li>{% endif %}
-                        <li><a href="{{ google_review_url }}" target="_blank" rel="noopener noreferrer">Reseña en Google</a></li>
+                        <li><a href="{{ google_review_url }}" target="_blank" rel="noopener noreferrer">{{ 'Kite yon kòmantè sou Google' if fkr else 'Déjanos tu reseña en Google' }}</a></li>
                     </ul>
                 </nav>
+            </div>
 
-                <div class="site-footer-insurance" aria-label="Seguros médicos disponibles">
-                    <div class="site-footer-insurance-card">
-                        <div class="site-footer-insurance-kicker">
-                            <i class="fas fa-shield-alt" aria-hidden="true"></i>
-                            Cobertura ARS
-                        </div>
-                        <h3 class="site-footer-insurance-title">Trabajamos con los principales seguros médicos</h3>
-                        <ul class="site-footer-insurance-badges">
-                            <li>SENASA</li>
-                            <li>Humano</li>
-                            <li>Mapfre</li>
-                            <li>Universal</li>
-                            <li>ARS Palic</li>
-                            <li>Asemap</li>
-                            <li>Reservas</li>
-                            <li>Monumental</li>
-                        </ul>
-                    </div>
-                    <div class="site-footer-copy" data-nosnippet>
-                        {{ site_footer_copyright() }}
-                    </div>
+            {# 3) Seguros (misma lista que usa Sofía) + copyright #}
+            <div class="site-footer-bottom">
+                <p class="site-footer-ars" aria-label="Seguros médicos aceptados">
+                    <strong>{{ 'Asirans nou aksepte:' if fkr else 'Seguros aceptados:' }}</strong>
+                    {{ ars_aceptadas|join(' · ') }}
+                </p>
+                <div class="site-footer-copy" data-nosnippet>
+                    {{ site_footer_copyright() }}
                 </div>
             </div>
         </div>
