@@ -370,91 +370,16 @@
         gap: 8px;
     }
 
-    /* ===== ¿Por qué elegirnos? (foto del consultorio + tarjeta superpuesta) ===== */
+    /* ===== ¿Por qué elegirnos? (título, foto ancha y 6 puntos) ===== */
     .home-why {
-        padding: 90px 0;
+        padding: 80px 0;
         background: var(--accent-light, #FDF8F9);
-        overflow: hidden;
     }
 
-    .home-why-grid {
-        display: grid;
-        grid-template-columns: 1.25fr 1fr;
-        align-items: center;
-    }
-
-    .home-why-media {
-        position: relative;
-        border-radius: 28px;
-        overflow: hidden;
-        box-shadow: 0 30px 70px rgba(107, 58, 75, 0.18);
-        aspect-ratio: 3 / 2;
-        background: #eee;
-    }
-
-    .home-why-media img {
-        width: 100%;
-        height: 100%;
-        display: block;
-        object-fit: cover;
-        object-position: center 55%;
-    }
-
-    .home-why-badge {
-        position: absolute;
-        left: 20px;
-        top: 20px;
-        background: rgba(255, 255, 255, 0.92);
-        backdrop-filter: blur(8px);
-        border-radius: 18px;
-        padding: 12px 16px;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.12);
-    }
-
-    .home-why-badge strong {
-        font-family: "Playfair Display", "Playfair Display Fallback", serif;
-        font-size: 1.9rem;
-        line-height: 1;
-        color: #8B5A6B;
-    }
-
-    .home-why-badge span {
-        font-size: 0.8rem;
-        line-height: 1.2;
-        color: #2D2D2D;
-        font-weight: 600;
-    }
-
-    .home-why-place {
-        position: absolute;
-        left: 20px;
-        bottom: 20px;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        background: rgba(45, 30, 36, 0.62);
-        backdrop-filter: blur(6px);
-        color: #fff;
-        font-size: 0.85rem;
-        font-weight: 600;
-        border-radius: 999px;
-        padding: 8px 14px;
-    }
-
-    .home-why-place svg { width: 16px; height: 16px; }
-
-    .home-why-card {
-        position: relative;
-        z-index: 2;
-        margin-left: -90px;
-        background: #fff;
-        border-radius: 28px;
-        padding: 42px 40px;
-        box-shadow: 0 30px 70px rgba(107, 58, 75, 0.14);
-        border: 1px solid rgba(224, 208, 212, 0.7);
+    .home-why-head {
+        text-align: center;
+        max-width: 720px;
+        margin: 0 auto 36px;
     }
 
     .home-why-kicker {
@@ -470,15 +395,32 @@
         font-family: "Playfair Display", "Playfair Display Fallback", serif !important;
         font-weight: 700 !important;
         color: #2D2D2D !important;
-        font-size: clamp(1.8rem, 2.4vw, 2.2rem) !important;
-        margin: 0 0 14px;
+        font-size: clamp(1.9rem, 2.8vw, 2.5rem) !important;
+        margin: 0 0 12px;
         line-height: 1.15;
     }
 
     .home-why-text {
         color: #6B6B6B !important;
         line-height: 1.7;
-        margin-bottom: 24px;
+        margin: 0;
+    }
+
+    .home-why-media {
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(107, 58, 75, 0.14);
+        aspect-ratio: 21 / 9;
+        background: #eee;
+        margin-bottom: 40px;
+    }
+
+    .home-why-media img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: cover;
+        object-position: center 52%;
     }
 
     .home-why-list {
@@ -486,36 +428,37 @@
         padding: 0;
         margin: 0;
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px 18px;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px 28px;
     }
 
     .home-why-list li {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
         color: #2D2D2D;
-        font-size: 0.92rem;
+        font-size: 0.95rem;
         font-weight: 500;
         line-height: 1.35;
     }
 
     .home-why-ico {
-        flex: 0 0 40px;
-        width: 40px;
-        height: 40px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #FFFFFF 0%, #F7E6EC 100%);
+        flex: 0 0 46px;
+        width: 46px;
+        height: 46px;
+        border-radius: 14px;
+        background: #fff;
         border: 1px solid rgba(224, 208, 212, 0.9);
         display: flex;
         align-items: center;
         justify-content: center;
         color: #8B5A6B;
+        box-shadow: 0 8px 20px rgba(107, 58, 75, 0.06);
     }
 
     .home-why-ico svg {
-        width: 20px;
-        height: 20px;
+        width: 22px;
+        height: 22px;
         fill: none;
         stroke: currentColor;
         stroke-width: 1.8;
@@ -525,17 +468,13 @@
 
     @media (max-width: 991.98px) {
         .home-why { padding: 64px 0; }
-        .home-why-grid { grid-template-columns: 1fr; }
-        .home-why-card { margin: -60px 16px 0; padding: 32px 24px; }
+        .home-why-media { aspect-ratio: 16 / 9; }
+        .home-why-list { grid-template-columns: repeat(2, 1fr); }
     }
 
     @media (max-width: 575.98px) {
-        .home-why-media { border-radius: 22px; aspect-ratio: 4 / 3; }
-        .home-why-card { margin: -40px 8px 0; border-radius: 22px; }
-        .home-why-list { grid-template-columns: 1fr; gap: 12px; }
-        .home-why-badge { top: 14px; left: 14px; padding: 10px 12px; }
-        .home-why-badge strong { font-size: 1.5rem; }
-        .home-why-place { display: none; }
+        .home-why-media { aspect-ratio: 4 / 3; border-radius: 18px; margin-bottom: 28px; }
+        .home-why-list { grid-template-columns: 1fr; gap: 14px; }
     }
 
     /* ===== Testimonios (nuevo estilo) ===== */
@@ -1986,33 +1925,25 @@
     </div>
 </section>
 
-<!-- ========== ¿POR QUÉ ELEGIRNOS? (foto del consultorio) ========== -->
+<!-- ========== ¿POR QUÉ ELEGIRNOS? (foto ancha del consultorio) ========== -->
 <section class="home-why">
     <div class="container">
-        <div class="home-why-grid">
-            <div class="home-why-media">
-                <img src="{{ url_for('static', filename='images/consultorio-dra-shirley-1100.webp') }}?v=1"
+        <div class="home-why-head">
+            <div class="home-why-kicker">¿Por qué elegirnos?</div>
+            <h2 class="home-why-title">Tu salud femenina en las mejores manos</h2>
+            <p class="home-why-text">
+                    Te recibimos en un espacio cómodo y privado, pensado para que te sientas tranquila desde que llegas. Experiencia médica y tecnología al servicio de tu bienestar.
+                </p>
+        </div>
+        <div class="home-why-media">
+            <img src="{{ url_for('static', filename='images/consultorio-dra-shirley-1100.webp') }}?v=1"
                      srcset="{{ url_for('static', filename='images/consultorio-dra-shirley-640.webp') }}?v=1 640w, {{ url_for('static', filename='images/consultorio-dra-shirley-1100.webp') }}?v=1 1100w"
-                     sizes="(max-width: 991px) 94vw, 640px"
+                     sizes="(max-width: 1140px) 94vw, 1110px"
                      width="1100" height="733"
                      alt="Consultorio de la Dra. Shirley Ramírez, ginecóloga obstetra en Santo Domingo Este"
                      loading="lazy" decoding="async">
-                <div class="home-why-badge" aria-label="Más de 10 años de experiencia">
-                    <strong>10+</strong>
-                    <span>años de<br>experiencia</span>
-                </div>
-                <div class="home-why-place">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-                    Nuestro consultorio · Santo Domingo Este
-                </div>
-            </div>
-            <div class="home-why-card">
-                <div class="home-why-kicker">¿Por qué elegirnos?</div>
-                <h2 class="home-why-title">Tu salud femenina en las mejores manos</h2>
-                <p class="home-why-text">
-                    Te recibimos en un espacio cómodo y privado, pensado para que te sientas tranquila desde que llegas. Experiencia médica y tecnología al servicio de tu bienestar.
-                </p>
-                <ul class="home-why-list">
+        </div>
+        <ul class="home-why-list">
                     <li><span class="home-why-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 21l5-3 5 3-1.5-7"/></svg></span>Más de 10 años en ginecología y obstetricia</li>
                     <li><span class="home-why-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="7.5" r="3.5"/><path d="M3.5 20.5c0-3.6 2.9-6.5 6.5-6.5 1.2 0 2.3.3 3.2.9"/><path d="M18 21s-3.5-2.1-3.5-4.4c0-1.1.9-1.9 1.9-1.9.7 0 1.3.4 1.6 1 .3-.6.9-1 1.6-1 1 0 1.9.8 1.9 1.9C21.5 18.9 18 21 18 21z"/></svg></span>Atención personalizada y cercana</li>
                     <li><span class="home-why-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span>Tecnología láser de última generación</li>
@@ -2020,8 +1951,6 @@
                     <li><span class="home-why-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Horarios flexibles para tu comodidad</li>
                     <li><span class="home-why-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></span>Aceptamos tarjetas de crédito</li>
                 </ul>
-            </div>
-        </div>
     </div>
 </section>
 
