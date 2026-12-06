@@ -1509,6 +1509,22 @@
             box-shadow: none;
         }
 
+        /* Colores oficiales de WhatsApp e Instagram */
+        .site-footer-btn.site-footer-btn--wa,
+        .site-footer-btn.site-footer-btn--wa:visited,
+        .site-footer-btn.site-footer-btn--wa:hover {
+            background: #25D366;
+            border-color: #25D366;
+            color: #fff !important;
+        }
+        .site-footer-btn.site-footer-btn--ig,
+        .site-footer-btn.site-footer-btn--ig:visited,
+        .site-footer-btn.site-footer-btn--ig:hover {
+            background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%);
+            border-color: transparent;
+            color: #fff !important;
+        }
+
         .site-footer-btn:focus,
         .site-footer-btn:focus-visible {
             outline: none;
@@ -1897,76 +1913,6 @@
             .chatbot-float { bottom: 68px; }
             .chatbot-teaser { right: 64px; bottom: 68px; max-width: calc(100vw - 76px); }
         }
-
-        /* Submenú de Servicios: se abre al pasar el mouse (escritorio)
-           y se muestra como enlace sangrado en el menú de móvil. */
-        /* La barra debe quedar por encima de la portada para que el
-           submenú no se esconda detrás de la foto. */
-        nav.navbar { position: relative; z-index: 1030; }
-        .nav-sub { position: relative; }
-        .nav-sub > .nav-link { display: inline-flex; align-items: center; gap: 6px; }
-        .nav-sub-caret { transition: transform 0.2s ease; }
-        .nav-sub-menu {
-            list-style: none;
-            margin: 0;
-            padding: 8px;
-        }
-        .nav-sub-menu a {
-            display: block;
-            padding: 10px 14px;
-            border-radius: 10px;
-            color: #734253 !important;
-            opacity: 1 !important;
-            font-weight: 600;
-            text-decoration: none;
-            font-size: 0.95rem;
-            white-space: nowrap;
-            transition: background-color 0.2s ease, color 0.2s ease;
-        }
-        .nav-sub-menu a:hover,
-        .nav-sub-menu a.active { background: #F5E6EA; color: #734253 !important; }
-
-        @media (min-width: 992px) {
-            .nav-sub-menu {
-                position: absolute;
-                top: 100%;
-                left: 50%;
-                min-width: 150px;
-                text-align: center;
-                background: #fff;
-                border: 1px solid rgba(224, 208, 212, 0.9);
-                border-radius: 14px;
-                box-shadow: 0 18px 40px rgba(45, 45, 45, 0.12);
-                opacity: 0;
-                visibility: hidden;
-                transform: translate(-50%, 6px);
-                transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
-                z-index: 1050;
-            }
-            /* puente invisible para que el menú no se cierre al bajar el mouse */
-            .nav-sub-menu::before {
-                content: "";
-                position: absolute;
-                left: 0;
-                right: 0;
-                top: -10px;
-                height: 10px;
-            }
-            .nav-sub:hover .nav-sub-menu,
-            .nav-sub:focus-within .nav-sub-menu {
-                opacity: 1;
-                visibility: visible;
-                transform: translate(-50%, 0);
-            }
-            .nav-sub:hover .nav-sub-caret,
-            .nav-sub:focus-within .nav-sub-caret { transform: rotate(180deg); }
-        }
-
-        @media (max-width: 991.98px) {
-            .nav-sub-caret { display: none; }
-            .nav-sub-menu { padding: 0 0 6px 18px; }
-            .nav-sub-menu a { padding: 8px 12px; font-size: 0.95rem; }
-        }
     </style>
     
     <!-- Bloque para scripts adicionales de páginas específicas -->
@@ -1998,14 +1944,8 @@
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'about' %}active{% endif %}" href="{{ url_for('about') }}">Sobre Mí</a>
                     </li>
-                    <li class="nav-item nav-sub">
-                        <a class="nav-link {% if request.endpoint in ('services', 'aesthetic_treatments') %}active{% endif %}" href="{{ url_for('services') }}" aria-haspopup="true">
-                            Servicios
-                            <svg class="nav-sub-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                        </a>
-                        <ul class="nav-sub-menu">
-                            <li><a class="{% if request.endpoint == 'aesthetic_treatments' %}active{% endif %}" href="{{ url_for('aesthetic_treatments') }}">Estético</a></li>
-                        </ul>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint in ('services', 'aesthetic_treatments') %}active{% endif %}" href="{{ url_for('services') }}">Servicios</a>
                     </li>
                     <!-- Testimonios oculto del menú - solo accesible desde la página de inicio -->
                     <li class="nav-item">
@@ -2072,7 +2012,7 @@
                         Agendar cita
                     </a>
                     {% endif %}
-                    <a class="site-footer-btn" href="{{ wa_footer }}" target="_blank" rel="noopener noreferrer"
+                    <a class="site-footer-btn site-footer-btn--wa" href="{{ wa_footer }}" target="_blank" rel="noopener noreferrer"
                        data-gtm-event="whatsapp_click" data-gtm-location="footer"
                        aria-label="{{ 'Pran randevou sou WhatsApp' if fkr else 'Agendar por WhatsApp' }}">
                         <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -2081,7 +2021,7 @@
                         </svg>
                         WhatsApp
                     </a>
-                    <a class="site-footer-btn" href="https://www.instagram.com/dra.ramirezr/" target="_blank" rel="noopener noreferrer"
+                    <a class="site-footer-btn site-footer-btn--ig" href="https://www.instagram.com/dra.ramirezr/" target="_blank" rel="noopener noreferrer"
                        data-gtm-event="instagram_click" data-gtm-location="footer"
                        aria-label="{{ 'Swiv nou sou Instagram' if fkr else 'Síguenos en Instagram' }}">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H7zm5 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5zm5.25-3.75a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1z"/></svg>
