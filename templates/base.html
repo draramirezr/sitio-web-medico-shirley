@@ -1900,6 +1900,9 @@
 
         /* Submenú de Servicios: se abre al pasar el mouse (escritorio)
            y se muestra como enlace sangrado en el menú de móvil. */
+        /* La barra debe quedar por encima de la portada para que el
+           submenú no se esconda detrás de la foto. */
+        nav.navbar { position: relative; z-index: 1030; }
         .nav-sub { position: relative; }
         .nav-sub > .nav-link { display: inline-flex; align-items: center; gap: 6px; }
         .nav-sub-caret { transition: transform 0.2s ease; }
