@@ -1457,6 +1457,8 @@
             text-shadow: none !important;
             -webkit-text-stroke: 0 !important;
             filter: none !important;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
             min-width: 210px;
             position: relative;
             overflow: hidden;
@@ -1479,7 +1481,8 @@
             transform: skewX(-18deg);
             opacity: 0.0;
             pointer-events: none;
-            animation: siteFooterBtnShine 4.2s ease-in-out infinite;
+            animation: none;
+            display: none; /* sin brillo: el destello hacía ver el texto sombreado */
         }
 
         .site-footer-btn svg {
