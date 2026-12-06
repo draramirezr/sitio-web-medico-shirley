@@ -21,8 +21,6 @@
 {% block content %}
 {# home.min.css quitado: duplicaba estilos, añadía ~20KB y fade-in con opacity:0 (mata LCP) #}
 
-{# Tarjetas de servicios: ilustración con icono (sin fotos de IA) #}
-{% from 'partials/brand_art.html' import brand_art %}
 
 <style>
     /* ===== Home (Inicio) redesign: look like provided screenshots ===== */
@@ -295,11 +293,6 @@
         border-top-right-radius: 18px;
     }
 
-    .home-service-art {
-        height: 190px;
-        border-top-left-radius: 18px;
-        border-top-right-radius: 18px;
-    }
 
     .home-service-body {
         padding: 18px 18px 16px;
@@ -1864,7 +1857,6 @@
         <div class="row g-4">
             <div class="col-lg-4 col-md-6">
                 <div class="home-service-card">
-                    {{ brand_art('ginecologia', 'home-service-art') }}
                     <div class="home-service-body">
                         <div class="home-service-icon" aria-hidden="true">
                             <i class="fas fa-stethoscope"></i>
@@ -1882,7 +1874,6 @@
 
             <div class="col-lg-4 col-md-6">
                 <div class="home-service-card">
-                    {{ brand_art('obstetricia', 'home-service-art') }}
                     <div class="home-service-body">
                         <div class="home-service-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" focusable="false">
@@ -1903,7 +1894,6 @@
 
             <div class="col-lg-4 col-md-6">
                 <div class="home-service-card">
-                    {{ brand_art('esteticos', 'home-service-art') }}
                     <div class="home-service-body">
                         <div class="home-service-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" focusable="false">

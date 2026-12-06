@@ -68,9 +68,6 @@
         border: 1px solid rgba(224, 208, 212, 0.7);
     }
 
-    .svc-image .svc-art { height: 400px; }
-    @media (max-width: 991px) { .svc-image .svc-art { height: 260px; } }
-
     .svc-image img {
         width: 100%;
         height: 400px;
@@ -562,7 +559,6 @@
 </style>
 
 {% set GYNECOLOGY_IMAGE = url_for('static', filename='images/servicios-ginecologia-general.webp') ~ '?v=2' %}
-{% from 'partials/brand_art.html' import brand_art %}
 
 <section class="svc-hero">
     <div class="container">
@@ -610,7 +606,7 @@
 <section class="svc-section alt">
     <div class="container">
         <div class="row g-5 align-items-center">
-            <div class="col-lg-6 order-2 order-lg-1">
+            <div class="col-lg-10 mx-auto">
                 <div class="svc-header">
                     <div class="svc-badge">
                         <i class="fas fa-shield-alt"></i>
@@ -622,7 +618,7 @@
                 </p>
                         <div class="row">
                     {% for service in OBSTETRICS_SERVICES %}
-                    <div class="col-sm-6">
+                    <div class="col-sm-6 col-lg-4">
                         <div class="svc-item">
                             <i class="fas fa-shield-alt"></i>
                             <span>{{ service }}</span>
@@ -631,11 +627,6 @@
                     {% endfor %}
                     </div>
                     </div>
-            <div class="col-lg-6 order-1 order-lg-2">
-                <div class="svc-image">
-                    {{ brand_art('obstetricia', 'brand-art--lg svc-art') }}
-                </div>
-            </div>
         </div>
     </div>
 </section>
@@ -643,12 +634,7 @@
 <section class="svc-section">
     <div class="container">
         <div class="row g-5 align-items-center">
-            <div class="col-lg-6">
-                <div class="svc-image">
-                    {{ brand_art('esteticos', 'brand-art--lg svc-art') }}
-                            </div>
-                        </div>
-            <div class="col-lg-6">
+            <div class="col-lg-10 mx-auto">
                 <div class="svc-header">
                     <div class="svc-badge">
                         <i class="fas fa-star"></i>

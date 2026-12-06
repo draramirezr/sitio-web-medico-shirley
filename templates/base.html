@@ -1294,42 +1294,6 @@
             --chat-muted: #6F6367;
         }
 
-        /* Imagen ilustrada de un servicio (en lugar de fotos de IA): degradado de la marca + icono */
-        .brand-art {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-            background: linear-gradient(135deg, #FBF1F4 0%, #EBCCD7 55%, #C795A8 100%);
-        }
-        .brand-art::before,
-        .brand-art::after {
-            content: '';
-            position: absolute;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.35);
-            pointer-events: none;
-        }
-        .brand-art::before { width: 62%; aspect-ratio: 1; left: -18%; top: -38%; }
-        .brand-art::after { width: 44%; aspect-ratio: 1; right: -12%; bottom: -30%; background: rgba(139, 90, 107, 0.14); }
-        .brand-art-circle {
-            position: relative;
-            z-index: 1;
-            width: 104px;
-            height: 104px;
-            border-radius: 50%;
-            background: #fff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 14px 34px rgba(107, 58, 75, 0.22);
-            color: #8B5A6B;
-        }
-        .brand-art-circle svg { width: 52px; height: 52px; display: block; }
-        .brand-art--lg .brand-art-circle { width: 150px; height: 150px; }
-        .brand-art--lg .brand-art-circle svg { width: 76px; height: 76px; }
-
         /* Botón flotante del chat, encima del de citas */
         .chatbot-float {
             border: 3px solid #fff;
