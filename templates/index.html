@@ -21,13 +21,8 @@
 {% block content %}
 {# home.min.css quitado: duplicaba estilos, añadía ~20KB y fade-in con opacity:0 (mata LCP) #}
 
-{# Imágenes (se usan en secciones de inicio) #}
-{% set GYNECOLOGY_IMAGE = url_for('static', filename='images/servicios-ginecologia-general-400.webp') ~ '?v=6' %}
-{% set GYNECOLOGY_IMAGE_2X = url_for('static', filename='images/servicios-ginecologia-general.webp') ~ '?v=6' %}
-{% set OBSTETRICS_IMAGE = url_for('static', filename='images/servicios-obstetricia-embarazo-400.webp') ~ '?v=5' %}
-{% set OBSTETRICS_IMAGE_2X = url_for('static', filename='images/servicios-obstetricia-embarazo.webp') ~ '?v=5' %}
-{% set AESTHETIC_IMAGE = url_for('static', filename='images/servicios-tratamientos-esteticos-400.webp') ~ '?v=5' %}
-{% set AESTHETIC_IMAGE_2X = url_for('static', filename='images/servicios-tratamientos-esteticos.webp') ~ '?v=5' %}
+{# Tarjetas de servicios: ilustración con icono (sin fotos de IA) #}
+{% from 'partials/brand_art.html' import brand_art %}
 
 <style>
     /* ===== Home (Inicio) redesign: look like provided screenshots ===== */
@@ -296,6 +291,12 @@
         height: 190px;
         object-fit: cover;
         display: block;
+        border-top-left-radius: 18px;
+        border-top-right-radius: 18px;
+    }
+
+    .home-service-art {
+        height: 190px;
         border-top-left-radius: 18px;
         border-top-right-radius: 18px;
     }
@@ -1863,12 +1864,7 @@
         <div class="row g-4">
             <div class="col-lg-4 col-md-6">
                 <div class="home-service-card">
-                    <img src="{{ GYNECOLOGY_IMAGE }}"
-                         srcset="{{ GYNECOLOGY_IMAGE }} 400w, {{ GYNECOLOGY_IMAGE_2X }} 900w"
-                         sizes="(max-width: 991px) 92vw, 378px"
-                         width="400" height="267"
-                         style="object-position: center 15%;"
-                         alt="Ginecología General" loading="lazy" decoding="async">
+                    {{ brand_art('ginecologia', 'home-service-art') }}
                     <div class="home-service-body">
                         <div class="home-service-icon" aria-hidden="true">
                             <i class="fas fa-stethoscope"></i>
@@ -1886,11 +1882,7 @@
 
             <div class="col-lg-4 col-md-6">
                 <div class="home-service-card">
-                    <img src="{{ OBSTETRICS_IMAGE }}"
-                         srcset="{{ OBSTETRICS_IMAGE }} 400w, {{ OBSTETRICS_IMAGE_2X }} 900w"
-                         sizes="(max-width: 991px) 92vw, 378px"
-                         width="400" height="266"
-                         alt="Obstetricia y Embarazo" loading="lazy" decoding="async">
+                    {{ brand_art('obstetricia', 'home-service-art') }}
                     <div class="home-service-body">
                         <div class="home-service-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" focusable="false">
@@ -1911,11 +1903,7 @@
 
             <div class="col-lg-4 col-md-6">
                 <div class="home-service-card">
-                    <img src="{{ AESTHETIC_IMAGE }}"
-                         srcset="{{ AESTHETIC_IMAGE }} 400w, {{ AESTHETIC_IMAGE_2X }} 900w"
-                         sizes="(max-width: 991px) 92vw, 378px"
-                         width="400" height="266"
-                         alt="Tratamientos Estéticos" loading="lazy" decoding="async">
+                    {{ brand_art('esteticos', 'home-service-art') }}
                     <div class="home-service-body">
                         <div class="home-service-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" focusable="false">
