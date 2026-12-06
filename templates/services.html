@@ -558,7 +558,6 @@
     }
 </style>
 
-{% set GYNECOLOGY_IMAGE = url_for('static', filename='images/servicios-ginecologia-general.webp') ~ '?v=2' %}
 
 <section class="svc-hero">
     <div class="container">
@@ -573,12 +572,7 @@
 <section class="svc-section">
     <div class="container">
         <div class="row g-5 align-items-center">
-            <div class="col-lg-6">
-                <div class="svc-image">
-                    <img src="{{ GYNECOLOGY_IMAGE }}" alt="Ginecología General" loading="lazy">
-                </div>
-            </div>
-            <div class="col-lg-6">
+            <div class="col-lg-10 mx-auto">
                 <div class="svc-header">
                     <div class="svc-badge">
                         <i class="fas fa-stethoscope"></i>
@@ -590,7 +584,7 @@
                 </p>
         <div class="row">
                     {% for service in GYNECOLOGY_SERVICES %}
-                    <div class="col-sm-6">
+                    <div class="col-sm-6 col-lg-4">
                         <div class="svc-item">
                             <i class="fas fa-stethoscope"></i>
                             <span>{{ service }}</span>
