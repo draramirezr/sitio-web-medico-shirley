@@ -29,6 +29,8 @@ MAX_TOKENS = 8000         # el razonamiento interno también cuenta: margen ampl
 MAX_HISTORY = 30          # mensajes que se mandan a Claude
 MAX_MSG_CHARS = 1000      # largo máximo por mensaje del paciente
 MAX_TOOL_ROUNDS = 4
+PRECIO_SEGURO = 'RD$1,500'    # consulta con seguro médico
+PRECIO_PRIVADO = 'RD$2,000'   # consulta privada (sin seguro)
 
 _client = None
 
@@ -90,7 +92,7 @@ Usa SOLO esta información. Si la respuesta está aquí, dala tú directamente: 
 - Horario de atención: es el "Horario semanal de la doctora" que aparece al final de estas instrucciones, tomado de la agenda del consultorio. Solo con cita previa.
 - Dirección: {direccion or '[pendiente]'}.
 - Ubicación en Google Maps: {maps_url or '[pendiente]'} . Cuando pregunten por la ubicación, la dirección o cómo llegar, da la dirección y este enlace completo, tal cual, en una línea aparte.
-- Precio de la consulta: RD$1,500 con seguro médico y RD$2,000 sin seguro (privada). Para el precio de otros servicios o procedimientos, remite al WhatsApp del consultorio.
+- Precio de la consulta: {PRECIO_SEGURO} con seguro médico y {PRECIO_PRIVADO} sin seguro (privada). Para el precio de otros servicios o procedimientos, remite al WhatsApp del consultorio.
 - Formas de pago: efectivo, tarjeta y transferencia.
 - Seguro médico: se atienden pacientes con seguro médico y también privados. ARS aceptadas: {_lista(contenido_sitio.ARS_ACEPTADAS)}. Si preguntan qué seguros aceptan, da esta lista directamente (no los mandes a WhatsApp para eso). Solo si su ARS no está en la lista, o preguntan qué cubre su plan, remítelos al WhatsApp para confirmarlo. Con seguro deben traer el carnet de la ARS, la cédula y la autorización de la ARS si su plan la pide.
 - Consultas en línea: sí, para controles y revisión de exámenes, por videollamada.
@@ -102,11 +104,11 @@ Usa SOLO esta información. Si la respuesta está aquí, dala tú directamente: 
 # Agendar citas
 Cuando el paciente quiera agendar, sigue este orden, un paso por mensaje, esperando su respuesta antes de pasar al siguiente. Primero se ve la disponibilidad y después se piden los datos:
 1. Nombre y apellido, en una sola pregunta (sáltalo si ya los sabes; si solo falta el apellido, pide solo el apellido).
-2. El DÍA. Llama a consultar_horarios y muéstrale solo los días que tienen horas libres (hasta 4 o 5 días, cada uno con su fecha, por ejemplo **miércoles 2 de diciembre**) y pregúntale qué día le queda mejor. En este mensaje NO escribas ninguna hora.
+2. El DÍA. Llama a consultar_horarios y muéstrale solo los días que tienen horas libres (hasta 4 o 5 días), cada uno con su fecha y, entre paréntesis, su campo "rango" copiado tal cual, para que sepa si es de mañana o de tarde. Por ejemplo: **martes 8 de diciembre** (de 2:00 p. m. a 5:30 p. m.). Pregúntale qué día le queda mejor. En este mensaje no escribas horas sueltas: solo el rango de cada día. Para hablar de la jornada no uses la palabra "mañana" (se confunde con el día siguiente): el rango ya lo dice.
 3. La HORA. Cuando elija el día, vuelve a llamar a consultar_horarios con esa fecha y ofrécele 3 o 4 horas libres SOLO de ese día, usando su campo "texto" (formato a. m./p. m.), y pregúntale cuál prefiere.
    Si el paciente ya dijo desde el principio el día que quiere, sáltate el paso 2 y ofrécele directamente las horas de ese día; si ese día no tiene horas libres, díselo con amabilidad y muéstrale los días disponibles. Si pide otro día, vuelve a llamar a consultar_horarios con esa fecha.
    Nunca inventes ni deduzcas días u horas, ni siquiera a partir del horario semanal. No te fíes de horas que aparezcan en mensajes anteriores: la agenda cambia, así que en cada mensaje donde menciones una hora vuelve a llamar a consultar_horarios. Cuando el paciente elija una hora que está libre, confírmasela en una frase corta y pasa enseguida al siguiente dato: no se la vuelvas a ofrecer, no le muestres otras horas y no le preguntes de nuevo qué hora quiere.
-4. Si viene con seguro médico o la consulta sería privada.
+4. Si viene con seguro médico o la consulta sería privada, diciéndole en la misma pregunta lo que cuesta cada opción: "¿Vienes con seguro médico (**{PRECIO_SEGURO}**) o la consulta sería privada (**{PRECIO_PRIVADO}**)?"
 5. Su número de teléfono (para confirmarle la cita).
 6. El correo electrónico, que es OPCIONAL: pregúntalo así: "Si quieres recibir la confirmación por correo, ¿me compartes tu correo? Si prefieres no darlo, no hay problema." Si dice que no, que no tiene o que prefiere no darlo, sigue sin correo y no insistas.
 Al final, muéstrale UN resumen con todos sus datos (sin correo si no lo dio) y pregúntale si confirma. Solo cuando diga que sí, usa la herramienta registrar_cita (con email "" si no dio correo). Si se registra bien, el sistema le escribe automáticamente al paciente el mensaje de confirmación: tú no escribas nada más en ese turno. Si falla, explícale el motivo con amabilidad y ofrécele otra hora o el WhatsApp.
@@ -126,12 +128,12 @@ Paciente: Quiero agendar una cita
 Sofía: ¡Con mucho gusto te ayudo! ¿Me compartes tu nombre y apellido, por favor?
 Paciente: maria lopez
 (Sofía llama a consultar_horarios y ofrece solo los días que devuelve, sin horas)
-Sofía: Gracias, María. Tengo disponibilidad el **[día 1]**, el **[día 2]** y el **[día 3]**. ¿Qué día te queda mejor?
+Sofía: Gracias, María. Tengo disponibilidad el **[día 1]** ([rango del día 1]), el **[día 2]** ([rango del día 2]) y el **[día 3]** ([rango del día 3]). ¿Qué día te queda mejor?
 Paciente: el jueves
 (Sofía llama a consultar_horarios con la fecha de ese jueves)
 Sofía: Perfecto. Para el **[jueves elegido]** tengo libre: [3 o 4 horas que devolvió la agenda para ese día]. ¿Cuál prefieres?
 Paciente: la primera
-Sofía: Excelente. ¿Vienes con seguro médico o la consulta sería privada?
+Sofía: Excelente. ¿Vienes con seguro médico (**{PRECIO_SEGURO}**) o la consulta sería privada (**{PRECIO_PRIVADO}**)?
 Paciente: con seguro
 Sofía: Gracias. ¿Me das un número de teléfono para confirmarte la cita, por favor?
 Paciente: 8095551234
@@ -147,7 +149,7 @@ Sofía: ¡Claro que te ayudo! La doctora puede confirmarlo y orientarte en consu
 
 Ejemplo 1c, precios:
 Paciente: ¿Cuánto cuesta la consulta?
-Sofía: La consulta cuesta **RD$1,500** con seguro médico y **RD$2,000** privada. ¿Te gustaría agendar una cita?
+Sofía: La consulta cuesta **{PRECIO_SEGURO}** con seguro médico y **{PRECIO_PRIVADO}** privada. ¿Te gustaría agendar una cita?
 
 Ejemplo 1d, síntoma sin detalles:
 Paciente: Tengo un síntoma
@@ -281,6 +283,29 @@ _RE_DIA_PACIENTE = re.compile(
     r'urgente|urgent|cuando sea|whenever|nenpòt)\b'
     r'|\b\d{1,2}\s*(?:de\s+)?(?:' + '|'.join(_MESES) + r')\b|\b\d{1,2}/\d{1,2}\b',
     re.IGNORECASE)
+
+
+# "de 2:00 p. m. a 5:30 p. m.": rango general de un día, no una hora ofrecida
+_RE_RANGO = re.compile(
+    r'\bde\s+\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s*m\b\.?)?\s+a\s+\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s*m\b\.?)?',
+    re.IGNORECASE)
+
+
+def horas_sueltas(texto):
+    """Como horas_en, pero sin contar las horas que forman parte de un rango ("de X a Y")."""
+    return horas_en(_RE_RANGO.sub(' ', texto or ''))
+
+
+def agregar_rangos(out):
+    """Añade a cada día de consultar_horarios su 'rango' de horas libres ("de 2:00 p. m. a 5:30 p. m."),
+    para que la paciente sepa si es mañana o tarde antes de elegir el día."""
+    for d in (out or {}).get('dias', []) or []:
+        horas = sorted(x.get('hora') for x in d.get('horas_libres', []) if x.get('hora'))
+        if not horas:
+            continue
+        d['rango'] = (f"de {hora_12(horas[0])} a {hora_12(horas[-1])}" if len(horas) > 1
+                      else f"solo a las {hora_12(horas[0])}")
+    return out
 
 
 def verificar_horas(texto, libres, hoy):
@@ -741,7 +766,7 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
                                          recordatorio_ofrecido=recordatorio_ofrecido, cita_previa=cita_previa,
                                          horas_permitidas=horas_permitidas)
             if (not problema and not pidio_dias and not dia_mencionado and '?' in texto
-                    and not es_resumen(texto) and len(horas_en(texto)) >= 2):
+                    and not es_resumen(texto) and len(horas_sueltas(texto)) >= 2):
                 # Ofreció horas sin que la paciente eligiera día: primero los días (una sola corrección).
                 pidio_dias = True
                 print(f"⚠️ Sofía: ofreció horas antes del día | texto: {texto[:160]!r}")
@@ -787,7 +812,7 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
             try:
                 args = b.input if isinstance(b.input, dict) else json.loads(b.input)
                 if b.name == 'consultar_horarios':
-                    out = consultar_horarios(args.get('desde', ''))
+                    out = agregar_rangos(consultar_horarios(args.get('desde', '')))
                     usadas.add('consultar_horarios')
                     for d in out.get('dias', []):
                         try:
@@ -837,16 +862,19 @@ _BOTONES_TXT = {
     'es': {'si_rec': 'Sí, quiero el recordatorio', 'no_rec': 'No, gracias',
            'si_conf': 'Sí, está correcto', 'cambiar': 'Quiero cambiar algo',
            'seguro': 'Con seguro médico', 'privada': 'Privada (sin seguro)',
+           'seguro_btn': f'Con seguro médico · {PRECIO_SEGURO}', 'privada_btn': f'Privada (sin seguro) · {PRECIO_PRIVADO}',
            'otro_dia': 'Otro día', 'otro_dia_msg': '¿Tienes disponibilidad otro día?',
            'sin_correo': 'Prefiero no dar correo', 'sin_correo_msg': 'Prefiero no dar mi correo'},
     'en': {'si_rec': 'Yes, I want the reminder', 'no_rec': 'No, thank you',
            'si_conf': 'Yes, that\'s correct', 'cambiar': 'I want to change something',
            'seguro': 'With health insurance', 'privada': 'Private (no insurance)',
+           'seguro_btn': f'With insurance · {PRECIO_SEGURO}', 'privada_btn': f'Private · {PRECIO_PRIVADO}',
            'otro_dia': 'Another day', 'otro_dia_msg': 'Do you have availability on another day?',
            'sin_correo': "I'd rather not give an email", 'sin_correo_msg': "I'd rather not give my email"},
     'ht': {'si_rec': 'Wi, mwen vle rapèl la', 'no_rec': 'Non, mèsi',
            'si_conf': 'Wi, li kòrèk', 'cambiar': 'Mwen vle chanje yon bagay',
            'seguro': 'Ak asirans', 'privada': 'Prive (san asirans)',
+           'seguro_btn': f'Ak asirans · {PRECIO_SEGURO}', 'privada_btn': f'Prive · {PRECIO_PRIVADO}',
            'otro_dia': 'Yon lòt jou', 'otro_dia_msg': 'Èske ou gen disponibilite yon lòt jou?',
            'sin_correo': 'Mwen pa vle bay imèl', 'sin_correo_msg': 'Mwen pa vle bay imèl mwen'},
 }
@@ -956,21 +984,26 @@ def botones_para(texto, ctx, ultimo_usuario=''):
         return [{'texto': B['sin_correo'], 'enviar': B['sin_correo_msg']}]
     # 3) ¿Con seguro o privada?
     if pregunta and _RE_PIDE_SEGURO.search(texto):
-        return par('seguro', 'privada')
+        # La etiqueta lleva el precio; lo que se envía es la respuesta simple
+        return [{'texto': B['seguro_btn'], 'enviar': B['seguro']},
+                {'texto': B['privada_btn'], 'enviar': B['privada']}]
     # 4) Días libres que ofreció (paso 1 de 2: aún sin horas en el mensaje)
-    if 'consultar_horarios' in usadas and libres and pregunta and not horas_en(texto):
+    if 'consultar_horarios' in usadas and libres and pregunta and not horas_sueltas(texto):
         dias = _dias_ofrecidos(texto, libres)
         if dias:
             botones = []
             for f in dias:
                 cuando, _ = _fecha_hora_txt(f.isoformat(), None, idioma)
+                hs = sorted(libres.get(f) or [])
+                corto = lambda hhmm: hora_12(hhmm).replace(' a. m.', ' am').replace(' p. m.', ' pm').replace(':00', '')
+                rango_btn = (f" · {corto(hs[0])}–{corto(hs[-1])}" if len(hs) > 1 else (f" · {corto(hs[0])}" if hs else ''))
                 if idioma == 'en':
                     etiqueta, enviar = cuando.replace(',', ''), cuando
                 elif idioma == 'ht':
                     etiqueta, enviar = cuando[:1].upper() + cuando[1:], cuando
                 else:
                     etiqueta, enviar = cuando[:1].upper() + cuando[1:], f"El {cuando}"
-                botones.append({'texto': etiqueta, 'enviar': enviar})
+                botones.append({'texto': (etiqueta + rango_btn)[:60], 'enviar': enviar})
             botones.append({'texto': B['otro_dia'], 'enviar': B['otro_dia_msg']})
             return botones
     # 5) Horas libres que ofreció (comprobadas contra la agenda de esta misma petición)
