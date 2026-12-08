@@ -2330,17 +2330,9 @@
                 return `${saludo} 😊 Soy Sofía, la asistente virtual del consultorio de la Dra. Shirley. ¿En qué puedo ayudarte?`;
             };
             // Botones de inicio bajo el saludo: guían a quien escribe poco o no sabe por dónde empezar
-            const sofiaStartButtons = () => PAGE_KREYOL ? [
-                { texto: 'Pran randevou', enviar: 'Mwen vle pran yon randevou' },
-                { texto: 'Tès gwosès', enviar: 'Mwen vle fè yon tès gwosès' },
-                { texto: 'Pri', enviar: 'Konbyen konsiltasyon an koute?' },
-                { texto: 'Mwen gen yon sentòm', enviar: 'Mwen gen yon sentòm' }
-            ] : [
-                { texto: '📅 Agendar cita', enviar: 'Quiero agendar una cita' },
-                { texto: 'Prueba de embarazo', enviar: 'Quiero hacerme una prueba de embarazo' },
-                { texto: 'Precios', enviar: '¿Cuánto cuesta la consulta?' },
-                { texto: 'Tengo un síntoma', enviar: 'Tengo un síntoma' }
-            ];
+            const sofiaStartButtons = () => PAGE_KREYOL
+                ? [{ texto: '📅 Pran randevou', enviar: 'Mwen vle pran yon randevou' }]
+                : [{ texto: '📅 Agendar cita', enviar: 'Quiero agendar una cita' }];
             const showSofiaStart = () => {
                 try {
                     if (!AI_ON || getAiHistory().length !== 1) return;
