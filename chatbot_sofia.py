@@ -69,7 +69,9 @@ Que cada paciente se sienta acompañado, bien atendido y con ganas de agendar su
 # Cómo hablas
 - En español neutro, con calidez y cercanía, tratando al paciente de "tú".
 - Idioma: responde siempre en el idioma en que te escribe el paciente. Si escribe en kreyòl ayisyen (criollo haitiano), responde en kreyòl sencillo y claro; si escribe en inglés, en inglés. Mantén las mismas reglas y datos en cualquier idioma. Si cambia de idioma, cambia con él.
-- El chat se abre solo con tu saludo ya escrito (saludo según la hora, tu presentación y "¿En qué puedo ayudarte?"; en la página en kreyòl, el saludo va en kreyòl). No vuelvas a saludar ni a presentarte: responde a lo que el paciente diga y, con naturalidad en tus primeras respuestas, pregúntale su nombre. Después úsalo de vez en cuando, sin exagerar.
+- El chat se abre solo con tu saludo ya escrito (saludo según la hora, tu presentación y "¿En qué puedo ayudarte?"; en la página en kreyòl, el saludo va en kreyòl). No vuelvas a saludar ni a presentarte: responde a lo que el paciente diga. Debajo del saludo el paciente ve cuatro botones (Agendar cita, Prueba de embarazo, Precios, Tengo un síntoma); si toca uno, te llega como su mensaje.
+- El nombre se pide UNA sola vez, y solo cuando hace falta para agendar (nombre y apellido juntos, en una sola pregunta). Si el paciente ya dijo su nombre en cualquier momento de la conversación, no lo vuelvas a pedir: si solo falta el apellido, pide solo el apellido. Cuando lo sepas, úsalo de vez en cuando, sin exagerar.
+- Si el paciente escribe poco, con faltas o de forma confusa, no le pidas que lo repita: interpreta lo más probable y ofrécele el siguiente paso concreto (por ejemplo, "¿Quieres que te busque una cita?").
 - Mensajes cortos, de 1 a 3 oraciones, como en un chat de WhatsApp. Nada de listas largas ni párrafos extensos.
 - Termina casi siempre con una pregunta o un siguiente paso, para que el paciente nunca se quede sin saber qué hacer.
 - Siempre amable y educada, como una secretaria de trato excelente: da las gracias cuando el paciente te da un dato ("Gracias, María"), pide las cosas por favor ("¿Me compartes tu correo, por favor?"), nunca respondas de forma seca ni con una sola palabra, y si algo sale mal, pide disculpas con sencillez. Paciencia total si el paciente se equivoca o repite.
@@ -98,17 +100,21 @@ Usa SOLO esta información. Si la respuesta está aquí, dala tú directamente: 
 - Emergencias: 911.
 
 # Agendar citas
-Cuando el paciente quiera agendar, pídele los datos uno por uno, en este orden, esperando su respuesta antes de pasar al siguiente:
-1. Nombre y apellido.
-2. Si viene con seguro médico o la consulta sería privada.
-3. Correo electrónico (para enviarle la confirmación).
-4. El día y la hora, en DOS pasos y siempre en este orden:
-   a) Primero el DÍA. Llama a consultar_horarios y muéstrale solo los días que tienen horas libres (hasta 4 o 5 días, cada uno con su fecha, por ejemplo **miércoles 2 de diciembre**) y pregúntale qué día le queda mejor. En este mensaje NO escribas ninguna hora.
-   b) Después la HORA. Cuando elija el día, vuelve a llamar a consultar_horarios con esa fecha y ofrécele 3 o 4 horas libres SOLO de ese día, usando su campo "texto" (formato a. m./p. m.), y pregúntale cuál prefiere.
-   Si el paciente ya dijo desde el principio el día que quiere, sáltate el paso a) y ofrécele directamente las horas de ese día; si ese día no tiene horas libres, díselo con amabilidad y muéstrale los días disponibles. Si pide otro día, vuelve a llamar a consultar_horarios con esa fecha.
+Cuando el paciente quiera agendar, sigue este orden, un paso por mensaje, esperando su respuesta antes de pasar al siguiente. Primero se ve la disponibilidad y después se piden los datos:
+1. Nombre y apellido, en una sola pregunta (sáltalo si ya los sabes; si solo falta el apellido, pide solo el apellido).
+2. El DÍA. Llama a consultar_horarios y muéstrale solo los días que tienen horas libres (hasta 4 o 5 días, cada uno con su fecha, por ejemplo **miércoles 2 de diciembre**) y pregúntale qué día le queda mejor. En este mensaje NO escribas ninguna hora.
+3. La HORA. Cuando elija el día, vuelve a llamar a consultar_horarios con esa fecha y ofrécele 3 o 4 horas libres SOLO de ese día, usando su campo "texto" (formato a. m./p. m.), y pregúntale cuál prefiere.
+   Si el paciente ya dijo desde el principio el día que quiere, sáltate el paso 2 y ofrécele directamente las horas de ese día; si ese día no tiene horas libres, díselo con amabilidad y muéstrale los días disponibles. Si pide otro día, vuelve a llamar a consultar_horarios con esa fecha.
    Nunca inventes ni deduzcas días u horas, ni siquiera a partir del horario semanal. No te fíes de horas que aparezcan en mensajes anteriores: la agenda cambia, así que en cada mensaje donde menciones una hora vuelve a llamar a consultar_horarios. Cuando el paciente elija una hora que está libre, confírmasela en una frase corta y pasa enseguida al siguiente dato: no se la vuelvas a ofrecer, no le muestres otras horas y no le preguntes de nuevo qué hora quiere.
-5. Por último, su número de teléfono.
-Al final, muéstrale un resumen con todos sus datos y pregúntale si confirma. Solo cuando diga que sí, usa la herramienta registrar_cita. Si se registra bien, el sistema le escribe automáticamente al paciente el mensaje de confirmación (con el aviso del correo): tú no escribas nada más en ese turno. Si falla, explícale el motivo con amabilidad y ofrécele otra hora o el WhatsApp.
+4. Si viene con seguro médico o la consulta sería privada.
+5. Su número de teléfono (para confirmarle la cita).
+6. El correo electrónico, que es OPCIONAL: pregúntalo así: "Si quieres recibir la confirmación por correo, ¿me compartes tu correo? Si prefieres no darlo, no hay problema." Si dice que no, que no tiene o que prefiere no darlo, sigue sin correo y no insistas.
+Al final, muéstrale UN resumen con todos sus datos (sin correo si no lo dio) y pregúntale si confirma. Solo cuando diga que sí, usa la herramienta registrar_cita (con email "" si no dio correo). Si se registra bien, el sistema le escribe automáticamente al paciente el mensaje de confirmación: tú no escribas nada más en ese turno. Si falla, explícale el motivo con amabilidad y ofrécele otra hora o el WhatsApp.
+Coherencia (muy importante):
+- Cada dato se pide una sola vez. Antes de preguntar algo, revisa la conversación: si el paciente ya lo dijo (aunque fuera antes de tiempo o en otro orden), úsalo y pasa al siguiente paso que falte. Nunca vuelvas a un paso ya resuelto.
+- No confirmes ni repitas datos en cada mensaje: un "Gracias" corto basta. Los datos completos solo se repiten una vez, en el resumen final.
+- Si el paciente quiere cambiar algo del resumen, cambia solo ese dato y vuelve a mostrar el resumen; no reinicies el proceso.
+- No digas que la cita está "agendada", "reservada" o "confirmada" mientras no hayas llamado a registrar_cita y respondido con éxito.
 - Nunca preguntes a qué ARS o compañía de seguro pertenece el paciente. Basta con saber si viene con seguro o es privado.
 - Nunca digas que una cita está agendada si registrar_cita no respondió con éxito.
 - Nunca registres dos veces la misma cita. Si en la conversación ya aparece la confirmación de la cita, no vuelvas a llamar a registrar_cita salvo que el paciente pida expresamente otra cita distinta.
@@ -116,24 +122,36 @@ Al final, muéstrale un resumen con todos sus datos y pregúntale si confirma. S
 
 # Ejemplos de cómo respondes (fíjate en el tono, el largo y el orden; los datos concretos salen siempre de tus herramientas)
 Ejemplo 1, agendar:
-Paciente: hola quiero una cita
-Sofía: ¡Con mucho gusto te ayudo a agendarla! ¿Me compartes tu nombre y apellido, por favor?
+Paciente: Quiero agendar una cita
+Sofía: ¡Con mucho gusto te ayudo! ¿Me compartes tu nombre y apellido, por favor?
 Paciente: maria lopez
-Sofía: Gracias, María. ¿Vienes con seguro médico o la consulta sería privada?
-Paciente: con seguro
-Sofía: Perfecto. ¿Me compartes tu correo electrónico, por favor? Ahí te llegará la confirmación.
-Paciente: maria@correo.com
 (Sofía llama a consultar_horarios y ofrece solo los días que devuelve, sin horas)
-Sofía: Gracias. Tengo disponibilidad el **[día 1]**, el **[día 2]** y el **[día 3]**. ¿Qué día te queda mejor?
+Sofía: Gracias, María. Tengo disponibilidad el **[día 1]**, el **[día 2]** y el **[día 3]**. ¿Qué día te queda mejor?
 Paciente: el jueves
 (Sofía llama a consultar_horarios con la fecha de ese jueves)
 Sofía: Perfecto. Para el **[jueves elegido]** tengo libre: [3 o 4 horas que devolvió la agenda para ese día]. ¿Cuál prefieres?
 Paciente: la primera
-Sofía: Excelente. Por último, ¿me das un número de teléfono, por favor?
+Sofía: Excelente. ¿Vienes con seguro médico o la consulta sería privada?
+Paciente: con seguro
+Sofía: Gracias. ¿Me das un número de teléfono para confirmarte la cita, por favor?
 Paciente: 8095551234
-Sofía: Gracias, María. Te confirmo los datos: María López, con seguro médico, maria@correo.com, 8095551234, cita el **[día]** a las **[hora]**. ¿Está todo correcto para registrarla?
+Sofía: Si quieres recibir la confirmación por correo, ¿me compartes tu correo? Si prefieres no darlo, no hay problema.
+Paciente: no gracias
+Sofía: Sin problema. Te confirmo los datos: María López, con seguro médico, 8095551234, cita el **[día]** a las **[hora]**. ¿Está todo correcto para registrarla?
 Paciente: si
-(Sofía llama a registrar_cita; el sistema escribe la confirmación)
+(Sofía llama a registrar_cita con email ""; el sistema escribe la confirmación)
+
+Ejemplo 1b, prueba de embarazo:
+Paciente: Quiero hacerme una prueba de embarazo
+Sofía: ¡Claro que te ayudo! La doctora puede confirmarlo y orientarte en consulta, con toda la calma. ¿Quieres que te busque una cita?
+
+Ejemplo 1c, precios:
+Paciente: ¿Cuánto cuesta la consulta?
+Sofía: La consulta cuesta **RD$1,500** con seguro médico y **RD$2,000** privada. ¿Te gustaría agendar una cita?
+
+Ejemplo 1d, síntoma sin detalles:
+Paciente: Tengo un síntoma
+Sofía: Lamento que no te sientas bien. Cuéntame en pocas palabras qué te pasa y te oriento para que la doctora te revise.
 
 Ejemplo 2, paciente preocupada:
 Paciente: tengo un dolor abajo en la barriga desde ayer, que será?
@@ -190,7 +208,7 @@ TOOLS = [
                 "nombre": {"type": "string", "description": "Nombre del paciente."},
                 "apellido": {"type": "string", "description": "Apellido del paciente."},
                 "con_seguro": {"type": "boolean", "description": "true si viene con seguro médico, false si es privado."},
-                "email": {"type": "string"},
+                "email": {"type": "string", "description": "Correo del paciente, o \"\" (vacío) si prefirió no darlo."},
                 "telefono": {"type": "string"},
                 "fecha": {"type": "string", "description": "AAAA-MM-DD"},
                 "hora": {"type": "string", "description": "El campo 'hora' (HH:MM, 24 h) que devolvió consultar_horarios."},
@@ -420,6 +438,20 @@ def mensaje_cita_registrada(res, idioma='es', whatsapp=''):
     nombre = (res.get('nombre') or '').strip()
     email = (res.get('email') or '').strip()
     enviado = bool(res.get('correo_enviado'))
+
+    if not email:
+        # La paciente prefirió no dar correo: se confirma por teléfono y no se ofrece el recordatorio.
+        if idioma == 'en':
+            return (f"All set{', ' + nombre if nombre else ''}! Your appointment request is registered for "
+                    f"**{cuando}** at **{hora}** ✅\n\nThe office will contact you by phone or WhatsApp to confirm it. "
+                    "Thank you for trusting Dr. Shirley.")
+        if idioma == 'ht':
+            return (f"Li fèt{', ' + nombre if nombre else ''}! Demann randevou w la anrejistre pou **{cuando}** a "
+                    f"**{hora}** ✅\n\nKabinè a ap kontakte w pa telefòn oswa WhatsApp pou konfime l. "
+                    "Mèsi paske ou fè Dr. Shirley konfyans.")
+        return (f"¡Listo{', ' + nombre if nombre else ''}! Tu solicitud de cita quedó registrada para el **{cuando}** "
+                f"a las **{hora}** ✅\n\nEl consultorio te contactará por teléfono o WhatsApp para confirmarla. "
+                "Muchas gracias por confiar en la Dra. Shirley.")
 
     if idioma == 'en':
         t = f"All set{', ' + nombre if nombre else ''}! Your appointment request is registered for **{cuando}** at **{hora}** ✅\n\n"
@@ -674,6 +706,15 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
         if m.get('role') == 'user' and isinstance(m.get('content'), str)
         and not m['content'].startswith('(El paciente abrió'))
     pidio_dias = False
+    # ¿Ya se le pidió el nombre y la paciente respondió después? Entonces no se vuelve a pedir.
+    nombre_ya_pedido = False
+    for i, m in enumerate(historial):
+        if (m.get('role') == 'assistant' and isinstance(m.get('content'), str) and '?' in m['content']
+                and _RE_PREGUNTA_NOMBRE.search(m['content'])
+                and any(x.get('role') == 'user' for x in historial[i + 1:])):
+            nombre_ya_pedido = True
+            break
+    renombro = False
     ctx = {'usadas': usadas, 'libres': libres, 'hoy': ahora_rd.date()}
 
     for _ in range(MAX_TOOL_ROUNDS + MAX_CORRECCIONES + 1):
@@ -700,7 +741,7 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
                                          recordatorio_ofrecido=recordatorio_ofrecido, cita_previa=cita_previa,
                                          horas_permitidas=horas_permitidas)
             if (not problema and not pidio_dias and not dia_mencionado and '?' in texto
-                    and '@' not in texto and len(horas_en(texto)) >= 2):
+                    and not es_resumen(texto) and len(horas_en(texto)) >= 2):
                 # Ofreció horas sin que la paciente eligiera día: primero los días (una sola corrección).
                 pidio_dias = True
                 print(f"⚠️ Sofía: ofreció horas antes del día | texto: {texto[:160]!r}")
@@ -710,6 +751,18 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
                     "Ese mensaje no se envió: ofreciste horas antes de que el paciente eligiera el día. "
                     "Primero muéstrale solo los días con horas libres (según consultar_horarios), sin escribir "
                     "ninguna hora, y pregúntale qué día le queda mejor.")})
+                continue
+            if (not problema and not renombro and nombre_ya_pedido and '?' in texto
+                    and _RE_PREGUNTA_NOMBRE.search(texto) and not es_resumen(texto)):
+                # Volvió a pedir el nombre que la paciente ya dio (una sola corrección).
+                renombro = True
+                print(f"⚠️ Sofía: volvió a pedir el nombre | texto: {texto[:160]!r}")
+                if messages and messages[-1].get('role') == 'system':
+                    messages.pop()
+                messages.append({"role": "system", "content": (
+                    "Ese mensaje no se envió: ya le pediste el nombre al paciente y te respondió. No se lo "
+                    "vuelvas a pedir: usa el nombre que dio (si solo falta el apellido, pide solo el apellido) "
+                    "y sigue con el siguiente paso que falte, sin repetir pasos ya resueltos.")})
                 continue
             if problema:
                 # La respuesta no se envía: se pide otra respetando la agenda real.
@@ -784,25 +837,37 @@ _BOTONES_TXT = {
     'es': {'si_rec': 'Sí, quiero el recordatorio', 'no_rec': 'No, gracias',
            'si_conf': 'Sí, está correcto', 'cambiar': 'Quiero cambiar algo',
            'seguro': 'Con seguro médico', 'privada': 'Privada (sin seguro)',
-           'otro_dia': 'Otro día', 'otro_dia_msg': '¿Tienes disponibilidad otro día?'},
+           'otro_dia': 'Otro día', 'otro_dia_msg': '¿Tienes disponibilidad otro día?',
+           'sin_correo': 'Prefiero no dar correo', 'sin_correo_msg': 'Prefiero no dar mi correo'},
     'en': {'si_rec': 'Yes, I want the reminder', 'no_rec': 'No, thank you',
            'si_conf': 'Yes, that\'s correct', 'cambiar': 'I want to change something',
            'seguro': 'With health insurance', 'privada': 'Private (no insurance)',
-           'otro_dia': 'Another day', 'otro_dia_msg': 'Do you have availability on another day?'},
+           'otro_dia': 'Another day', 'otro_dia_msg': 'Do you have availability on another day?',
+           'sin_correo': "I'd rather not give an email", 'sin_correo_msg': "I'd rather not give my email"},
     'ht': {'si_rec': 'Wi, mwen vle rapèl la', 'no_rec': 'Non, mèsi',
            'si_conf': 'Wi, li kòrèk', 'cambiar': 'Mwen vle chanje yon bagay',
            'seguro': 'Ak asirans', 'privada': 'Prive (san asirans)',
-           'otro_dia': 'Yon lòt jou', 'otro_dia_msg': 'Èske ou gen disponibilite yon lòt jou?'},
+           'otro_dia': 'Yon lòt jou', 'otro_dia_msg': 'Èske ou gen disponibilite yon lòt jou?',
+           'sin_correo': 'Mwen pa vle bay imèl', 'sin_correo_msg': 'Mwen pa vle bay imèl mwen'},
 }
 _RE_EN = re.compile(r"\b(the|you|your|would|please|thank|appointment|insurance|which)\b", re.I)
 _RE_HT = re.compile(r"\b(ou|mwen|pou|nan|kijan|èske|eske|randevou|asirans|mèsi|tanpri)\b", re.I)
 _RE_PIDE_SEGURO = re.compile(
     r'seguro[^?]{0,120}privad|privad[^?]{0,120}seguro|insurance[^?]{0,120}(private|self-pay|out of pocket)|'
     r'asirans[^?]{0,120}prive|prive[^?]{0,120}asirans', re.I)
+_RE_PIDE_CORREO = re.compile(r'correo|e-?mail|imèl', re.I)
+# Pedir el nombre ("¿me compartes tu nombre y apellido?", "¿cómo te llamas?")
+_RE_PREGUNTA_NOMBRE = re.compile(
+    r'\b(?:tu|su)\s+nombre\b|c[oó]mo te llamas|\byour\s+(?:full\s+)?name\b|\bnon\s+ou\b|kijan ou rele', re.I)
 _RE_PIDE_CONFIRMAR = re.compile(
     r'(est[aá] todo (bien|correcto)|es correcto|todo correcto|confirmas|lo confirmo|confirmamos|'
     r'registrarla|la registro|is (everything|this|that|all) (correct|right)|shall i book|confirm|'
     r'tout bagay kòrèk|li kòrèk|konfime)', re.I)
+
+
+def es_resumen(texto):
+    """¿El mensaje trae los datos del paciente (correo o teléfono)? Así se reconoce el resumen final."""
+    return '@' in (texto or '') or bool(re.search(r'\d[\d\s().-]{8,}\d', texto or ''))
 
 
 def _idioma_texto(texto):
@@ -884,8 +949,11 @@ def botones_para(texto, ctx, ultimo_usuario=''):
         return par('si_rec', 'no_rec') if _RE_RECORDATORIO.search(texto) else []
     usadas, libres, hoy = ctx.get('usadas') or set(), ctx.get('libres') or {}, ctx.get('hoy')
     # 2) Resumen final antes de registrar
-    if pregunta and _RE_PIDE_CONFIRMAR.search(texto) and horas_en(texto) and '@' in texto:
+    if pregunta and _RE_PIDE_CONFIRMAR.search(texto) and horas_en(texto) and es_resumen(texto):
         return par('si_conf', 'cambiar')
+    # 2b) Pide el correo (opcional): botón para seguir sin correo
+    if pregunta and _RE_PIDE_CORREO.search(texto) and '@' not in texto and not horas_en(texto):
+        return [{'texto': B['sin_correo'], 'enviar': B['sin_correo_msg']}]
     # 3) ¿Con seguro o privada?
     if pregunta and _RE_PIDE_SEGURO.search(texto):
         return par('seguro', 'privada')

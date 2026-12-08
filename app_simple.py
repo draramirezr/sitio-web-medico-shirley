@@ -4602,8 +4602,12 @@ def _sofia_registrar_cita(args, client_ip):
         return {'ok': False, 'error': 'Falta nombre o apellido.'}
     if re.search(r'\d', f'{first_name} {last_name}'):
         return {'ok': False, 'error': 'El nombre no puede contener números.'}
-    if not email or not validate_email(email):
-        return {'ok': False, 'error': 'El correo no es válido.'}
+    # El correo es opcional: si la paciente no lo da, la cita se guarda igual y el
+    # consultorio la confirma por teléfono o WhatsApp.
+    if email in ('no', 'ninguno', 'n/a', 'na', '-'):
+        email = ''
+    if email and not validate_email(email):
+        return {'ok': False, 'error': 'El correo no es válido. Pídele que lo revise o sigue sin correo si prefiere.'}
     if not validate_phone(phone):
         return {'ok': False, 'error': 'El teléfono no es válido (mínimo 10 dígitos).'}
 
@@ -4614,13 +4618,21 @@ def _sofia_registrar_cita(args, client_ip):
 
     # 1) ¿Es la MISMA cita ya registrada (el modelo repitió la herramienta)? Antes de validar,
     #    porque la validación la vería como "horario ocupado" por la propia paciente.
+    #    Se reconoce por el correo o, si no dio correo, por el teléfono.
     conn = get_db_connection()
     try:
-        previa = conn.execute('''
-            SELECT id FROM appointments
-            WHERE LOWER(email) = %s AND appointment_date = %s AND LEFT(appointment_time, 5) = %s
-              AND status != %s
-            ORDER BY id DESC LIMIT 1''', (email, fecha_pedida, hora_pedida, 'cancelled')).fetchone()
+        if email:
+            previa = conn.execute('''
+                SELECT id FROM appointments
+                WHERE LOWER(email) = %s AND appointment_date = %s AND LEFT(appointment_time, 5) = %s
+                  AND status != %s
+                ORDER BY id DESC LIMIT 1''', (email, fecha_pedida, hora_pedida, 'cancelled')).fetchone()
+        else:
+            previa = conn.execute('''
+                SELECT id FROM appointments
+                WHERE phone = %s AND appointment_date = %s AND LEFT(appointment_time, 5) = %s
+                  AND status != %s AND reason = %s
+                ORDER BY id DESC LIMIT 1''', (phone, fecha_pedida, hora_pedida, 'cancelled', motivo)).fetchone()
     finally:
         conn.close()
     if previa:
@@ -4628,7 +4640,7 @@ def _sofia_registrar_cita(args, client_ip):
         print(f"ℹ️ Cita por chat ya existía ({previa_id}); no se duplica")
         return {'ok': True, 'fecha': fecha_pedida, 'hora': hora_pedida, 'nombre': first_name, 'email': email,
                 'ya_existia': True,
-                'correo_enviado': _ya_se_envio_email_cita(previa_id, email, 'pending', horas=72)}
+                'correo_enviado': bool(email) and _ya_se_envio_email_cita(previa_id, email, 'pending', horas=72)}
 
     # 2) Día habilitado, hora del horario y no ocupada (mismas reglas que el panel)
     ok, res = _validar_fecha_hora_cita_admin(fecha_pedida, hora_pedida)
@@ -4657,19 +4669,26 @@ def _sofia_registrar_cita(args, client_ip):
 
     # 1) Correo a la paciente (el que más importa). Su resultado real se le dice en el chat.
     correo_paciente = False
-    try:
-        correo_paciente = bool(enviar_email_confirmacion_cita(
-            email, first_name, last_name, fecha, hora, 'Consulta', 'pending', motivo,
-            appointment_id=appointment_id, force=True))  # cita recién creada: nunca es duplicado
-    except Exception as e:
-        print(f"❌ Cita por chat {appointment_id}: error enviando correo a la paciente: {e}")
-    if not correo_paciente:
-        print(f"❌ Cita por chat {appointment_id}: la paciente NO recibió el correo de confirmación")
+    if email:
+        try:
+            correo_paciente = bool(enviar_email_confirmacion_cita(
+                email, first_name, last_name, fecha, hora, 'Consulta', 'pending', motivo,
+                appointment_id=appointment_id, force=True))  # cita recién creada: nunca es duplicado
+        except Exception as e:
+            print(f"❌ Cita por chat {appointment_id}: error enviando correo a la paciente: {e}")
+        if not correo_paciente:
+            print(f"❌ Cita por chat {appointment_id}: la paciente NO recibió el correo de confirmación")
+    else:
+        print(f"ℹ️ Cita por chat {appointment_id}: la paciente no dio correo (se confirma por teléfono)")
 
-    # 2) Aviso a la doctora; si el correo de la paciente falló, se lo decimos para que la llame.
-    motivo_doctora = motivo if correo_paciente else (
-        f"{motivo}. ATENCIÓN: no se pudo enviar el correo de confirmación a la paciente; "
-        "contáctala por teléfono o WhatsApp.")
+    # 2) Aviso a la doctora; si la paciente no recibió correo, se lo decimos para que la llame.
+    if correo_paciente:
+        motivo_doctora = motivo
+    elif not email:
+        motivo_doctora = (f"{motivo}. La paciente no dio correo: confírmale la cita por teléfono o WhatsApp.")
+    else:
+        motivo_doctora = (f"{motivo}. ATENCIÓN: no se pudo enviar el correo de confirmación a la paciente; "
+                          "contáctala por teléfono o WhatsApp.")
     try:
         enviar_email_cita(first_name, last_name, email, phone, fecha, hora, None, seguro, None, motivo_doctora,
                           appointment_id=appointment_id)
