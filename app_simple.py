@@ -4743,6 +4743,27 @@ def _sofia_horario_semanal():
     return '\n'.join(lineas)
 
 
+_SOFIA_ARTICULOS_CACHE = {'t': 0.0, 'v': []}
+
+
+def _sofia_articulos():
+    """Artículos publicados (solo los aprobados) para que Sofía los recomiende. Cacheado 5 min."""
+    import time
+    ahora = time.time()
+    if ahora - _SOFIA_ARTICULOS_CACHE['t'] < 300:
+        return _SOFIA_ARTICULOS_CACHE['v']
+    valor = _SOFIA_ARTICULOS_CACHE['v']
+    try:
+        base = _canonical_base_url()
+        valor = [{'titulo': a['titulo'], 'resumen': a.get('meta_descripcion') or '',
+                  'url': f"{base}{url_for('articulo_detalle', slug=a['slug'])}"}
+                 for a in _articulos_publicados() if a.get('titulo') and a.get('slug')]
+    except Exception as e:
+        print(f"⚠️ Sofía: no se pudieron leer los artículos: {e}")
+    _SOFIA_ARTICULOS_CACHE.update(t=ahora, v=valor)
+    return valor
+
+
 @app.route('/api/chat', methods=['POST'])
 @rate_limit(max_requests=15, window=60)
 def api_chat():
@@ -4765,6 +4786,7 @@ def api_chat():
             consultar_horarios=_sofia_consultar_horarios,
             registrar_cita=lambda a: _sofia_registrar_cita(a, client_ip),
             recordatorio_anual=_sofia_recordatorio_anual,
+            articulos=_sofia_articulos(),
         )
     except Exception as e:
         print(f"❌ ERROR /api/chat: {type(e).__name__}: {e}")
@@ -13839,7 +13861,10 @@ def sitemap():
         print(f"⚠️ sitemap: no se pudieron leer los artículos: {e}")
         publicados = []
     if publicados:
-        urls.append({'path': url_for('articulos_lista'), 'priority': '0.7', 'changefreq': 'weekly'})
+        # lastmod de /articulos = fecha del artículo más reciente: así Google ve que la lista cambió
+        fechas = [f for f in ((a.get('updated_at') or a.get('published_at')) for a in publicados) if f]
+        urls.append({'path': url_for('articulos_lista'), 'priority': '0.8', 'changefreq': 'weekly',
+                     'lastmod': max(fechas).strftime('%Y-%m-%d') if fechas else None})
         for art in publicados:
             mod = art.get('updated_at') or art.get('published_at')
             urls.append({'path': url_for('articulo_detalle', slug=art['slug']), 'priority': '0.7',

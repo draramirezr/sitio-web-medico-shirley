@@ -262,26 +262,42 @@
     line-height: 1.7;
   }
 
+  /* Cierre en rosa claro: el pie de página ya es vino, así no se ven dos franjas del mismo tono */
   .seo-sd-close {
     position: relative;
     overflow: hidden;
-    background: linear-gradient(135deg, #6B3A4B 0%, #8d5566 55%, #CEB0B7 140%);
-    color: #fff;
+    background: #F6E8EC;
+    border-top: 1px solid #E3C4CE;
+    color: #4A2C36;
     text-align: center;
     padding: 4.5rem 1.25rem;
   }
   .seo-sd-close h2 {
     font-family: "Playfair Display", "Playfair Display Fallback", serif;
     font-size: clamp(1.8rem, 3vw, 2.5rem);
+    color: #4A2C36;
     margin: 0 0 0.75rem;
   }
   .seo-sd-close p {
     max-width: 32rem;
     margin: 0 auto 1.5rem;
-    color: rgba(255,255,255,0.85);
+    color: #5A5A5A;
     line-height: 1.65;
   }
-  .seo-sd-close .seo-sd-btn--solid { color: #6B3A4B; }
+  .seo-sd-close .seo-sd-btn--solid {
+    background: linear-gradient(135deg, #8B5A6B 0%, #6B3A4B 100%);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(107, 58, 75, .22);
+  }
+  .seo-sd-close .seo-sd-btn--solid:hover { color: #fff; }
+  .seo-sd-close .seo-sd-btn--ghost {
+    color: #6B3A4B;
+    border-color: #8B5A6B;
+  }
+  .seo-sd-close .seo-sd-btn--ghost:hover {
+    background: rgba(139, 90, 107, .08);
+    color: #6B3A4B;
+  }
 
   .seo-sd-reveal {
     opacity: 0;

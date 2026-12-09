@@ -4067,8 +4067,11 @@
                     .replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, (url) => {
                     const isMaps = /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(url);
                     const isWa = /wa\.me\//i.test(url);
-                    const label = isMaps ? '📍 Ver ubicación en Google Maps' : (isWa ? 'Escribir por WhatsApp' : url);
-                    const cls = isMaps || isWa ? ` class="chatbot-action-btn${isWa ? ' chatbot-action-btn--wa' : ' chatbot-action-btn--book'}"` : '';
+                    const isArt = /\/articulos\/[a-z0-9-]+\/?$/i.test(url);
+                    const label = isMaps ? '📍 Ver ubicación en Google Maps'
+                        : (isWa ? 'Escribir por WhatsApp'
+                        : (isArt ? (PAGE_KREYOL ? '📖 Li atik la' : '📖 Leer el artículo') : url));
+                    const cls = isMaps || isWa || isArt ? ` class="chatbot-action-btn${isWa ? ' chatbot-action-btn--wa' : ' chatbot-action-btn--book'}"` : '';
                     return `<a href="${url}" target="_blank" rel="noopener noreferrer"${cls}>${label}</a>`;
                 });
             };

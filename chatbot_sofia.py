@@ -693,8 +693,46 @@ def limpiar_historial(raw):
     return msgs
 
 
+MAX_ARTICULOS_PROMPT = 40
+_RE_URL_ARTICULO = re.compile(r'https?://[^\s<>()]*?/articulos/[a-z0-9-]+', re.I)
+
+
+def bloque_articulos(articulos):
+    """Lista de artículos publicados (aprobados por la doctora) para que Sofía los recomiende."""
+    if not articulos:
+        return ''
+    lineas = []
+    for a in articulos[:MAX_ARTICULOS_PROMPT]:
+        titulo = (a.get('titulo') or '').strip()
+        url = (a.get('url') or '').strip()
+        if not titulo or not url:
+            continue
+        resumen = ' '.join((a.get('resumen') or '').split())[:220]
+        lineas.append(f"- {titulo} — {resumen} — {url}" if resumen else f"- {titulo} — {url}")
+    if not lineas:
+        return ''
+    return (
+        "# Artículos del blog de la doctora (publicados y revisados por ella)\n"
+        + '\n'.join(lineas) + "\n"
+        "Si la pregunta del paciente coincide claramente con uno de estos artículos, responde breve (1 o 2 oraciones), "
+        "deja el enlace completo de ESE artículo, tal cual, en una línea aparte, y ofrece agendar si aplica. "
+        "Recomienda como máximo un artículo por mensaje y solo cuando venga al caso: nunca en medio del proceso de agendar. "
+        "No inventes artículos ni enlaces: usa solo los de esta lista. El artículo no reemplaza la consulta: "
+        "ante síntomas o dudas personales, sigue recomendando la cita con la doctora."
+    )
+
+
+def filtrar_enlaces_articulos(texto, articulos):
+    """Quita cualquier enlace a /articulos/... que no sea de un artículo publicado (evita enlaces inventados)."""
+    if not texto or '/articulos/' not in texto:
+        return texto
+    validos = {(a.get('url') or '').rstrip('/') for a in (articulos or [])}
+    limpio = _RE_URL_ARTICULO.sub(lambda m: m.group(0) if m.group(0).rstrip('/') in validos else '', texto)
+    return re.sub(r'\n{3,}', '\n\n', limpio).strip()
+
+
 def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_semanal,
-              consultar_horarios, registrar_cita, recordatorio_anual=None, maps_url=''):
+              consultar_horarios, registrar_cita, recordatorio_anual=None, maps_url='', articulos=None):
     """Devuelve (texto_respuesta, cita_registrada: bool).
 
     Si registrar_cita sale bien, la respuesta NO la escribe la IA: se devuelve en ese momento
@@ -720,6 +758,8 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
             f"{ahora_rd.strftime('%Y-%m-%d')}, {ahora_rd.strftime('%H:%M')}."
         )},
     ]
+    if bloque_articulos(articulos):
+        system.append({"type": "text", "text": bloque_articulos(articulos)})
     messages = list(historial)
     cita_ok = False
     usadas = set()        # herramientas que respondieron bien en ESTA petición
@@ -1033,6 +1073,10 @@ def botones_para(texto, ctx, ultimo_usuario=''):
 def responder(historial, **kwargs):
     """Devuelve (texto_respuesta, cita_registrada: bool, botones: list)."""
     texto, cita_ok, ctx = _responder(historial, **kwargs)
+    try:
+        texto = filtrar_enlaces_articulos(texto, kwargs.get('articulos'))
+    except Exception as e:
+        print(f"⚠️ Sofía: no se pudieron revisar los enlaces de artículos: {e}")
     try:
         ultimo = next((m.get('content') for m in reversed(historial)
                        if m.get('role') == 'user' and isinstance(m.get('content'), str)), '')
