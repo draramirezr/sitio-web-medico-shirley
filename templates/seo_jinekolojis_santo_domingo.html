@@ -163,6 +163,29 @@
     background: rgba(255,255,255,0.12);
     color: #fff;
   }
+  /* Botones de la primera sección: mismo formato que los del inicio */
+  .seo-ht-hero .seo-ht-ctas { gap: 14px; align-items: center; }
+  .seo-ht-hero .seo-ht-btn {
+    padding: 12px 18px;
+    gap: 10px;
+    font-size: 1rem;
+    box-shadow: none;
+    user-select: none;
+  }
+  .seo-ht-hero .seo-ht-btn:hover { transform: scale(1.08) translateY(-2px); text-decoration: none; }
+  .seo-ht-hero .seo-ht-btn:active { transform: scale(0.98); }
+  .seo-ht-hero .seo-ht-btn--solid {
+    background: linear-gradient(135deg, #8B5A6B 0%, #6B3A4B 100%);
+    color: #fff;
+  }
+  .seo-ht-hero .seo-ht-btn--ghost,
+  .seo-ht-hero .seo-ht-btn--ghost:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #fff;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
 
   @keyframes seoHtIn {
     to { opacity: 1; transform: translateY(0); }
@@ -365,16 +388,13 @@
         Doktè fanm nan Zòn Oriental. Konsiltasyon klè, respektè, an kreyòl oswa panyòl.
       </p>
       <div class="seo-ht-ctas">
-        <a class="seo-ht-btn seo-ht-btn--solid"
-           href="https://wa.me/18297405073?text=Bonjou%20Dokt%C3%A8%2C%20mwen%20ta%20renmen%20pran%20yon%20randevou%20(jinekol%C3%B2g)."
-           target="_blank"
-           rel="noopener noreferrer"
-           data-gtm-event="whatsapp_click"
-           data-gtm-location="seo_kreyol">
-          <i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp 829-740-5073
+        <a class="seo-ht-btn seo-ht-btn--solid" href="{{ url_for('request_appointment') }}">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3zm1 15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8h16v8zM4 9V7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2H4zm7 3h2v2h2v2h-2v2h-2v-2H9v-2h2v-2z"/></svg>
+          Pran randevou
         </a>
-        <a class="seo-ht-btn seo-ht-btn--ghost" href="{{ url_for('request_appointment') }}">
-          <i class="fas fa-calendar-plus" aria-hidden="true"></i> Pran randevou
+        <a class="seo-ht-btn seo-ht-btn--ghost" href="tel:+18297405073">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.3 1.1L6.6 10.8z"/></svg>
+          (829) 740-5073
         </a>
       </div>
     </div>

@@ -117,6 +117,29 @@
     background: rgba(255,255,255,0.12);
     color: #fff;
   }
+  /* Botones de la primera sección: mismo formato que los del inicio */
+  .seo-sd-hero .seo-sd-ctas { gap: 14px; align-items: center; }
+  .seo-sd-hero .seo-sd-btn {
+    padding: 12px 18px;
+    gap: 10px;
+    font-size: 1rem;
+    box-shadow: none;
+    user-select: none;
+  }
+  .seo-sd-hero .seo-sd-btn:hover { transform: scale(1.08) translateY(-2px); text-decoration: none; }
+  .seo-sd-hero .seo-sd-btn:active { transform: scale(0.98); }
+  .seo-sd-hero .seo-sd-btn--solid {
+    background: linear-gradient(135deg, #8B5A6B 0%, #6B3A4B 100%);
+    color: #fff;
+  }
+  .seo-sd-hero .seo-sd-btn--ghost,
+  .seo-sd-hero .seo-sd-btn--ghost:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #fff;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
 
   @keyframes seoSdIn {
     to { opacity: 1; transform: translateY(0); }
