@@ -6308,15 +6308,65 @@ def _render_articulo(a, vista_previa=False):
 def _articulos_publicados():
     conn = get_db_connection()
     try:
-        return _art_sql(conn, '''SELECT slug, titulo, meta_descripcion, published_at, updated_at FROM articulos
+        return _art_sql(conn, '''SELECT slug, titulo, tema, meta_descripcion, published_at, updated_at,
+                                        CHAR_LENGTH(cuerpo) AS largo FROM articulos
                                  WHERE estado = 'publicado' ORDER BY published_at DESC LIMIT 500''').fetchall() or []
     finally:
         conn.close()
 
 
+# Temas del blog: se asignan solos por palabras clave del título/tema (el primero que coincide gana).
+_ARTICULO_TEMAS = [
+    ('fertilidad', 'Fertilidad y anticoncepción', 'fa-seedling',
+     ('anticoncep', 'pildora', 'píldora', 'implante', 'fertilidad', 'infertilidad', 'ovulacion', 'ovulación',
+      'quedar embarazada', 'planificacion', 'planificación')),
+    ('embarazo', 'Embarazo', 'fa-baby',
+     ('embaraz', 'prenatal', 'parto', 'gestaci', 'cesarea', 'cesárea', 'lactancia', 'posparto', 'obstetr', 'bebe', 'bebé')),
+    ('menopausia', 'Menopausia', 'fa-leaf',
+     ('menopaus', 'climaterio', 'perimenopaus', 'sofocos', 'calores')),
+    ('ciclo', 'Ciclo menstrual', 'fa-calendar-alt',
+     ('menstrua', 'regla', 'periodo', 'período', 'sangrado', 'colicos', 'cólicos', 'premenstrual', 'endometriosis',
+      'ovario poliquistico', 'ovario poliquístico', 'ovarios poliqu')),
+    ('infecciones', 'Infecciones', 'fa-shield-virus',
+     ('infecci', 'flujo', 'candid', 'hongo', 'vaginosis', 'transmision sexual', 'transmisión sexual',
+      'herpes', 'clamidia', 'cistitis', 'urinari')),
+    ('prevencion', 'Prevención', 'fa-stethoscope',
+     ('papanicola', 'citologi', 'citologí', 'chequeo', 'vph', 'papiloma', 'vacuna', 'mamograf', 'cancer', 'cáncer',
+      'prevenc', 'mamas', 'senos', 'ecografi', 'ecografí', 'sonograf')),
+    ('estetica', 'Estética y funcional', 'fa-spa',
+     ('laser', 'láser', 'estetic', 'estétic', 'rejuvenec', 'incontinencia', 'resequedad', 'sequedad', 'labioplast')),
+]
+_ARTICULO_TEMA_GENERAL = ('general', 'Salud femenina', 'fa-heart')
+
+
+def _tema_de_articulo(a):
+    texto = f" {(a.get('titulo') or '')} {(a.get('tema') or '')} ".lower()
+    for clave, nombre, icono, palabras in _ARTICULO_TEMAS:
+        if any(re.search(r'\b' + re.escape(p), texto) for p in palabras):
+            return clave, nombre, icono
+    return _ARTICULO_TEMA_GENERAL
+
+
+def _articulos_para_lista():
+    """Artículos publicados con tema y minutos de lectura, más la lista de temas que tienen artículos."""
+    arts = []
+    for fila in _articulos_publicados():
+        a = dict(fila)
+        a['tema_clave'], a['tema_nombre'], a['tema_icono'] = _tema_de_articulo(a)
+        palabras = (a.get('largo') or 0) / 6.0          # ~6 caracteres por palabra en español
+        a['minutos'] = max(1, int(round(palabras / 200.0)))
+        arts.append(a)
+    presentes = {a['tema_clave'] for a in arts}
+    temas = [(c, n, i) for c, n, i, _ in _ARTICULO_TEMAS if c in presentes]
+    if _ARTICULO_TEMA_GENERAL[0] in presentes:
+        temas.append(_ARTICULO_TEMA_GENERAL)
+    return arts, temas
+
+
 @app.route('/articulos')
 def articulos_lista():
-    return render_template('articulos.html', articulos=_articulos_publicados())
+    arts, temas = _articulos_para_lista()
+    return render_template('articulos.html', articulos=arts, temas=temas)
 
 
 @app.route('/articulos/<slug>')
@@ -6331,7 +6381,8 @@ def articulo_detalle(slug):
             conn.close()
     if not a:
         # 404 real (para que Google lo quite si se despublicó), mostrando los demás artículos
-        return render_template('articulos.html', articulos=_articulos_publicados(), no_encontrado=True), 404
+        arts, temas = _articulos_para_lista()
+        return render_template('articulos.html', articulos=arts, temas=temas, no_encontrado=True), 404
     return _render_articulo(a)
 
 

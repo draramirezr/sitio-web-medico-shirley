@@ -11,7 +11,7 @@
 
 {% block extra_meta %}
 <link rel="preload" as="image"
-      href="{{ url_for('static', filename='images/servicios-ginecologia-general.webp') }}?v=2"
+      href="{{ url_for('static', filename='images/dra-shirley-hero-bg.webp') }}?v=8"
       fetchpriority="high"
       type="image/webp">
 <script type="application/ld+json">
@@ -62,10 +62,10 @@
 <section class="seo-sd-hero seo-sd-page">
   <img
     class="seo-sd-hero-bg"
-    src="{{ url_for('static', filename='images/servicios-ginecologia-general.webp') }}?v=2"
+    src="{{ url_for('static', filename='images/dra-shirley-hero-bg.webp') }}?v=8"
     alt="Primera consulta ginecológica con Dra. Shirley Ramírez en Santo Domingo Este"
     width="1200"
-    height="800"
+    height="1800"
     fetchpriority="high"
     decoding="async"
   >
@@ -201,24 +201,6 @@
   </div>
 </section>
 
-<section class="seo-sd-close seo-sd-page">
-  <div class="container seo-sd-reveal">
-    <h2>Agenda tu primera consulta</h2>
-    <p>
-      Solicita tu cita en línea o escríbenos por WhatsApp. Te atendemos con calma y sin prisas.
-    </p>
-    <div class="seo-sd-ctas" style="justify-content:center;">
-      <a class="seo-sd-btn seo-sd-btn--solid" href="{{ url_for('request_appointment') }}">
-        <i class="fas fa-calendar-plus" aria-hidden="true"></i> Solicitar cita
-      </a>
-      <a class="seo-sd-btn seo-sd-btn--ghost"
-         href="https://wa.me/18297405073?text=Hola,%20quiero%20agendar%20una%20cita%20de%20ginecolog%C3%ADa"
-         target="_blank" rel="noopener noreferrer">
-        <i class="fab fa-whatsapp" aria-hidden="true"></i> Consultar por WhatsApp
-      </a>
-    </div>
-  </div>
-</section>
 
 {% include 'partials/seo_sd_reveal_script.html' %}
 {% endblock %}

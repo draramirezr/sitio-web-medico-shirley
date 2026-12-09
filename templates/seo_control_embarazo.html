@@ -11,7 +11,7 @@
 
 {% block extra_meta %}
 <link rel="preload" as="image"
-      href="{{ url_for('static', filename='images/consulta-dra-shirley-1100.webp') }}?v=1"
+      href="{{ url_for('static', filename='images/dra-shirley-hero-bg.webp') }}?v=8"
       fetchpriority="high"
       type="image/webp">
 <script type="application/ld+json">
@@ -54,10 +54,10 @@
 <section class="seo-sd-hero seo-sd-page">
   <img
     class="seo-sd-hero-bg"
-    src="{{ url_for('static', filename='images/consulta-dra-shirley-1100.webp') }}?v=1"
+    src="{{ url_for('static', filename='images/dra-shirley-hero-bg.webp') }}?v=8"
     alt="Dra. Shirley Ramírez, obstetra, en consulta con una paciente en Santo Domingo Este"
-    width="1100"
-    height="786"
+    width="1200"
+    height="1800"
     fetchpriority="high"
     decoding="async"
   >
@@ -230,24 +230,6 @@
   </div>
 </section>
 
-<section class="seo-sd-close seo-sd-page">
-  <div class="container seo-sd-reveal">
-    <h2>Agenda tu control prenatal</h2>
-    <p>
-      Si buscas obstetra en Santo Domingo Este con atención cercana, escríbeme y coordinamos tu consulta.
-    </p>
-    <div class="seo-sd-ctas" style="justify-content:center;">
-      <a class="seo-sd-btn seo-sd-btn--solid"
-         href="https://wa.me/18297405073?text=Hola,%20quiero%20agendar%20control%20prenatal%20(control%20de%20embarazo)"
-         target="_blank" rel="noopener noreferrer">
-        <i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp
-      </a>
-      <a class="seo-sd-btn seo-sd-btn--ghost" href="{{ url_for('request_appointment') }}">
-        Solicitar cita en línea
-      </a>
-    </div>
-  </div>
-</section>
 
 {% include 'partials/seo_sd_reveal_script.html' %}
 {% endblock %}
