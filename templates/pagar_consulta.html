@@ -107,6 +107,11 @@
   .pago-field.has-error input { border-color: #b23a48; }
   .pago-err { color: #b23a48; font-size: .85rem; margin-top: 5px; }
   .pago-full { grid-column: 1 / -1; }
+  .pago-sub {
+    font-size: .95rem; font-weight: 700; color: #6B3A4B !important;
+    margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid #EBD9DF;
+  }
+  .pago-sub span { font-weight: 500; color: #8A747C; }
   .pago-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
   .pago-aviso {
@@ -225,7 +230,7 @@
         <h3>Datos del paciente</h3>
         <p class="pago-form-sub">Solo lo necesario para identificar el pago. No pedimos información médica.</p>
         <div class="pago-grid">
-          <div class="pago-field pago-full {% if errores.paciente %}has-error{% endif %}">
+          <div class="pago-field {% if errores.paciente %}has-error{% endif %}">
             <label for="paciente">Nombre completo del paciente</label>
             <input id="paciente" name="paciente" type="text" maxlength="80" autocomplete="off" required
                    value="{{ datos.paciente or '' }}" placeholder="Ej.: María Pérez Gómez">
@@ -237,11 +242,21 @@
                    value="{{ datos.telefono or '' }}" placeholder="Ej.: 809-555-1234">
             {% if errores.telefono %}<div class="pago-err">{{ errores.telefono }}</div>{% endif %}
           </div>
+        </div>
+
+        <h4 class="pago-sub">Quien paga <span>(opcional)</span></h4>
+        <div class="pago-grid">
           <div class="pago-field {% if errores.pagador %}has-error{% endif %}">
-            <label for="pagador">Tu nombre <span>(opcional)</span></label>
+            <label for="pagador">Tu nombre</label>
             <input id="pagador" name="pagador" type="text" maxlength="80" autocomplete="name"
                    value="{{ datos.pagador or '' }}" placeholder="Quien realiza el pago">
             {% if errores.pagador %}<div class="pago-err">{{ errores.pagador }}</div>{% endif %}
+          </div>
+          <div class="pago-field {% if errores.pagador_telefono %}has-error{% endif %}">
+            <label for="pagador_telefono">Tu teléfono</label>
+            <input id="pagador_telefono" name="pagador_telefono" type="tel" inputmode="tel" maxlength="25"
+                   autocomplete="tel" value="{{ datos.pagador_telefono or '' }}" placeholder="Con código de país, ej.: +1 305 555 1234">
+            {% if errores.pagador_telefono %}<div class="pago-err">{{ errores.pagador_telefono }}</div>{% endif %}
           </div>
         </div>
         <div class="pago-hp" aria-hidden="true">
@@ -309,6 +324,11 @@
     if (!(dig.length === 10 && /^(809|829|849)/.test(dig))) {
       marca(tel, 'Escribe un teléfono de RD válido (809, 829 u 849 + 7 dígitos).'); ok = false;
     } else marca(tel, '');
+    var ptel = document.getElementById('pagador_telefono');
+    var pdig = ptel.value.replace(/\D/g, '');
+    if (ptel.value.trim() && (pdig.length < 7 || pdig.length > 15 || /[^\d+\s().-]/.test(ptel.value))) {
+      marca(ptel, 'Revisa tu teléfono (incluye el código de país).'); ok = false;
+    } else marca(ptel, '');
 
     if (!ok) { e.preventDefault(); return; }
     var btn = document.getElementById('pagoSubmit');

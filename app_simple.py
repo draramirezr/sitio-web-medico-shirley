@@ -6360,7 +6360,18 @@ def _telefono_rd(valor):
     return ''
 
 
-def _guardar_pago_consulta(opcion, paciente, telefono, pagador, client_ip):
+def _telefono_internacional(valor):
+    """Teléfono opcional de quien paga (cualquier país). Devuelve (texto_limpio, ok)."""
+    valor = ' '.join((valor or '').split())[:25]
+    if not valor:
+        return '', True
+    digitos = re.sub(r'\D', '', valor)
+    if re.search(r'[^\d+\s().-]', valor) or not 7 <= len(digitos) <= 15:
+        return valor, False
+    return valor, True
+
+
+def _guardar_pago_consulta(opcion, paciente, telefono, pagador, pagador_telefono, client_ip):
     """Guarda la intención de pago (estado 'pendiente_verificacion'). Devuelve el id o None."""
     conn = get_db_connection()
     try:
@@ -6372,16 +6383,21 @@ def _guardar_pago_consulta(opcion, paciente, telefono, pagador, client_ip):
                 paciente VARCHAR(80) NOT NULL,
                 telefono VARCHAR(20) NOT NULL,
                 pagador VARCHAR(80),
+                pagador_telefono VARCHAR(25),
                 estado VARCHAR(30) NOT NULL DEFAULT 'pendiente_verificacion',
                 ip VARCHAR(64),
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 INDEX idx_pagos_consulta_fecha (created_at)
             )
         ''')
+        # La tabla pudo crearse antes de existir esta columna
+        if not conn.execute("SHOW COLUMNS FROM pagos_consulta LIKE 'pagador_telefono'").fetchone():
+            conn.execute("ALTER TABLE pagos_consulta ADD COLUMN pagador_telefono VARCHAR(25) NULL AFTER pagador")
         cur = conn.execute(
-            '''INSERT INTO pagos_consulta (tipo, monto_usd, paciente, telefono, pagador, ip)
-               VALUES (%s, %s, %s, %s, %s, %s)''',
-            (opcion, PAGO_CONSULTA_OPCIONES[opcion]['monto'], paciente, telefono, pagador or None, client_ip[:64]),
+            '''INSERT INTO pagos_consulta (tipo, monto_usd, paciente, telefono, pagador, pagador_telefono, ip)
+               VALUES (%s, %s, %s, %s, %s, %s, %s)''',
+            (opcion, PAGO_CONSULTA_OPCIONES[opcion]['monto'], paciente, telefono, pagador or None,
+             pagador_telefono or None, client_ip[:64]),
         )
         nuevo_id = cur.lastrowid
         conn.commit()
@@ -6390,7 +6406,7 @@ def _guardar_pago_consulta(opcion, paciente, telefono, pagador, client_ip):
         conn.close()
 
 
-def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador):
+def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_telefono=''):
     """Aviso a la doctora: alguien va camino de PayPal. NO es una confirmación de pago."""
     from markupsafe import escape
     o = PAGO_CONSULTA_OPCIONES[opcion]
@@ -6405,6 +6421,7 @@ def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador):
         <tr><td style="padding:6px 0;color:#777">Paciente</td><td>{escape(paciente)}</td></tr>
         <tr><td style="padding:6px 0;color:#777">Teléfono (RD)</td><td>{escape(telefono)}</td></tr>
         <tr><td style="padding:6px 0;color:#777">Quien paga</td><td>{escape(pagador) if pagador else 'No indicado'}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Teléfono de quien paga</td><td>{escape(pagador_telefono) if pagador_telefono else 'No indicado'}</td></tr>
       </table>
     </div>"""
     return send_email_api(to_email=EMAIL_DESTINATARIO,
@@ -6425,6 +6442,7 @@ def pagar_consulta():
         'paciente': ' '.join((f.get('paciente') or '').split())[:80],
         'telefono': (f.get('telefono') or '').strip()[:25],
         'pagador': ' '.join((f.get('pagador') or '').split())[:80],
+        'pagador_telefono': ' '.join((f.get('pagador_telefono') or '').split())[:25],
     }
     if (f.get('website') or '').strip():          # campo trampa: solo lo llenan los bots
         return redirect(url_for('pagar_consulta'))
@@ -6440,18 +6458,22 @@ def pagar_consulta():
         errores['telefono'] = 'Escribe un teléfono de RD válido (809, 829 u 849 + 7 dígitos).'
     if datos['pagador'] and not _RE_NOMBRE_PAGO.match(datos['pagador']):
         errores['pagador'] = 'Revisa el nombre de quien paga (solo letras).'
+    pagador_telefono, tel_ok = _telefono_internacional(datos['pagador_telefono'])
+    if not tel_ok:
+        errores['pagador_telefono'] = 'Revisa tu teléfono (incluye el código de país).'
     if errores:
         return render_template('pagar_consulta.html', opciones=opciones, errores=errores, datos=datos), 400
 
     client_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
     pago_id = None
     try:
-        pago_id = _guardar_pago_consulta(datos['opcion'], datos['paciente'], telefono, datos['pagador'], client_ip)
+        pago_id = _guardar_pago_consulta(datos['opcion'], datos['paciente'], telefono, datos['pagador'],
+                                         pagador_telefono, client_ip)
     except Exception as e:
         print(f"⚠️ pagar-consulta: no se pudo guardar el registro: {type(e).__name__}: {e}")
     ref = f"PC-{pago_id:05d}" if pago_id else f"PC-{secrets.token_hex(3).upper()}"
     try:
-        _avisar_pago_consulta(ref, datos['opcion'], datos['paciente'], telefono, datos['pagador'])
+        _avisar_pago_consulta(ref, datos['opcion'], datos['paciente'], telefono, datos['pagador'], pagador_telefono)
     except Exception as e:
         print(f"⚠️ pagar-consulta {ref}: no se pudo avisar a la doctora: {e}")
     o = opciones[datos['opcion']]
