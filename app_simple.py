@@ -290,6 +290,35 @@ SITE_MAPS_EMBED_URL = (
 SITE_PHONE_DISPLAY = '(829) 740-5073'
 SITE_PHONE_E164 = '+18297405073'
 
+
+# Pago de consultas desde el extranjero (PayPal.Me de una cuenta personal; sin API de PayPal).
+# Los enlaces se configuran en variables de entorno (Railway), por ejemplo:
+#   PAYPAL_LINK_INSURANCE=https://paypal.me/USUARIO/30USD
+#   PAYPAL_LINK_NO_INSURANCE=https://paypal.me/USUARIO/40USD
+def _paypal_link_env(nombre):
+    """Lee un enlace de PayPal de la configuración; solo acepta https://paypal.me o https://www.paypal.com."""
+    from urllib.parse import urlparse
+    valor = (os.getenv(nombre) or '').strip().strip('"').strip("'")
+    if not valor:
+        return ''
+    try:
+        u = urlparse(valor)
+    except ValueError:
+        u = None
+    if not u or u.scheme != 'https' or (u.hostname or '').lower() not in (
+            'paypal.me', 'www.paypal.me', 'paypal.com', 'www.paypal.com'):
+        print(f"⚠️ {nombre} no es un enlace https de PayPal válido; el pago queda desactivado")
+        return ''
+    return valor
+
+
+PAYPAL_LINK_INSURANCE = _paypal_link_env('PAYPAL_LINK_INSURANCE')
+PAYPAL_LINK_NO_INSURANCE = _paypal_link_env('PAYPAL_LINK_NO_INSURANCE')
+PAGO_CONSULTA_OPCIONES = {
+    'con-seguro': {'titulo': 'Consulta con seguro', 'monto': '30.00', 'link': PAYPAL_LINK_INSURANCE},
+    'sin-seguro': {'titulo': 'Consulta sin seguro', 'monto': '40.00', 'link': PAYPAL_LINK_NO_INSURANCE},
+}
+
 # Recordatorios anuales de chequeo (opt-in)
 CRON_SECRET = (os.getenv('CRON_SECRET') or '').strip()
 ANNUAL_REMINDER_MIN_DAYS = int(os.getenv('ANNUAL_REMINDER_MIN_DAYS', '335'))  # ~11 meses (1.er aviso)
@@ -6312,6 +6341,123 @@ def _articulos_publicados():
                                  WHERE estado = 'publicado' ORDER BY published_at DESC LIMIT 500''').fetchall() or []
     finally:
         conn.close()
+
+
+# ==================== PAGO DE CONSULTAS DESDE EL EXTRANJERO (PayPal.Me) ====================
+# No hay integración con la API de PayPal: el sitio solo lleva al familiar al enlace PayPal.Me
+# con el importe. El pago NUNCA se da por hecho: el consultorio lo verifica a mano en PayPal.
+
+_RE_NOMBRE_PAGO = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿÑñ' .-]{3,80}$")
+
+
+def _telefono_rd(valor):
+    """Normaliza un teléfono de RD (809/829/849 + 7 dígitos). Devuelve '' si no es válido."""
+    digitos = re.sub(r'\D', '', valor or '')
+    if len(digitos) == 11 and digitos.startswith('1'):
+        digitos = digitos[1:]
+    if len(digitos) == 10 and digitos[:3] in ('809', '829', '849'):
+        return f"({digitos[:3]}) {digitos[3:6]}-{digitos[6:]}"
+    return ''
+
+
+def _guardar_pago_consulta(opcion, paciente, telefono, pagador, client_ip):
+    """Guarda la intención de pago (estado 'pendiente_verificacion'). Devuelve el id o None."""
+    conn = get_db_connection()
+    try:
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS pagos_consulta (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                tipo VARCHAR(20) NOT NULL,
+                monto_usd DECIMAL(8,2) NOT NULL,
+                paciente VARCHAR(80) NOT NULL,
+                telefono VARCHAR(20) NOT NULL,
+                pagador VARCHAR(80),
+                estado VARCHAR(30) NOT NULL DEFAULT 'pendiente_verificacion',
+                ip VARCHAR(64),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_pagos_consulta_fecha (created_at)
+            )
+        ''')
+        cur = conn.execute(
+            '''INSERT INTO pagos_consulta (tipo, monto_usd, paciente, telefono, pagador, ip)
+               VALUES (%s, %s, %s, %s, %s, %s)''',
+            (opcion, PAGO_CONSULTA_OPCIONES[opcion]['monto'], paciente, telefono, pagador or None, client_ip[:64]),
+        )
+        nuevo_id = cur.lastrowid
+        conn.commit()
+        return nuevo_id
+    finally:
+        conn.close()
+
+
+def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador):
+    """Aviso a la doctora: alguien va camino de PayPal. NO es una confirmación de pago."""
+    from markupsafe import escape
+    o = PAGO_CONSULTA_OPCIONES[opcion]
+    html = f"""
+    <div style="font-family:Arial,sans-serif;max-width:560px;color:#333">
+      <h2 style="color:#6B3A4B;margin:0 0 6px">Pago de consulta iniciado (sin confirmar)</h2>
+      <p style="margin:0 0 16px;color:#8a2c2c"><strong>Importante:</strong> esto NO confirma el pago. Revisa en PayPal
+         que llegó un pago de <strong>US${o['monto']}</strong> con la referencia <strong>{ref}</strong> antes de darlo por pagado.</p>
+      <table style="border-collapse:collapse;width:100%">
+        <tr><td style="padding:6px 0;color:#777">Referencia</td><td><strong>{ref}</strong></td></tr>
+        <tr><td style="padding:6px 0;color:#777">Tipo</td><td>{escape(o['titulo'])} — US${o['monto']}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Paciente</td><td>{escape(paciente)}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Teléfono (RD)</td><td>{escape(telefono)}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Quien paga</td><td>{escape(pagador) if pagador else 'No indicado'}</td></tr>
+      </table>
+    </div>"""
+    return send_email_api(to_email=EMAIL_DESTINATARIO,
+                          subject=f'Pago de consulta iniciado {ref} — {paciente} (verificar en PayPal)',
+                          html_content=html)
+
+
+@app.route('/pagar-consulta', methods=['GET', 'POST'])
+@rate_limit(max_requests=10, window=60)
+def pagar_consulta():
+    opciones = {k: dict(v, disponible=bool(v['link'])) for k, v in PAGO_CONSULTA_OPCIONES.items()}
+    if request.method == 'GET':
+        return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos={})
+
+    f = request.form
+    datos = {
+        'opcion': (f.get('opcion') or '').strip(),
+        'paciente': ' '.join((f.get('paciente') or '').split())[:80],
+        'telefono': (f.get('telefono') or '').strip()[:25],
+        'pagador': ' '.join((f.get('pagador') or '').split())[:80],
+    }
+    if (f.get('website') or '').strip():          # campo trampa: solo lo llenan los bots
+        return redirect(url_for('pagar_consulta'))
+    errores = {}
+    if datos['opcion'] not in PAGO_CONSULTA_OPCIONES:
+        errores['opcion'] = 'Elige el tipo de consulta.'
+    elif not opciones[datos['opcion']]['disponible']:
+        errores['opcion'] = 'Este pago aún no está disponible en línea. Escríbenos por WhatsApp.'
+    if not _RE_NOMBRE_PAGO.match(datos['paciente']) or len(datos['paciente'].split()) < 2:
+        errores['paciente'] = 'Escribe el nombre y apellido del paciente.'
+    telefono = _telefono_rd(datos['telefono'])
+    if not telefono:
+        errores['telefono'] = 'Escribe un teléfono de RD válido (809, 829 u 849 + 7 dígitos).'
+    if datos['pagador'] and not _RE_NOMBRE_PAGO.match(datos['pagador']):
+        errores['pagador'] = 'Revisa el nombre de quien paga (solo letras).'
+    if errores:
+        return render_template('pagar_consulta.html', opciones=opciones, errores=errores, datos=datos), 400
+
+    client_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
+    pago_id = None
+    try:
+        pago_id = _guardar_pago_consulta(datos['opcion'], datos['paciente'], telefono, datos['pagador'], client_ip)
+    except Exception as e:
+        print(f"⚠️ pagar-consulta: no se pudo guardar el registro: {type(e).__name__}: {e}")
+    ref = f"PC-{pago_id:05d}" if pago_id else f"PC-{secrets.token_hex(3).upper()}"
+    try:
+        _avisar_pago_consulta(ref, datos['opcion'], datos['paciente'], telefono, datos['pagador'])
+    except Exception as e:
+        print(f"⚠️ pagar-consulta {ref}: no se pudo avisar a la doctora: {e}")
+    o = opciones[datos['opcion']]
+    return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos=datos,
+                           paso_paypal={'ref': ref, 'titulo': o['titulo'], 'monto': o['monto'],
+                                        'link': o['link'], 'paciente': datos['paciente'], 'telefono': telefono})
 
 
 @app.route('/articulos')
@@ -13854,6 +14000,7 @@ def sitemap():
         {'path': url_for('seo_ginecologa_ars'), 'priority': '0.9', 'changefreq': 'monthly'},
         {'path': url_for('seo_primera_consulta'), 'priority': '0.8', 'changefreq': 'monthly'},
         {'path': url_for('seo_jinekolojis_santo_domingo'), 'priority': '0.85', 'changefreq': 'weekly'},
+        {'path': url_for('pagar_consulta'), 'priority': '0.6', 'changefreq': 'monthly'},
     ]
     try:
         publicados = _articulos_publicados()
