@@ -278,13 +278,6 @@
                                     <option value="">Seleccionar hora</option>
                                 </select>
                                 <small class="text-muted d-block mt-1" id="schedule_info"></small>
-                                {% if pago_en_linea %}
-                                <button type="button" class="pago-linea-btn" id="pagoLineaBtn"
-                                        data-gtm-event="pago_linea_click" data-gtm-location="request_appointment">
-                                    <i class="fas fa-credit-card" aria-hidden="true"></i>
-                                    <span>Pago en línea <small>(opcional)</small></span>
-                                </button>
-                                {% endif %}
                             </div>
 
                             <div class="col-12" id="emergency_section" style="display:none;">
@@ -751,46 +744,5 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     {% endif %}
 </script>
-
-{% if pago_en_linea %}
-<style>
-    .pago-linea-btn {
-        display: inline-flex; align-items: center; gap: 10px;
-        margin-top: 14px; padding: 11px 20px; border-radius: 12px;
-        border: 1.5px solid #8B5A6B; background: #fff; color: #6B3A4B;
-        font-weight: 700; font-size: .95rem; cursor: pointer;
-        transition: background .2s ease, color .2s ease, transform .2s ease;
-    }
-    .pago-linea-btn small { font-weight: 500; opacity: .8; }
-    .pago-linea-btn:hover { background: linear-gradient(135deg, #8B5A6B 0%, #6B3A4B 100%); color: #fff; transform: translateY(-1px); }
-</style>
-<script>
-    // "Pago en línea (opcional)": abre la página de pago en otra pestaña con el nombre y el teléfono
-    // ya escritos aquí. No envía la solicitud de cita ni guarda nada.
-    (function () {
-        const btn = document.getElementById('pagoLineaBtn');
-        if (!btn) return;
-        btn.addEventListener('click', function () {
-            const f = document.createElement('form');
-            f.method = 'POST';
-            f.action = '{{ url_for("pagar_consulta") }}';
-            f.target = '_blank';
-            const campos = {
-                prellenar: '1',
-                paciente: (document.getElementById('full_name') || {}).value || '',
-                telefono: (document.getElementById('phone') || {}).value || ''
-            };
-            Object.keys(campos).forEach(function (k) {
-                const i = document.createElement('input');
-                i.type = 'hidden'; i.name = k; i.value = campos[k];
-                f.appendChild(i);
-            });
-            document.body.appendChild(f);
-            f.submit();
-            f.remove();
-        });
-    })();
-</script>
-{% endif %}
 
 {% endblock %}

@@ -10,7 +10,7 @@
 {% block schema_page_name %}{% if lang == 'ht' %}Peye konsiltasyon depi aletranje | Dra. Shirley Ramírez{% else %}Pagar consulta desde el extranjero | Dra. Shirley Ramírez{% endif %}{% endblock %}
 {% block schema_page_description %}{% if lang == 'ht' %}Peman PayPal pou konsiltasyon fanmi nan Repiblik Dominikèn.{% else %}Pago con PayPal de consultas para familiares en República Dominicana.{% endif %}{% endblock %}
 {% block schema_page_in_language %}{{ 'ht' if lang == 'ht' else 'es' }}{% endblock %}
-{% block robots %}{% if paso_paypal or errores or origen %}noindex, nofollow{% else %}index, follow{% endif %}{% endblock %}
+{% block robots %}{% if paso_paypal or errores %}noindex, nofollow{% else %}index, follow{% endif %}{% endblock %}
 {% block extra_meta %}
 <link rel="alternate" hreflang="es" href="https://www.draramirez.com/pagar-consulta">
 <link rel="alternate" hreflang="ht" href="https://www.draramirez.com/peye-konsiltasyon">
@@ -177,15 +177,7 @@
 
 <section class="pago-hero">
   <div class="container">
-    {% if origen == 'cita' and ht %}
-    <span class="pago-kicker"><i class="fas fa-credit-card" aria-hidden="true"></i> Peman sou entènèt (opsyonèl)</span>
-    <h1>Peye konsiltasyon w <em>sou entènèt</em></h1>
-    <p>Peye kounye a ak PayPal oswa kat kredi/debi, epi vin nan randevou w ak tout bagay pare. Nou deja ranpli enfòmasyon ou yo.</p>
-    {% elif origen == 'cita' %}
-    <span class="pago-kicker"><i class="fas fa-credit-card" aria-hidden="true"></i> Pago en línea (opcional)</span>
-    <h1>Paga tu consulta <em>en línea</em></h1>
-    <p>Paga ahora con PayPal o con tarjeta de crédito/débito y llega a tu cita con todo listo. Ya completamos tus datos.</p>
-    {% elif ht %}
+    {% if ht %}
     <span class="pago-kicker"><i class="fas fa-globe-americas" aria-hidden="true"></i> Pou ayisyen ki aletranje</span>
     <h1>Bay moun ou renmen yo trankilite. <em>Peye konsiltasyon medikal yo depi nenpòt kote nan mond lan</em></h1>
     <p>Se yon fanmi oswa yon reprezantan ki aletranje ki fè peman an pou kouvri konsiltasyon medikal pasyan an nan Repiblik Dominikèn.</p>
@@ -298,7 +290,6 @@
             {% if errores.pagador_telefono %}<div class="pago-err">{{ errores.pagador_telefono }}</div>{% endif %}
           </div>
         </div>
-        {% if origen == 'cita' %}<input type="hidden" name="origen" value="cita">{% endif %}
         <div class="pago-hp" aria-hidden="true">
           <label for="website">No llenar</label>
           <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">

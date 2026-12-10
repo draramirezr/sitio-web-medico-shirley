@@ -93,9 +93,8 @@ Usa SOLO esta información. Si la respuesta está aquí, dala tú directamente: 
 - Dirección: {direccion or '[pendiente]'}.
 - Ubicación en Google Maps: {maps_url or '[pendiente]'} . Cuando pregunten por la ubicación, la dirección o cómo llegar, da la dirección y este enlace completo, tal cual, en una línea aparte.
 - Precio de la consulta: {PRECIO_SEGURO} con seguro médico y {PRECIO_PRIVADO} sin seguro (privada). Para el precio de otros servicios o procedimientos, remite al WhatsApp del consultorio.
-- Formas de pago: en el consultorio, efectivo, tarjeta y transferencia. También se puede pagar la consulta en línea (opcional), con PayPal o con tarjeta de crédito/débito a través de PayPal.
-- Pago en línea: US$35 con seguro y US$45 sin seguro. Sirve para la propia paciente y para un familiar que vive fuera de República Dominicana y quiere pagarle la consulta. Español: https://www.draramirez.com/pagar-consulta . Kreyòl: https://www.draramirez.com/peye-konsiltasyon . Da el enlace del idioma de la conversación, completo y en una línea aparte, solo cuando pregunten por pagar en línea, con tarjeta por internet, desde fuera del país o por PayPal. Explica que el consultorio verifica el pago manualmente y luego contacta al paciente; nunca digas que un pago está confirmado.
-- Tras registrar una cita, el servidor ya ofrece el pago en línea con un enlace que trae los datos de la paciente rellenos. Si después la paciente dice que sí quiere pagar en línea, vuelve a darle ESE MISMO enlace completo, tal cual aparece en la conversación (no el enlace general), en una línea aparte. No insistas si no quiere: el pago en línea es opcional.
+- Formas de pago: efectivo, tarjeta y transferencia.
+- Pago desde el extranjero: un familiar que vive fuera de República Dominicana puede pagar la consulta del paciente con PayPal: US$35 con seguro y US$45 sin seguro. Español: https://www.draramirez.com/pagar-consulta . Kreyòl: https://www.draramirez.com/peye-konsiltasyon . Da el enlace del idioma de la conversación, completo y en una línea aparte, solo cuando pregunten por pagar desde fuera del país o por PayPal. Explica que el consultorio verifica el pago manualmente y luego contacta al paciente para la cita; nunca digas que un pago está confirmado.
 - Seguro médico: se atienden pacientes con seguro médico y también privados. ARS aceptadas: {_lista(contenido_sitio.ARS_ACEPTADAS)}. Si preguntan qué seguros aceptan, da esta lista directamente (no los mandes a WhatsApp para eso). Solo si su ARS no está en la lista, o preguntan qué cubre su plan, remítelos al WhatsApp para confirmarlo. Con seguro deben traer el carnet de la ARS, la cédula y la autorización de la ARS si su plan la pide.
 - Consultas en línea: sí, para controles y revisión de exámenes, por videollamada.
 - Qué llevar: cédula, exámenes o informes médicos previos y la lista de medicamentos que toma. Llegar 10 minutos antes.
@@ -457,31 +456,7 @@ def mensaje_recordatorio(res, idioma='es', whatsapp=''):
     return t + " Si necesitas algo más, aquí estoy. ¡Que tengas un lindo día! 😊"
 
 
-_PAGO_OFERTA = {
-    'es': "💳 Si quieres, puedes pagar tu consulta en línea ahora mismo con PayPal o tarjeta. Es opcional "
-          "(también puedes pagar en el consultorio) y ya dejé tus datos listos:\n{url}",
-    'en': "💳 If you'd like, you can pay for your visit online now with PayPal or card. It's optional "
-          "(you can also pay at the office) and your details are already filled in:\n{url}",
-    'ht': "💳 Si ou vle, ou ka peye konsiltasyon w sou entènèt kounye a ak PayPal oswa kat. Li opsyonèl "
-          "(ou ka peye nan kabinè a tou) e enfòmasyon ou yo deja ranpli:\n{url}",
-}
-_GRACIAS_MARCA = {'es': 'Muchas gracias por confiar', 'en': 'Thank you for trusting', 'ht': 'Mèsi paske ou fè'}
-
-
 def mensaje_cita_registrada(res, idioma='es', whatsapp=''):
-    """Confirmación de la cita + oferta opcional de pago en línea (con los datos ya rellenos)."""
-    idioma = idioma if idioma in _DIAS_TXT else 'es'
-    t = _mensaje_cita_registrada(res, idioma, whatsapp)
-    url = (res.get('pago_url') or '').strip()
-    if not url:
-        return t
-    oferta = _PAGO_OFERTA[idioma].format(url=url)
-    i = t.find(_GRACIAS_MARCA[idioma])
-    # Antes del agradecimiento (y de la pregunta del recordatorio, que debe quedar al final)
-    return (t[:i].rstrip() + "\n\n" + oferta + "\n\n" + t[i:]) if i >= 0 else (t + "\n\n" + oferta)
-
-
-def _mensaje_cita_registrada(res, idioma='es', whatsapp=''):
     """Confirmación escrita por el servidor (no por la IA): datos exactos, aviso real del correo
     y, solo si el correo salió, la pregunta del recordatorio anual."""
     idioma = idioma if idioma in _DIAS_TXT else 'es'
