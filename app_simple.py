@@ -1256,6 +1256,8 @@ def inject_recaptcha():
     """Variables globales para templates (reCAPTCHA, Google Ads, Search Console)."""
     return {
         'RECAPTCHA_SITE_KEY': RECAPTCHA_SITE_KEY,
+        # Botón "Pago en línea (opcional)" del formulario de citas: solo si hay algún enlace de PayPal
+        'pago_en_linea': bool(PAYPAL_LINK_INSURANCE or PAYPAL_LINK_NO_INSURANCE),
         'google_tag_id': GOOGLE_TAG_ID,
         'google_ads_id': GOOGLE_ADS_ID,
         'google_gtag_loader_id': GOOGLE_GTAG_LOADER_ID,
@@ -2774,8 +2776,8 @@ def index():
             # Octubre: activar Cáncer de Mama
             if actualizar_configuracion('tema_principal', 'cancer_mama'):
                 tema = 'cancer_mama'
-        elif mes_actual == 12 and 15 <= dia_actual <= 26 and tema == 'original':
-            # 15–26 de Diciembre: Navidad
+        elif mes_actual == 12 and 10 <= dia_actual <= 30 and tema == 'original':
+            # 10–30 de Diciembre: Navidad
             if actualizar_configuracion('tema_principal', 'navidad'):
                 tema = 'navidad'
         
@@ -2799,8 +2801,8 @@ def index():
             # Noviembre: desactivar Cáncer de Mama
             if actualizar_configuracion('tema_principal', 'original'):
                 tema = 'original'
-        elif mes_actual == 12 and dia_actual >= 27 and tema == 'navidad':
-            # 27+ Diciembre: quitar Navidad
+        elif mes_actual == 12 and dia_actual >= 31 and tema == 'navidad':
+            # 31 de Diciembre: quitar Navidad
             if actualizar_configuracion('tema_principal', 'original'):
                 tema = 'original'
     except Exception as e:
@@ -4644,6 +4646,14 @@ def _sofia_registrar_cita(args, client_ip):
     hora_pedida = str(args.get('hora') or '').strip()[:5]
     seguro = 'Con seguro' if args.get('con_seguro') else 'Privado'
     motivo = 'Solicitada por el chat (Sofía)'
+    # Enlace opcional para pagar en línea, con los datos ya dados en el chat
+    try:
+        pago_url = _pago_prefill_url(f'{first_name} {last_name}', phone,
+                                     'con-seguro' if args.get('con_seguro') else 'sin-seguro',
+                                     'ht' if args.get('idioma') == 'ht' else 'es')
+    except Exception as e:
+        print(f"⚠️ Cita por chat: no se pudo preparar el enlace de pago: {e}")
+        pago_url = ''
 
     # 1) ¿Es la MISMA cita ya registrada (el modelo repitió la herramienta)? Antes de validar,
     #    porque la validación la vería como "horario ocupado" por la propia paciente.
@@ -4668,7 +4678,7 @@ def _sofia_registrar_cita(args, client_ip):
         previa_id = previa['id'] if isinstance(previa, dict) else previa[0]
         print(f"ℹ️ Cita por chat ya existía ({previa_id}); no se duplica")
         return {'ok': True, 'fecha': fecha_pedida, 'hora': hora_pedida, 'nombre': first_name, 'email': email,
-                'ya_existia': True,
+                'ya_existia': True, 'pago_url': pago_url,
                 'correo_enviado': bool(email) and _ya_se_envio_email_cita(previa_id, email, 'pending', horas=72)}
 
     # 2) Día habilitado, hora del horario y no ocupada (mismas reglas que el panel)
@@ -4680,7 +4690,8 @@ def _sofia_registrar_cita(args, client_ip):
     ahora_rd = _ahora_rd()
     if fecha == ahora_rd.date().isoformat() and hora <= ahora_rd.strftime('%H:%M'):
         return {'ok': False, 'error': 'Esa hora de hoy ya pasó. Ofrece al paciente las siguientes horas libres.'}
-    base_resp = {'ok': True, 'fecha': fecha, 'hora': hora, 'nombre': first_name, 'email': email}
+    base_resp = {'ok': True, 'fecha': fecha, 'hora': hora, 'nombre': first_name, 'email': email,
+                 'pago_url': pago_url}
 
     conn = get_db_connection()
     try:
@@ -6406,11 +6417,13 @@ def _guardar_pago_consulta(opcion, paciente, telefono, pagador, pagador_telefono
         conn.close()
 
 
-def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_telefono='', lang='es'):
+def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_telefono='', lang='es', origen=''):
     """Aviso a la doctora: alguien va camino de PayPal. NO es una confirmación de pago."""
     from markupsafe import escape
     o = PAGO_CONSULTA_OPCIONES[opcion]
     idioma = 'Kreyòl (página en creole haitiano)' if lang == 'ht' else 'Español'
+    if origen == 'cita':
+        idioma += ' · viene de una cita recién agendada (formulario o Sofía)'
     html = f"""
     <div style="font-family:Arial,sans-serif;max-width:560px;color:#333">
       <h2 style="color:#6B3A4B;margin:0 0 6px">Pago de consulta iniciado (sin confirmar)</h2>
@@ -6466,14 +6479,54 @@ def pagar_consulta_ht():
     return _pagina_pago_consulta('ht')
 
 
+_PAGO_PREFILL_SALT = 'pago-consulta-prefill-v1'
+
+
+def _pago_prefill_url(paciente, telefono, opcion, lang='es'):
+    """Enlace firmado (no se puede alterar; caduca en 45 días) a la página de pago con los datos de la cita ya rellenos.
+    Vacío si el pago en línea no está configurado."""
+    if not any(o['link'] for o in PAGO_CONSULTA_OPCIONES.values()):
+        return ''
+    from itsdangerous import URLSafeTimedSerializer
+    token = URLSafeTimedSerializer(app.secret_key, salt=_PAGO_PREFILL_SALT).dumps(
+        {'p': ' '.join((paciente or '').split())[:80], 't': (telefono or '')[:25],
+         'o': opcion if opcion in PAGO_CONSULTA_OPCIONES else ''})
+    ruta = url_for('pagar_consulta_ht' if lang == 'ht' else 'pagar_consulta', c=token)
+    return _canonical_base_url().rstrip('/') + ruta
+
+
+def _pago_prefill_desde_token(token):
+    from itsdangerous import URLSafeTimedSerializer, BadSignature
+    try:
+        d = URLSafeTimedSerializer(app.secret_key, salt=_PAGO_PREFILL_SALT).loads(token, max_age=60 * 60 * 24 * 45)
+    except (BadSignature, ValueError, TypeError):
+        return None
+    if not isinstance(d, dict):
+        return None
+    return {'paciente': str(d.get('p') or '')[:80], 'telefono': _telefono_rd(str(d.get('t') or '')) or str(d.get('t') or '')[:25],
+            'opcion': d.get('o') if d.get('o') in PAGO_CONSULTA_OPCIONES else ''}
+
+
 def _pagina_pago_consulta(lang):
     msg = _PAGO_ERRORES[lang]
     endpoint = 'pagar_consulta_ht' if lang == 'ht' else 'pagar_consulta'
     opciones = {k: dict(v, disponible=bool(v['link'])) for k, v in PAGO_CONSULTA_OPCIONES.items()}
     if request.method == 'GET':
-        return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos={}, lang=lang)
+        # ?c=<token>: viene de Sofía tras agendar; datos de la cita ya rellenos
+        datos = _pago_prefill_desde_token(request.args.get('c', '')) if request.args.get('c') else None
+        if datos and datos['opcion'] and not opciones[datos['opcion']]['disponible']:
+            datos['opcion'] = ''
+        return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos=datos or {},
+                               lang=lang, origen='cita' if datos else '')
 
     f = request.form
+    if f.get('prellenar'):
+        # Botón "Pago en línea" del formulario de citas: solo rellena el formulario (no guarda nada)
+        datos = {'paciente': ' '.join((f.get('paciente') or '').split())[:80],
+                 'telefono': _telefono_rd(f.get('telefono') or '') or (f.get('telefono') or '').strip()[:25]}
+        return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos=datos,
+                               lang=lang, origen='cita')
+    origen = 'cita' if f.get('origen') == 'cita' else ''
     datos = {
         'opcion': (f.get('opcion') or '').strip(),
         'paciente': ' '.join((f.get('paciente') or '').split())[:80],
@@ -6500,7 +6553,7 @@ def _pagina_pago_consulta(lang):
         errores['pagador_telefono'] = msg['pagador_telefono']
     if errores:
         return render_template('pagar_consulta.html', opciones=opciones, errores=errores, datos=datos,
-                               lang=lang), 400
+                               lang=lang, origen=origen), 400
 
     client_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
     pago_id = None
@@ -6512,11 +6565,12 @@ def _pagina_pago_consulta(lang):
     ref = f"PC-{pago_id:05d}" if pago_id else f"PC-{secrets.token_hex(3).upper()}"
     try:
         _avisar_pago_consulta(ref, datos['opcion'], datos['paciente'], telefono, datos['pagador'],
-                              pagador_telefono, lang=lang)
+                              pagador_telefono, lang=lang, origen=origen)
     except Exception as e:
         print(f"⚠️ pagar-consulta {ref}: no se pudo avisar a la doctora: {e}")
     o = opciones[datos['opcion']]
     return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos=datos, lang=lang,
+                           origen=origen,
                            paso_paypal={'ref': ref, 'titulo': o['titulo'], 'monto': o['monto'],
                                         'link': o['link'], 'paciente': datos['paciente'], 'telefono': telefono})
 

@@ -4069,10 +4069,13 @@
                     const isMaps = /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(url);
                     const isWa = /wa\.me\//i.test(url);
                     const isArt = /\/articulos\/[a-z0-9-]+\/?$/i.test(url);
+                    const isPago = /draramirez\.com\/(pagar-consulta|peye-konsiltasyon)\/?(\?|$)/i.test(url);
+                    const pagoHt = /peye-konsiltasyon/i.test(url);
                     const label = isMaps ? '📍 Ver ubicación en Google Maps'
                         : (isWa ? 'Escribir por WhatsApp'
-                        : (isArt ? (PAGE_KREYOL ? '📖 Li atik la' : '📖 Leer el artículo') : url));
-                    const cls = isMaps || isWa || isArt ? ` class="chatbot-action-btn${isWa ? ' chatbot-action-btn--wa' : ' chatbot-action-btn--book'}"` : '';
+                        : (isArt ? (PAGE_KREYOL ? '📖 Li atik la' : '📖 Leer el artículo')
+                        : (isPago ? (pagoHt ? '💳 Peye sou entènèt' : '💳 Pagar en línea') : url)));
+                    const cls = isMaps || isWa || isArt || isPago ?` class="chatbot-action-btn${isWa ? ' chatbot-action-btn--wa' : ' chatbot-action-btn--book'}"` : '';
                     return `<a href="${url}" target="_blank" rel="noopener noreferrer"${cls}>${label}</a>`;
                 });
             };
