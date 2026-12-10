@@ -38,6 +38,14 @@
         "@type": "Answer",
         "text": "Voye mesaj sou WhatsApp nan 829-740-5073. Di ki tip konsiltasyon ou bezwen epi n ap fikse jou ak lè a."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Èske yon fanmi ki aletranje ka peye konsiltasyon an pou mwen?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Wi. Fanmi w ka peye ak PayPal depi nenpòt peyi: US$30 ak asirans, US$40 san asirans, sou https://www.draramirez.com/peye-konsiltasyon. Klinik la verifye peman an epi l rele w pou fikse randevou a."
+      }
     }
   ]
 }
@@ -284,6 +292,43 @@
     font-size: 0.95rem;
   }
 
+  /* Peman depi aletranje */
+  .seo-ht-abroad {
+    display: inline-flex; align-items: center; gap: 8px;
+    margin-top: 1.1rem; font-size: 0.95rem; font-weight: 600;
+    color: #fff !important; text-decoration: none;
+    border-bottom: 1px solid rgba(255,255,255,0.45);
+    opacity: 0; transform: translateY(18px);
+    animation: seoHtIn 0.9s ease forwards 0.75s;
+  }
+  .seo-ht-abroad:hover { border-bottom-color: #fff; color: #fff !important; text-decoration: none; }
+  .seo-ht-diaspora {
+    display: grid; grid-template-columns: 1.3fr 1fr; gap: 2.5rem; align-items: center;
+    background: linear-gradient(135deg, #6B3A4B 0%, #8B5A6B 100%);
+    border-radius: 24px; padding: 2.75rem 3rem; color: #fff;
+    box-shadow: 0 18px 40px rgba(107, 58, 75, 0.22);
+  }
+  .seo-ht-diaspora .seo-ht-kicker { color: rgba(255,255,255,0.78); }
+  .seo-ht-diaspora .seo-ht-h2 { color: #fff !important; }
+  .seo-ht-diaspora .seo-ht-copy { color: rgba(255,255,255,0.88); }
+  .seo-ht-prices { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; }
+  .seo-ht-price {
+    flex: 1 1 140px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 16px; padding: 1rem 1.1rem; text-align: center;
+  }
+  .seo-ht-price b { display: block; font-size: 1.9rem; line-height: 1.1; }
+  .seo-ht-price span { font-size: 0.88rem; color: rgba(255,255,255,0.82); }
+  .seo-ht-diaspora-btn {
+    display: flex; justify-content: center; align-items: center; gap: 10px;
+    background: #fff; color: #6B3A4B !important; font-weight: 700; text-decoration: none;
+    border-radius: 999px; padding: 0.9rem 1.5rem; transition: transform .2s ease;
+  }
+  .seo-ht-diaspora-btn:hover { transform: translateY(-2px); color: #6B3A4B !important; text-decoration: none; }
+  .seo-ht-diaspora-note { margin: 0.75rem 0 0; font-size: 0.85rem; color: rgba(255,255,255,0.75); text-align: center; }
+  @media (max-width: 860px) {
+    .seo-ht-diaspora { grid-template-columns: 1fr; padding: 2rem 1.4rem; gap: 1.5rem; }
+  }
+
   .seo-ht-services {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -398,6 +443,10 @@
           (829) 740-5073
         </a>
       </div>
+      <a class="seo-ht-abroad" href="{{ url_for('pagar_consulta_ht') }}">
+        <i class="fas fa-globe-americas" aria-hidden="true"></i>
+        Ou aletranje? Peye konsiltasyon fanmi w ak PayPal <span aria-hidden="true">→</span>
+      </a>
     </div>
   </div>
 </section>
@@ -445,6 +494,33 @@
             decoding="async"
           >
         </picture>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="seo-ht-section seo-ht-page" id="peye-depi-aletranje">
+  <div class="container seo-ht-reveal">
+    <div class="seo-ht-diaspora">
+      <div>
+        <div class="seo-ht-kicker">Pou fanmi ki aletranje</div>
+        <h2 class="seo-ht-h2">Peye konsiltasyon moun ou renmen yo depi nenpòt kote nan mond lan</h2>
+        <p class="seo-ht-copy">
+          Ou rete Etazini, Kanada, Frans oswa yon lòt peyi? Ou ka peye konsiltasyon
+          jinekoloji manman w, madanm ou, sè w oswa pitit fi w nan Santo Domingo Este ak <strong>PayPal</strong>.
+          Klinik la verifye peman an epi l rele pasyan an pou fikse randevou a.
+        </p>
+      </div>
+      <div>
+        <div class="seo-ht-prices">
+          <div class="seo-ht-price"><b>US$30</b><span>Ak asirans (ARS)</span></div>
+          <div class="seo-ht-price"><b>US$40</b><span>San asirans</span></div>
+        </div>
+        <a class="seo-ht-diaspora-btn" href="{{ url_for('pagar_consulta_ht') }}"
+           data-gtm-event="peye_konsiltasyon_click" data-gtm-location="jinekolojis_landing">
+          <i class="fab fa-paypal" aria-hidden="true"></i> Peye konsiltasyon an
+        </a>
+        <p class="seo-ht-diaspora-note">Peman an fèt sou PayPal, an sekirite.</p>
       </div>
     </div>
   </div>
@@ -556,6 +632,21 @@
           <div class="accordion-body">
             Nou travay ak plizyè asirans medikal (ARS).
             Ekri nou sou WhatsApp ak non asirans ou a pou n konfime.
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item">
+        <h3 class="accordion-header" id="qht5">
+          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#aht5" aria-expanded="false" aria-controls="aht5">
+            Èske yon fanmi ki aletranje ka peye konsiltasyon an pou mwen?
+          </button>
+        </h3>
+        <div id="aht5" class="accordion-collapse collapse" aria-labelledby="qht5" data-bs-parent="#faqSeoHt">
+          <div class="accordion-body">
+            <strong>Wi.</strong> Fanmi w ka peye ak <strong>PayPal</strong> depi nenpòt peyi:
+            <strong>US$30</strong> ak asirans, <strong>US$40</strong> san asirans.
+            <a href="{{ url_for('pagar_consulta_ht') }}">Peye konsiltasyon an isit la</a>.
+            Klinik la verifye peman an epi l rele w pou fikse randevou a.
           </div>
         </div>
       </div>

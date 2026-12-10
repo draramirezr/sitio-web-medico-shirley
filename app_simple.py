@@ -6406,10 +6406,11 @@ def _guardar_pago_consulta(opcion, paciente, telefono, pagador, pagador_telefono
         conn.close()
 
 
-def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_telefono=''):
+def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_telefono='', lang='es'):
     """Aviso a la doctora: alguien va camino de PayPal. NO es una confirmación de pago."""
     from markupsafe import escape
     o = PAGO_CONSULTA_OPCIONES[opcion]
+    idioma = 'Kreyòl (página en creole haitiano)' if lang == 'ht' else 'Español'
     html = f"""
     <div style="font-family:Arial,sans-serif;max-width:560px;color:#333">
       <h2 style="color:#6B3A4B;margin:0 0 6px">Pago de consulta iniciado (sin confirmar)</h2>
@@ -6422,19 +6423,55 @@ def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_tele
         <tr><td style="padding:6px 0;color:#777">Teléfono (RD)</td><td>{escape(telefono)}</td></tr>
         <tr><td style="padding:6px 0;color:#777">Quien paga</td><td>{escape(pagador) if pagador else 'No indicado'}</td></tr>
         <tr><td style="padding:6px 0;color:#777">Teléfono de quien paga</td><td>{escape(pagador_telefono) if pagador_telefono else 'No indicado'}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Idioma</td><td>{idioma}</td></tr>
       </table>
     </div>"""
+    etiqueta = ' [Kreyòl]' if lang == 'ht' else ''
     return send_email_api(to_email=EMAIL_DESTINATARIO,
-                          subject=f'Pago de consulta iniciado {ref} — {paciente} (verificar en PayPal)',
+                          subject=f'Pago de consulta iniciado {ref}{etiqueta} — {paciente} (verificar en PayPal)',
                           html_content=html)
+
+
+# Mensajes de error del formulario de pago (español / kreyòl)
+_PAGO_ERRORES = {
+    'es': {
+        'opcion': 'Elige el tipo de consulta.',
+        'no_disponible': 'Este pago aún no está disponible en línea. Escríbenos por WhatsApp.',
+        'paciente': 'Escribe el nombre y apellido del paciente.',
+        'telefono': 'Escribe un teléfono de RD válido (809, 829 u 849 + 7 dígitos).',
+        'pagador': 'Revisa el nombre de quien paga (solo letras).',
+        'pagador_telefono': 'Revisa tu teléfono (incluye el código de país).',
+    },
+    'ht': {
+        'opcion': 'Chwazi ki tip konsiltasyon.',
+        'no_disponible': 'Peman sa a poko disponib sou entènèt. Ekri nou sou WhatsApp.',
+        'paciente': 'Ekri non ak siyati pasyan an.',
+        'telefono': 'Ekri yon nimewo telefòn Dominikani ki valab (809, 829 oswa 849 + 7 chif).',
+        'pagador': 'Verifye non moun k ap peye a (lèt sèlman).',
+        'pagador_telefono': 'Verifye telefòn ou (mete kòd peyi a).',
+    },
+}
 
 
 @app.route('/pagar-consulta', methods=['GET', 'POST'])
 @rate_limit(max_requests=10, window=60)
 def pagar_consulta():
+    return _pagina_pago_consulta('es')
+
+
+@app.route('/peye-konsiltasyon', methods=['GET', 'POST'])
+@rate_limit(max_requests=10, window=60)
+def pagar_consulta_ht():
+    """Misma página de pago, en kreyòl (familias haitianas en el exterior)."""
+    return _pagina_pago_consulta('ht')
+
+
+def _pagina_pago_consulta(lang):
+    msg = _PAGO_ERRORES[lang]
+    endpoint = 'pagar_consulta_ht' if lang == 'ht' else 'pagar_consulta'
     opciones = {k: dict(v, disponible=bool(v['link'])) for k, v in PAGO_CONSULTA_OPCIONES.items()}
     if request.method == 'GET':
-        return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos={})
+        return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos={}, lang=lang)
 
     f = request.form
     datos = {
@@ -6445,24 +6482,25 @@ def pagar_consulta():
         'pagador_telefono': ' '.join((f.get('pagador_telefono') or '').split())[:25],
     }
     if (f.get('website') or '').strip():          # campo trampa: solo lo llenan los bots
-        return redirect(url_for('pagar_consulta'))
+        return redirect(url_for(endpoint))
     errores = {}
     if datos['opcion'] not in PAGO_CONSULTA_OPCIONES:
-        errores['opcion'] = 'Elige el tipo de consulta.'
+        errores['opcion'] = msg['opcion']
     elif not opciones[datos['opcion']]['disponible']:
-        errores['opcion'] = 'Este pago aún no está disponible en línea. Escríbenos por WhatsApp.'
+        errores['opcion'] = msg['no_disponible']
     if not _RE_NOMBRE_PAGO.match(datos['paciente']) or len(datos['paciente'].split()) < 2:
-        errores['paciente'] = 'Escribe el nombre y apellido del paciente.'
+        errores['paciente'] = msg['paciente']
     telefono = _telefono_rd(datos['telefono'])
     if not telefono:
-        errores['telefono'] = 'Escribe un teléfono de RD válido (809, 829 u 849 + 7 dígitos).'
+        errores['telefono'] = msg['telefono']
     if datos['pagador'] and not _RE_NOMBRE_PAGO.match(datos['pagador']):
-        errores['pagador'] = 'Revisa el nombre de quien paga (solo letras).'
+        errores['pagador'] = msg['pagador']
     pagador_telefono, tel_ok = _telefono_internacional(datos['pagador_telefono'])
     if not tel_ok:
-        errores['pagador_telefono'] = 'Revisa tu teléfono (incluye el código de país).'
+        errores['pagador_telefono'] = msg['pagador_telefono']
     if errores:
-        return render_template('pagar_consulta.html', opciones=opciones, errores=errores, datos=datos), 400
+        return render_template('pagar_consulta.html', opciones=opciones, errores=errores, datos=datos,
+                               lang=lang), 400
 
     client_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
     pago_id = None
@@ -6473,11 +6511,12 @@ def pagar_consulta():
         print(f"⚠️ pagar-consulta: no se pudo guardar el registro: {type(e).__name__}: {e}")
     ref = f"PC-{pago_id:05d}" if pago_id else f"PC-{secrets.token_hex(3).upper()}"
     try:
-        _avisar_pago_consulta(ref, datos['opcion'], datos['paciente'], telefono, datos['pagador'], pagador_telefono)
+        _avisar_pago_consulta(ref, datos['opcion'], datos['paciente'], telefono, datos['pagador'],
+                              pagador_telefono, lang=lang)
     except Exception as e:
         print(f"⚠️ pagar-consulta {ref}: no se pudo avisar a la doctora: {e}")
     o = opciones[datos['opcion']]
-    return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos=datos,
+    return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos=datos, lang=lang,
                            paso_paypal={'ref': ref, 'titulo': o['titulo'], 'monto': o['monto'],
                                         'link': o['link'], 'paciente': datos['paciente'], 'telefono': telefono})
 
@@ -14023,6 +14062,7 @@ def sitemap():
         {'path': url_for('seo_primera_consulta'), 'priority': '0.8', 'changefreq': 'monthly'},
         {'path': url_for('seo_jinekolojis_santo_domingo'), 'priority': '0.85', 'changefreq': 'weekly'},
         {'path': url_for('pagar_consulta'), 'priority': '0.6', 'changefreq': 'monthly'},
+        {'path': url_for('pagar_consulta_ht'), 'priority': '0.6', 'changefreq': 'monthly'},
     ]
     try:
         publicados = _articulos_publicados()

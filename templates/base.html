@@ -2075,7 +2075,7 @@
                         <li><a href="{{ url_for('seo_primera_consulta') }}">Primera consulta ginecológica</a></li>
                         <li><a href="{{ url_for('seo_jinekolojis_santo_domingo') }}">Jinekològ (Kreyòl)</a></li>
                         {% if hay_articulos %}<li><a href="{{ url_for('articulos_lista') }}">Artículos de salud</a></li>{% endif %}
-                        <li><a href="{{ url_for('pagar_consulta') }}">Pagar consulta desde el extranjero</a></li>
+                        {% if fkr %}<li><a href="{{ url_for('pagar_consulta_ht') }}" lang="ht">Peye konsiltasyon depi aletranje</a></li>{% else %}<li><a href="{{ url_for('pagar_consulta') }}">Pagar consulta desde el extranjero</a></li>{% endif %}
                     </ul>
                 </nav>
             </div>
@@ -2108,7 +2108,7 @@
     {# Instagram y "Agendar cita" ya no flotan: Instagram está en el pie de página y la cita en el menú y en Sofía #}
 
     <!-- Chat (Sofía) -->
-    {% set chat_kr = request.endpoint == 'seo_jinekolojis_santo_domingo' %}
+    {% set chat_kr = request.endpoint in ('seo_jinekolojis_santo_domingo', 'pagar_consulta_ht') %}
     <button type="button" id="chatbotToggle" class="float-button chatbot-float"
             aria-controls="chatbotPanel" aria-expanded="false" title="{{ 'Pale ak Sofía' if chat_kr else 'Chatea con Sofía' }}">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2zm3 6v2h2V9H7zm4 0v2h2V9h-2zm4 0v2h2V9h-2z"/></svg>
@@ -2320,7 +2320,7 @@
             const setAiHistory = (h) => {
                 try { localStorage.setItem(AI_HISTORY_KEY, JSON.stringify((h || []).slice(-30))); } catch (_) {}
             };
-            const PAGE_KREYOL = {{ 'true' if request.endpoint == 'seo_jinekolojis_santo_domingo' else 'false' }};
+            const PAGE_KREYOL = {{ 'true' if request.endpoint in ('seo_jinekolojis_santo_domingo', 'pagar_consulta_ht') else 'false' }};
             const sofiaGreeting = () => {
                 const h = new Date().getHours();
                 if (PAGE_KREYOL) {
