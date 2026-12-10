@@ -293,8 +293,8 @@ SITE_PHONE_E164 = '+18297405073'
 
 # Pago de consultas desde el extranjero (PayPal.Me de una cuenta personal; sin API de PayPal).
 # Los enlaces se configuran en variables de entorno (Railway), por ejemplo:
-#   PAYPAL_LINK_INSURANCE=https://paypal.me/USUARIO/30USD
-#   PAYPAL_LINK_NO_INSURANCE=https://paypal.me/USUARIO/40USD
+#   PAYPAL_LINK_INSURANCE=https://paypal.me/USUARIO/35USD
+#   PAYPAL_LINK_NO_INSURANCE=https://paypal.me/USUARIO/45USD
 def _paypal_link_env(nombre):
     """Lee un enlace de PayPal de la configuración; solo acepta https://paypal.me o https://www.paypal.com."""
     from urllib.parse import urlparse
@@ -315,8 +315,8 @@ def _paypal_link_env(nombre):
 PAYPAL_LINK_INSURANCE = _paypal_link_env('PAYPAL_LINK_INSURANCE')
 PAYPAL_LINK_NO_INSURANCE = _paypal_link_env('PAYPAL_LINK_NO_INSURANCE')
 PAGO_CONSULTA_OPCIONES = {
-    'con-seguro': {'titulo': 'Consulta con seguro', 'monto': '30.00', 'link': PAYPAL_LINK_INSURANCE},
-    'sin-seguro': {'titulo': 'Consulta sin seguro', 'monto': '40.00', 'link': PAYPAL_LINK_NO_INSURANCE},
+    'con-seguro': {'titulo': 'Consulta con seguro', 'monto': '35.00', 'link': PAYPAL_LINK_INSURANCE},
+    'sin-seguro': {'titulo': 'Consulta sin seguro', 'monto': '45.00', 'link': PAYPAL_LINK_NO_INSURANCE},
 }
 
 # Recordatorios anuales de chequeo (opt-in)
