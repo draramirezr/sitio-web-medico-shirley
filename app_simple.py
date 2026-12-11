@@ -5435,6 +5435,17 @@ def admin():
         fecha_max_cita=max_cita.strftime('%Y-%m-%d'),
     )
 
+_FILTROS_ESTADO_CITAS = ('todas', 'pending', 'confirmed', 'completed', 'cancelled')
+
+
+def _redirect_admin_appointments():
+    """Vuelve a la lista de citas manteniendo el filtro de estado que estaba activo."""
+    estado = (request.form.get('estado') or request.args.get('estado') or '').strip().lower()
+    if estado in _FILTROS_ESTADO_CITAS and estado != 'todas':
+        return redirect(url_for('admin_appointments', estado=estado))
+    return redirect(url_for('admin_appointments'))
+
+
 @app.route('/admin/appointments')
 @login_required
 def admin_appointments():
@@ -5446,9 +5457,13 @@ def admin_appointments():
 
     hoy_rd = obtener_fecha_rd()
     max_cita = fecha_maxima_cita_rd(hoy_rd)
+    estado = (request.args.get('estado') or 'todas').strip().lower()
+    if estado not in _FILTROS_ESTADO_CITAS:
+        estado = 'todas'
     return render_template(
         'admin_appointments.html',
         appointments=appointments,
+        estado_actual=estado,
         fecha_hoy_rd=hoy_rd.strftime('%Y-%m-%d'),
         fecha_max_cita=max_cita.strftime('%Y-%m-%d'),
     )
@@ -6874,20 +6889,20 @@ def update_appointment_status(appointment_id):
     if not appointment:
         flash('Cita no encontrada', 'error')
         conn.close()
-        return redirect(url_for('admin_appointments'))
+        return _redirect_admin_appointments()
 
     old_status = (appointment.get('status') or 'pending').strip().lower()
     if old_status == new_status:
         conn.close()
         flash('El estado ya estaba actualizado. No se reenvió correo.', 'info')
-        return redirect(url_for('admin_appointments'))
+        return _redirect_admin_appointments()
 
     if new_status == 'completed':
         ok_completed, err_completed = puede_marcar_cita_completada(appointment)
         if not ok_completed:
             conn.close()
             flash(err_completed, 'warning')
-            return redirect(url_for('admin_appointments'))
+            return _redirect_admin_appointments()
     
     # Actualizar estado
     conn.execute('UPDATE appointments SET status = %s WHERE id = %s', (new_status, appointment_id))
@@ -6914,8 +6929,8 @@ def update_appointment_status(appointment_id):
             flash(f'Estado actualizado, pero no se pudo enviar el email a {email_paciente}', 'warning')
     else:
         flash('Estado de la cita actualizado (paciente sin email registrado)', 'warning')
-    
-    return redirect(url_for('admin_appointments'))
+
+    return _redirect_admin_appointments()
 
 @app.route('/admin/appointments/<int:appointment_id>/status', methods=['POST'])
 @login_required
@@ -7007,7 +7022,7 @@ def delete_appointment(appointment_id):
         if not appointment:
             conn.close()
             flash('Cita no encontrada', 'error')
-            return redirect(url_for('admin_appointments'))
+            return _redirect_admin_appointments()
         
         # Eliminar la cita
         conn.execute('DELETE FROM appointments WHERE id = %s', (appointment_id,))
@@ -7022,12 +7037,12 @@ def delete_appointment(appointment_id):
         print(f"✅ Cita eliminada: ID={appointment_id}, Paciente: {appointment['first_name']} {appointment['last_name']}")
         flash(f'Cita de {appointment["first_name"]} {appointment["last_name"]} eliminada correctamente', 'success')
         
-        return redirect(url_for('admin_appointments'))
+        return _redirect_admin_appointments()
         
     except Exception as e:
         print(f"❌ Error al eliminar cita: {e}")
         flash(f'Error al eliminar la cita: {str(e)}', 'error')
-        return redirect(url_for('admin_appointments'))
+        return _redirect_admin_appointments()
 
 @app.route('/admin/messages/<int:message_id>/mark-read', methods=['POST'])
 @login_required
