@@ -536,7 +536,7 @@
     /* ===== Sección: pagar la consulta desde el extranjero ===== */
     .home-abroad { padding: 0 0 80px; background: #fff; }
     .home-abroad-card {
-        display: grid; grid-template-columns: 1fr; gap: 0; align-items: center;
+        display: grid; grid-template-columns: 1.25fr 1fr; gap: 48px; align-items: center;
         padding: 48px 52px; border-radius: 28px;
         background: linear-gradient(135deg, #8B5A6B 0%, #6B3A4B 100%);
         color: #fff; box-shadow: 0 22px 48px rgba(107, 58, 75, 0.22);
@@ -560,14 +560,20 @@
         box-shadow: 0 10px 24px rgba(40, 20, 28, 0.22); transition: transform .2s ease;
     }
     .home-abroad-btn:hover { transform: translateY(-2px); color: #6B3A4B !important; text-decoration: none; }
-    .home-abroad-ht { color: rgba(255, 255, 255, 0.9) !important; font-size: 0.92rem; text-decoration: underline; text-underline-offset: 3px; }
-    .home-abroad-ht:hover { color: #fff !important; }
-    .home-abroad-card { text-align: center; }
-    .home-abroad-title, .home-abroad-text { max-width: 760px; margin-left: auto; margin-right: auto; }
-    .home-abroad-actions { justify-content: center; }
-    .home-abroad-note { color: rgba(255, 255, 255, 0.72) !important; font-size: 0.85rem; margin: 18px 0 0; }
+    .home-abroad-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .home-abroad-steps li {
+        display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-radius: 18px;
+        background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.20);
+    }
+    .home-abroad-num {
+        flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: #fff; color: #6B3A4B; font-weight: 800; font-size: 1.05rem;
+    }
+    .home-abroad-steps b { display: block; color: #fff; font-size: 1.02rem; line-height: 1.3; }
+    .home-abroad-steps li span:not(.home-abroad-num) { display: block; color: rgba(255, 255, 255, 0.80); font-size: 0.92rem; line-height: 1.4; }
     @media (max-width: 991.98px) {
-        .home-abroad-card { padding: 36px 26px; }
+        .home-abroad-card { grid-template-columns: 1fr; gap: 28px; padding: 36px 24px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1837,17 +1843,20 @@
                 <div class="home-abroad-kicker">Para familiares fuera de República Dominicana</div>
                 <h2 id="home-abroad-title" class="home-abroad-title">Cuidar de quienes amas <em>también es una forma de estar cerca.</em></h2>
                 <p class="home-abroad-text">
-                    ¿Vives en Estados Unidos, España o cualquier otro país? Paga la consulta ginecológica de tu mamá, tu hermana o tu esposa en Santo Domingo Este con PayPal o tarjeta. Nosotros la contactamos para agendar su cita.
+                    ¿Vives en Estados Unidos, España o cualquier otro país? Paga la consulta ginecológica de tu mamá, tu hermana o tu esposa en Santo Domingo. Puedes pagar con PayPal o tarjeta. Nosotros la contactamos para agendar su cita.
                 </p>
                 <div class="home-abroad-actions">
                     <a class="home-abroad-btn" href="{{ url_for('pagar_consulta') }}">
                         Pagar la consulta de mi familiar
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                     </a>
-                    <a class="home-abroad-ht" href="{{ url_for('pagar_consulta_ht') }}" lang="ht">Peye an kreyòl</a>
                 </div>
-                <p class="home-abroad-note">Pago seguro con PayPal o tarjeta de crédito/débito.</p>
             </div>
+            <ol class="home-abroad-steps" aria-label="Cómo funciona">
+                <li><span class="home-abroad-num" aria-hidden="true">1</span><div><b>Elige la consulta</b><span>Con o sin seguro médico.</span></div></li>
+                <li><span class="home-abroad-num" aria-hidden="true">2</span><div><b>Paga desde cualquier país</b><span>Con PayPal o tarjeta.</span></div></li>
+                <li><span class="home-abroad-num" aria-hidden="true">3</span><div><b>Nosotros la contactamos</b><span>Y coordinamos su cita con la doctora.</span></div></li>
+            </ol>
         </div>
     </div>
 </section>
