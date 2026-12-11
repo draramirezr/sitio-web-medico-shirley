@@ -287,6 +287,23 @@
         text-align: right;
     }
 
+    .citas-periodo {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: .4rem 1rem;
+        font-size: .88rem;
+        color: #7a6a70;
+        margin-bottom: .75rem;
+        padding: 0 .25rem;
+    }
+    .citas-periodo a {
+        color: var(--vino) !important;
+        font-weight: 600;
+        text-decoration: underline;
+    }
+
     .citas-vacio {
         text-align: center;
         background: #fff;
@@ -322,6 +339,19 @@
         <a href="{{ url_for('admin_recordatorios_anuales') }}"><i class="fas fa-envelope-open-text"></i>Recordatorios anuales</a>
         <a href="{{ url_for('admin_articulos') }}"><i class="fas fa-newspaper"></i>Artículos para Google</a>
         <a href="{{ url_for('admin_probar_correo') }}"><i class="fas fa-paper-plane"></i>Probar correo</a>
+    </div>
+
+    <!-- Periodo mostrado -->
+    <div class="citas-periodo">
+        {% if ver_todo %}
+        <span><i class="fas fa-history me-1"></i>Mostrando <strong>todo el historial</strong> de citas.</span>
+        <a href="{{ url_for('admin_appointments', estado=estado_actual if estado_actual != 'todas' else None) }}" class="js-link-periodo" data-periodo="">Ver solo los últimos 3 meses</a>
+        {% else %}
+        <span><i class="fas fa-calendar-week me-1"></i>Mostrando citas de los <strong>últimos 3 meses</strong> y las próximas.</span>
+        {% if citas_ocultas %}
+        <a href="{{ url_for('admin_appointments', periodo='todo', estado=estado_actual if estado_actual != 'todas' else None) }}" class="js-link-periodo" data-periodo="todo">Ver historial completo ({{ citas_ocultas }} más antigua{{ 's' if citas_ocultas != 1 }})</a>
+        {% endif %}
+        {% endif %}
     </div>
 
     {% if appointments %}
@@ -394,7 +424,7 @@
                     <i class="fab fa-whatsapp me-1"></i>Enviar WhatsApp
                 </a>
                 <form action="{{ url_for('update_appointment_status', appointment_id=appointment['id']) }}" method="POST" class="fila">
-                    <input type="hidden" name="estado" value="{{ estado_actual }}" class="js-estado-actual">
+                    <input type="hidden" name="estado" value="{{ estado_actual }}" class="js-estado-actual"><input type="hidden" name="periodo" value="{{ 'todo' if ver_todo else '' }}">
                     <select name="status" class="form-select form-select-sm" required aria-label="Cambiar estado">
                         {% for key, s in ESTADOS.items() %}
                         <option value="{{ key }}" {% if st_key == key %}selected{% endif %}>{{ s.label }}</option>
@@ -534,7 +564,7 @@
                             <i class="fas fa-times me-2"></i>Cancelar
                         </button>
                         <form action="{{ url_for('delete_appointment', appointment_id=appointment['id']) }}" method="POST" style="display: inline;">
-                            <input type="hidden" name="estado" value="{{ estado_actual }}" class="js-estado-actual">
+                            <input type="hidden" name="estado" value="{{ estado_actual }}" class="js-estado-actual"><input type="hidden" name="periodo" value="{{ 'todo' if ver_todo else '' }}">
                             <button type="submit" class="btn btn-danger">
                                 <i class="fas fa-trash-alt me-2"></i>Sí, Eliminar
                             </button>
@@ -553,7 +583,7 @@
     {% else %}
     <div class="citas-vacio">
         <i class="fas fa-calendar-times d-block"></i>
-        <p class="mb-0">No hay citas registradas todavía.</p>
+        <p class="mb-0">{% if ver_todo %}No hay citas registradas todavía.{% else %}No hay citas en los últimos 3 meses.{% endif %}</p>
     </div>
     {% endif %}
 </div>
@@ -602,6 +632,11 @@
             var url = new URL(window.location.href);
             if (filtro === 'todas') url.searchParams.delete('estado'); else url.searchParams.set('estado', filtro);
             history.replaceState(null, '', url);
+            document.querySelectorAll('.js-link-periodo').forEach(function (a) {
+                var u = new URL(a.href, window.location.href);
+                if (filtro === 'todas') u.searchParams.delete('estado'); else u.searchParams.set('estado', filtro);
+                a.href = u.toString();
+            });
             aplicar();
         });
     });

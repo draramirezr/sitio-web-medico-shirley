@@ -5441,21 +5441,44 @@ _FILTROS_ESTADO_CITAS = ('todas', 'pending', 'confirmed', 'completed', 'cancelle
 def _redirect_admin_appointments():
     """Vuelve a la lista de citas manteniendo el filtro de estado que estaba activo."""
     estado = (request.form.get('estado') or request.args.get('estado') or '').strip().lower()
+    periodo = (request.form.get('periodo') or request.args.get('periodo') or '').strip().lower()
+    params = {}
     if estado in _FILTROS_ESTADO_CITAS and estado != 'todas':
-        return redirect(url_for('admin_appointments', estado=estado))
-    return redirect(url_for('admin_appointments'))
+        params['estado'] = estado
+    if periodo == 'todo':
+        params['periodo'] = 'todo'
+    return redirect(url_for('admin_appointments', **params))
+
+
+# La lista de citas muestra solo los últimos 3 meses (las citas futuras siempre aparecen)
+_MESES_CITAS_RECIENTES = 3
 
 
 @app.route('/admin/appointments')
 @login_required
 def admin_appointments():
     """Gestión de citas"""
+    hoy_rd = obtener_fecha_rd()
+    ver_todo = (request.args.get('periodo') or '').strip().lower() == 'todo'
+    desde = hoy_rd - timedelta(days=_MESES_CITAS_RECIENTES * 30)
+    desde_str = desde.strftime('%Y-%m-%d')
+
     conn = get_db_connection()
-    appointments = conn.execute('SELECT * FROM appointments ORDER BY created_at DESC').fetchall()
+    if ver_todo:
+        appointments = conn.execute('SELECT * FROM appointments ORDER BY created_at DESC').fetchall()
+        ocultas = 0
+    else:
+        appointments = conn.execute(
+            'SELECT * FROM appointments '
+            'WHERE created_at >= %s OR appointment_date >= %s '
+            'ORDER BY created_at DESC',
+            (desde_str, desde_str),
+        ).fetchall()
+        total = conn.execute('SELECT COUNT(*) AS n FROM appointments').fetchone()
+        ocultas = max(0, int((total or {}).get('n') or 0) - len(appointments))
     appointments = _anotar_tipo_paciente(appointments, conn)
     conn.close()
 
-    hoy_rd = obtener_fecha_rd()
     max_cita = fecha_maxima_cita_rd(hoy_rd)
     estado = (request.args.get('estado') or 'todas').strip().lower()
     if estado not in _FILTROS_ESTADO_CITAS:
@@ -5464,6 +5487,9 @@ def admin_appointments():
         'admin_appointments.html',
         appointments=appointments,
         estado_actual=estado,
+        ver_todo=ver_todo,
+        citas_ocultas=ocultas,
+        desde_citas=desde,
         fecha_hoy_rd=hoy_rd.strftime('%Y-%m-%d'),
         fecha_max_cita=max_cita.strftime('%Y-%m-%d'),
     )
