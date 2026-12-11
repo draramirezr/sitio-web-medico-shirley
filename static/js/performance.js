@@ -109,24 +109,16 @@ function handleScroll() {
   });
 }
 
-// 6. PREFETCH DE PÁGINAS IMPORTANTES Y AL HOVER
+// 6. PREFETCH AL HOVER (solo computadoras)
+// Antes se precargaban /servicios, /solicitar-cita y /sobre-mi al abrir cualquier página:
+// ~130 KB que en el celular competían con la foto principal y subían el LCP. Se quitó.
 function prefetchPages() {
-  // Prefetch de páginas importantes inmediato
-  const importantPages = [
-    // Rutas reales del sitio (ES)
-    '/servicios',
-    '/solicitar-cita',
-    '/sobre-mi'
-  ];
-  
-  importantPages.forEach(page => {
-    const link = document.createElement('link');
-    link.rel = 'prefetch';
-    link.href = page;
-    document.head.appendChild(link);
-  });
-  
-  // Prefetch al hacer hover sobre enlaces internos (carga instantánea)
+  const conn = navigator.connection || {};
+  if (conn.saveData) return;
+  // En celular no hay "hover": no se precarga nada
+  if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+  // Prefetch al pasar el ratón sobre enlaces internos (carga instantánea)
   const internalLinks = document.querySelectorAll('a[href^="/"]');
   internalLinks.forEach(link => {
     link.addEventListener('mouseenter', function() {
@@ -217,19 +209,22 @@ function detectSlowConnection() {
   }
 }
 
-// 12. REGISTRO DE SERVICE WORKER
+// 12. SERVICE WORKER: RETIRADO
+// El service worker interceptaba cada petición (el celular tenía que arrancarlo antes de
+// pedir cada página) y al instalarse descargaba ~1,9 MB de fotos. Eso subía el LCP.
+// Ahora se da de baja el que tengan instalado los visitantes y se borra su caché.
 function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/static/sw.js')
-        .then(registration => {
-          console.log('Service Worker registrado:', registration.scope);
-        })
-        .catch(error => {
-          console.log('Error al registrar Service Worker:', error);
-        });
-    });
-  }
+  if (!('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.getRegistrations()
+      .then(regs => regs.forEach(r => r.unregister()))
+      .catch(() => {});
+    if (window.caches && caches.keys) {
+      caches.keys()
+        .then(keys => keys.filter(k => k.indexOf('drashirley-') === 0).forEach(k => caches.delete(k)))
+        .catch(() => {});
+    }
+  });
 }
 
 // INICIALIZACIÓN
@@ -241,7 +236,7 @@ document.addEventListener('DOMContentLoaded', function() {
   prefetchPages();
   initLightAnalytics();
   
-  // Registrar Service Worker para PWA
+  // Dar de baja el service worker viejo (ver punto 12)
   registerServiceWorker();
   
   // Limpiar memoria periódicamente (cada 5 minutos)
