@@ -2513,6 +2513,12 @@ def _preparar_tablas_nuevas():
             if str(col['IS_NULLABLE']).upper() == 'NO':
                 cur.execute(f"ALTER TABLE appointments MODIFY COLUMN {col['COLUMN_NAME']} TEXT NULL")
                 print(f"✅ appointments.{col['COLUMN_NAME']} ahora acepta NULL")
+        # Nota corta interna del consultorio en cada cita (p. ej. por qué se canceló). No se envía al paciente.
+        cur.execute('''SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+                       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'appointments' AND COLUMN_NAME = 'admin_note' ''')
+        if not int((cur.fetchone() or {}).get('n') or 0):
+            cur.execute("ALTER TABLE appointments ADD COLUMN admin_note VARCHAR(255) NULL")
+            print("✅ Columna 'admin_note' agregada a la tabla appointments")
         conn.commit()
         _TABLAS_NUEVAS_OK = True
         print("✅ Tablas de Sofía y artículos listas")
@@ -5595,42 +5601,57 @@ def recuperar_contrasena(token):
 
 @app.route('/admin')
 @login_required
-@cache_result(expiration_seconds=60)  # Cachear estadísticas por 1 minuto
 def admin():
-    """Panel de administración simple con caché"""
-    conn = get_db_connection()
-    
-    # Estadísticas (con caché)
-    def get_count(query):
-        result = conn.execute(query).fetchone()
-        if isinstance(result, dict):
-            return list(result.values())[0]
-        return result[0]
-    
-    stats = {
-        'total_appointments': get_count('SELECT COUNT(*) FROM appointments WHERE status = "confirmed"'),
-        'pending_appointments': get_count('SELECT COUNT(*) FROM appointments WHERE status = "pending"'),
-        'total_testimonials': get_count('SELECT COUNT(*) FROM testimonials'),
-        'total_visits': get_visit_count()
-    }
-    
-    # Datos recientes (citas pendientes y confirmadas)
-    recent_appointments = conn.execute('SELECT * FROM appointments WHERE status = "pending" ORDER BY created_at DESC LIMIT 5').fetchall()
-    confirmed_appointments = conn.execute('SELECT * FROM appointments WHERE status = "confirmed" ORDER BY appointment_date DESC, appointment_time DESC LIMIT 5').fetchall()
-    recent_appointments = _anotar_tipo_paciente(recent_appointments, conn)
-    confirmed_appointments = _anotar_tipo_paciente(confirmed_appointments, conn)
-    
-    conn.close()
-
+    """Panel de inicio: agenda de hoy y mañana, citas por confirmar y accesos.
+    Sin caché: el caché anterior no distinguía usuarios y mostraba datos viejos tras confirmar citas."""
     hoy_rd = obtener_fecha_rd()
-    max_cita = fecha_maxima_cita_rd(hoy_rd)
+    manana_rd = hoy_rd + timedelta(days=1)
+    hoy_s, manana_s = hoy_rd.strftime('%Y-%m-%d'), manana_rd.strftime('%Y-%m-%d')
+    hasta_s = (hoy_rd + timedelta(days=7)).strftime('%Y-%m-%d')
+
+    citas_hoy, citas_manana, por_confirmar, proximas = [], [], [], []
+    total_pendientes, articulos_por_revisar = 0, 0
+    if current_user.perfil == 'Administrador':
+        conn = get_db_connection()
+        try:
+            def _del_dia(dia):
+                return conn.execute(
+                    "SELECT * FROM appointments WHERE appointment_date = %s AND status IN ('pending', 'confirmed', 'completed') "
+                    "ORDER BY appointment_time", (dia,)).fetchall() or []
+            citas_hoy = _del_dia(hoy_s)
+            citas_manana = _del_dia(manana_s)
+            # Por confirmar: primero las más cercanas; las de fechas ya pasadas al final
+            por_confirmar = conn.execute(
+                "SELECT * FROM appointments WHERE status = 'pending' "
+                "ORDER BY (appointment_date IS NULL OR appointment_date < %s), appointment_date, appointment_time, created_at DESC "
+                "LIMIT 8", (hoy_s,)).fetchall() or []
+            fila = conn.execute("SELECT COUNT(*) AS n FROM appointments WHERE status = 'pending'").fetchone()
+            total_pendientes = int((fila or {}).get('n') or 0)
+            proximas = conn.execute(
+                "SELECT * FROM appointments WHERE status = 'confirmed' AND appointment_date > %s AND appointment_date <= %s "
+                "ORDER BY appointment_date, appointment_time LIMIT 8", (manana_s, hasta_s)).fetchall() or []
+            citas_hoy = _anotar_tipo_paciente(citas_hoy, conn)
+            citas_manana = _anotar_tipo_paciente(citas_manana, conn)
+            por_confirmar = _anotar_tipo_paciente(por_confirmar, conn)
+            try:
+                fila = _art_sql(conn, "SELECT COUNT(*) AS n FROM articulos WHERE estado = 'borrador'").fetchone()
+                articulos_por_revisar = int((fila or {}).get('n') or 0)
+            except Exception:
+                articulos_por_revisar = 0
+        finally:
+            conn.close()
+
     return render_template(
         'admin.html',
-        stats=stats,
-        recent_appointments=recent_appointments,
-        confirmed_appointments=confirmed_appointments,
-        fecha_hoy_rd=hoy_rd.strftime('%Y-%m-%d'),
-        fecha_max_cita=max_cita.strftime('%Y-%m-%d'),
+        citas_hoy=citas_hoy,
+        citas_manana=citas_manana,
+        por_confirmar=por_confirmar,
+        total_pendientes=total_pendientes,
+        proximas=proximas,
+        articulos_por_revisar=articulos_por_revisar,
+        total_visitas=get_visit_count() if current_user.perfil == 'Administrador' else 0,
+        hoy_rd=hoy_rd,
+        manana_rd=manana_rd,
     )
 
 _FILTROS_ESTADO_CITAS = ('todas', 'pending', 'confirmed', 'completed', 'cancelled')
@@ -7766,8 +7787,30 @@ def update_appointment_status(appointment_id):
         conn.close()
         return _redirect_admin_appointments()
 
+    # Nota corta interna (solo para el consultorio; no se envía al paciente)
+    trae_nota = 'admin_note' in request.form
+    nota = ' '.join((request.form.get('admin_note') or '').split())[:255]
+    nota_cambio = trae_nota and nota != (appointment.get('admin_note') or '')
+
+    def _guardar_nota():
+        try:
+            conn.execute('UPDATE appointments SET admin_note = %s WHERE id = %s', (nota or None, appointment_id))
+            conn.commit()
+            return True
+        except Exception as e:
+            print(f"⚠️ No se pudo guardar la nota de la cita {appointment_id}: {e}")
+            return False
+
     old_status = (appointment.get('status') or 'pending').strip().lower()
     if old_status == new_status:
+        if nota_cambio:
+            ok_nota = _guardar_nota()
+            conn.close()
+            if ok_nota:
+                flash('Nota guardada.' if nota else 'Nota borrada.', 'success')
+            else:
+                flash('No se pudo guardar la nota.', 'warning')
+            return _redirect_admin_appointments()
         conn.close()
         flash('El estado ya estaba actualizado. No se reenvió correo.', 'info')
         return _redirect_admin_appointments()
@@ -7778,10 +7821,12 @@ def update_appointment_status(appointment_id):
             conn.close()
             flash(err_completed, 'warning')
             return _redirect_admin_appointments()
-    
+
     # Actualizar estado
     conn.execute('UPDATE appointments SET status = %s WHERE id = %s', (new_status, appointment_id))
     conn.commit()
+    if nota_cambio and not _guardar_nota():
+        flash('El estado se guardó, pero la nota no.', 'warning')
     conn.close()
     
     # Enviar email de confirmación al paciente si tiene email

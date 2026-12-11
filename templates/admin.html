@@ -4,1180 +4,363 @@
 {% block robots %}noindex, nofollow{% endblock %}
 
 {% block content %}
-{% from 'partials/admin_cita_reagendar.html' import cita_reagendar_controls %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-responsive.css') }}">
+{% set es_admin = current_user.perfil == 'Administrador' %}
+{% set MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'] %}
+{% set ESTADOS = {
+    'pending':   {'label': 'Por confirmar', 'clase': 'pend'},
+    'confirmed': {'label': 'Confirmada',    'clase': 'conf'},
+    'completed': {'label': 'Completada',    'clase': 'comp'},
+    'cancelled': {'label': 'Cancelada',     'clase': 'canc'},
+} %}
+
+{# 16:00 -> 4:00 p. m. #}
+{% macro hora12(valor) -%}
+{%- set hm = valor|hora_hhmm -%}
+{%- if hm and ':' in hm -%}
+{%- set hh = hm.split(':')[0]|int -%}{{ ((hh + 11) % 12) + 1 }}:{{ hm.split(':')[1] }} {{ 'a. m.' if hh < 12 else 'p. m.' }}
+{%- else -%}{{ valor or '' }}{%- endif -%}
+{%- endmacro %}
+
+{# Jue 11/12 #}
+{% macro dia_corto(fecha) -%}
+{%- if fecha -%}{{ (fecha|fecha_iso|nombre_dia)[:3] }} {{ (fecha|fecha_es)[:5] }}{%- else -%}Sin fecha{%- endif -%}
+{%- endmacro %}
+
+{# Número para wa.me: solo dígitos; los de RD (10 dígitos) llevan el 1 delante #}
+{% macro wa_num(tel) -%}
+{%- set d = (tel or '')|select('in', '0123456789')|join -%}{{ '1' ~ d if d|length == 10 else d }}
+{%- endmacro %}
+
+{% macro fila_cita(a, mostrar_dia=false) %}
+{% set st = ESTADOS.get((a['status'] or 'pending')|lower, ESTADOS['pending']) %}
+<li class="pa-cita">
+    <div class="pa-cita-hora">
+        {% if mostrar_dia %}<span class="pa-cita-dia">{{ dia_corto(a['appointment_date']) }}</span>{% endif %}
+        <strong>{{ hora12(a['appointment_time']) or '—' }}</strong>
+    </div>
+    <div class="pa-cita-info">
+        <div class="pa-cita-nombre">
+            {{ a['first_name'] }} {{ a['last_name'] }}
+            {% if a.get('is_new_patient') == True %}<span class="pa-tag nueva">Nueva</span>{% endif %}
+        </div>
+        <div class="pa-cita-meta">
+            <span class="pa-estado {{ st.clase }}">{{ st.label }}</span>
+            <span>{{ a['appointment_type'] or 'Consulta' }}</span>
+            {% if a['phone'] %}<a href="tel:{{ a['phone'] }}">{{ a['phone'] }}</a>{% endif %}
+        </div>
+    </div>
+    {% if a['phone'] %}
+    <a class="pa-wa" href="https://wa.me/{{ wa_num(a['phone']) }}" target="_blank" rel="noopener" title="Escribir por WhatsApp a {{ a['first_name'] }}" aria-label="WhatsApp a {{ a['first_name'] }}"><i class="fab fa-whatsapp"></i></a>
+    {% endif %}
+</li>
+{% endmacro %}
+
 <style>
-    /* Estilos personalizados para admin - Paleta Dra. Shirley */
-    .admin-hero {
-        background: rgba(242, 226, 230, 0.3);
-        border-radius: 20px;
-        padding: 2rem;
-        margin-bottom: 2rem;
-        position: relative;
-        overflow: hidden;
+    html, body { background: #F7F3F4 !important; }
+    .pa {
+        --vino: #6B3A4B;
+        --vino-2: #8B5A6B;
+        --texto: #2B2326;
+        --suave: #74666B;
+        --linea: #EADFE2;
+        --pend: #B7791F;  --pend-bg: #FDF3E1;
+        --conf: #2E7D53;  --conf-bg: #E5F4EB;
+        --comp: #2F6FA3;  --comp-bg: #E6F0F8;
+        --canc: #B23A48;  --canc-bg: #FBE9EB;
+        color: var(--texto);
+        max-width: 1180px;
     }
-    
-    .admin-hero::before {
-        content: '';
-        position: absolute;
-        width: 200px;
-        height: 200px;
-        background-image: url("{{ url_for('static', filename='images/icono-marca.png') }}");
-        background-size: contain;
-        background-repeat: no-repeat;
-        opacity: 0.03;
-        top: -50px;
-        right: -50px;
-        transform: rotate(15deg);
-        pointer-events: none;
+    .pa a { text-decoration: none; }
+    /* Los estilos globales del sitio ponen h1/h2 grandes y en gris: aquí no */
+    .pa h1, .pa h2 { font-family: "Be Vietnam Pro", system-ui, sans-serif !important; color: var(--texto) !important; background: none !important; -webkit-text-fill-color: currentColor !important; text-transform: none !important; }
+    .pa .pa-hola { font-size: 1.9rem !important; font-weight: 800 !important; line-height: 1.2 !important; }
+    .pa .pa-panel-titulo { font-size: 1.05rem !important; font-weight: 800 !important; line-height: 1.3 !important; margin: 0 !important; padding: 0 !important; }
+    .pa .pa-hola { margin: 0 !important; padding: 0 !important; }
+    .pa .pa-subtitulo { font-size: .8rem !important; font-weight: 700 !important; letter-spacing: .06em !important; text-transform: uppercase !important; color: var(--suave) !important; }
+
+    /* Encabezado */
+    .pa-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.5rem; }
+    .pa-hola { font-size: 1.9rem; font-weight: 800; color: var(--texto); margin: 0; letter-spacing: -.01em; }
+    .pa-fecha { color: var(--suave); margin: .2rem 0 0; font-size: 1rem; }
+    .pa-fecha::first-letter { text-transform: uppercase; }
+    .pa-head-acciones { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .pa-btn { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem 1rem; border-radius: 10px; font-weight: 600; font-size: .9rem; border: 1px solid var(--linea); background: #fff; color: var(--vino) !important; }
+    .pa-btn:hover { border-color: var(--vino-2); }
+    .pa-btn.primario { background: var(--vino); border-color: var(--vino); color: #fff !important; }
+    .pa-btn.primario:hover { background: #57303D; }
+
+    /* Cifras */
+    .pa-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
+    .pa-kpi { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 1rem 1.1rem; display: block; color: inherit !important; transition: border-color .15s, box-shadow .15s; }
+    a.pa-kpi:hover { border-color: #D7C3CA; box-shadow: 0 4px 14px rgba(107, 58, 75, .07); }
+    .pa-kpi-num { font-size: 1.9rem; font-weight: 800; line-height: 1.1; color: var(--texto); }
+    .pa-kpi-txt { color: var(--suave); font-size: .88rem; margin-top: .15rem; display: flex; align-items: center; gap: .4rem; }
+    .pa-kpi.alerta .pa-kpi-num { color: var(--pend); }
+
+    /* Aviso */
+    .pa-aviso { display: flex; align-items: center; gap: .75rem; background: #FFF8E6; border: 1px solid #F1DFAF; color: #6B5420; border-radius: 12px; padding: .7rem 1rem; margin-bottom: 1.25rem; font-size: .92rem; }
+    .pa-aviso a { margin-left: auto; font-weight: 700; color: #6B5420 !important; white-space: nowrap; }
+
+    /* Columnas */
+    .pa-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 1.25rem; align-items: start; }
+    .pa-panel { background: #fff; border: 1px solid var(--linea); border-radius: 16px; padding: 1.1rem 1.2rem; margin-bottom: 1.25rem; }
+    .pa-panel-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .6rem; }
+    .pa-panel-titulo { font-size: 1.05rem; font-weight: 800; margin: 0; color: var(--texto); display: flex; align-items: center; gap: .5rem; }
+    .pa-panel-titulo i { color: var(--vino-2); }
+    .pa-contador { background: #F3ECEE; color: var(--vino); font-weight: 700; font-size: .8rem; padding: .15rem .55rem; border-radius: 999px; }
+    .pa-panel-link { font-size: .85rem; font-weight: 600; color: var(--vino) !important; white-space: nowrap; }
+    .pa-panel-link:hover { text-decoration: underline; }
+    .pa-vacio { color: var(--suave); padding: 1.1rem 0 .6rem; text-align: center; font-size: .92rem; }
+    .pa-vacio i { display: block; font-size: 1.5rem; color: #D9C9CE; margin-bottom: .4rem; }
+
+    /* Lista de citas */
+    .pa-lista { list-style: none; margin: 0; padding: 0; }
+    .pa-cita { display: flex; align-items: center; gap: .9rem; padding: .7rem 0; border-top: 1px solid #F2EBED; }
+    .pa-lista > .pa-cita:first-child { border-top: none; }
+    .pa-cita-hora { width: 86px; flex: 0 0 86px; color: var(--texto); font-size: .92rem; line-height: 1.2; }
+    .pa-cita-hora strong { font-weight: 700; white-space: nowrap; }
+    .pa-cita-dia { display: block; color: var(--suave); font-size: .78rem; font-weight: 600; }
+    .pa-cita-info { flex: 1; min-width: 0; }
+    .pa-cita-nombre { font-weight: 700; font-size: .98rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pa-cita-meta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; color: var(--suave); font-size: .83rem; margin-top: .15rem; }
+    .pa-cita-meta a { color: var(--suave) !important; }
+    .pa-cita-meta a:hover { color: var(--vino) !important; }
+    .pa-estado { font-weight: 700; font-size: .74rem; padding: .1rem .5rem; border-radius: 999px; }
+    .pa-estado.pend { color: var(--pend); background: var(--pend-bg); }
+    .pa-estado.conf { color: var(--conf); background: var(--conf-bg); }
+    .pa-estado.comp { color: var(--comp); background: var(--comp-bg); }
+    .pa-estado.canc { color: var(--canc); background: var(--canc-bg); }
+    .pa-tag { font-size: .7rem; font-weight: 700; padding: .05rem .45rem; border-radius: 999px; margin-left: .35rem; vertical-align: middle; }
+    .pa-tag.nueva { background: #F3ECEE; color: var(--vino); }
+    .pa-wa { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: #E8F6F1; color: #128C7E !important; font-size: 1.15rem; }
+    .pa-wa:hover { background: #128C7E; color: #fff !important; }
+    .pa-confirmar { flex: 0 0 auto; border: 1px solid var(--conf); background: #fff; color: var(--conf); border-radius: 10px; font-weight: 700; font-size: .82rem; padding: .45rem .7rem; white-space: nowrap; }
+    .pa-confirmar:hover { background: var(--conf); color: #fff; }
+    .pa-confirmar:disabled { opacity: .6; }
+    .pa-cita.hecha { opacity: .55; }
+    .pa-subtitulo { font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); margin: .9rem 0 .2rem; }
+
+    /* Accesos */
+    .pa-accesos { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+    .pa-acceso { display: flex; align-items: center; gap: .7rem; background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: .8rem .9rem; color: var(--texto) !important; font-weight: 600; font-size: .92rem; transition: border-color .15s, box-shadow .15s; }
+    .pa-acceso:hover { border-color: #D7C3CA; box-shadow: 0 4px 14px rgba(107, 58, 75, .07); }
+    .pa-acceso i { width: 34px; height: 34px; border-radius: 9px; background: #F6EEF1; color: var(--vino); display: inline-flex; align-items: center; justify-content: center; font-size: .95rem; flex: 0 0 34px; }
+    .pa-acceso.salir { color: var(--suave) !important; }
+    .pa-acceso.salir i { background: #F1F1F1; color: #8A8A8A; }
+    .pa-acceso .pa-contador { margin-left: auto; }
+
+    /* Mensaje tras confirmar */
+    .pa-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2B2326; color: #fff; padding: .7rem 1.1rem; border-radius: 12px; font-size: .9rem; box-shadow: 0 10px 30px rgba(0,0,0,.2); z-index: 2000; max-width: 92vw; display: none; }
+    .pa-toast.error { background: #B23A48; }
+
+    @media (max-width: 991.98px) {
+        .pa-grid { grid-template-columns: 1fr; }
+        .pa-kpis, .pa-accesos { grid-template-columns: repeat(2, 1fr); }
     }
-    
-    .stat-card {
-        background: white;
-        border-radius: 15px;
-        padding: 1.5rem;
-        text-align: center;
-        transition: all 0.3s ease;
-        border: 2px solid transparent;
-        box-shadow: 0 4px 15px rgba(206, 176, 183, 0.15);
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .stat-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: var(--primary-color);
-        transform: scaleX(0);
-        transition: transform 0.3s ease;
-    }
-    
-    .stat-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 8px 25px rgba(206, 176, 183, 0.25);
-        border-color: var(--primary-color);
-    }
-    
-    .stat-card:hover::before {
-        transform: scaleX(1);
-    }
-    
-    .stat-card i {
-        font-size: 2.5rem;
-        margin-bottom: 1rem;
-        color: var(--primary-color);
-        transition: all 0.3s ease;
-    }
-    
-    .stat-card:hover i {
-        transform: scale(1.1) rotate(5deg);
-        color: var(--primary-dark);
-    }
-    
-    .stat-card h4 {
-        font-weight: 700;
-        font-size: 2rem;
-        color: var(--text-dark);
-        margin-bottom: 0.5rem;
-    }
-    
-    .stat-card p {
-        color: var(--text-muted);
-        font-weight: 500;
-        margin: 0;
-    }
-    
-    .admin-section-card {
-        background: white;
-        border-radius: 15px;
-        box-shadow: 0 4px 20px rgba(206, 176, 183, 0.15);
-        border: 1px solid rgba(206, 176, 183, 0.2);
-        transition: all 0.3s ease;
-        overflow: hidden;
-    }
-    
-    .admin-section-card:hover {
-        box-shadow: 0 8px 30px rgba(206, 176, 183, 0.25);
-        transform: translateY(-3px);
-    }
-    
-    .admin-section-card .card-header {
-        background: #CEB0B7;
-        color: white;
-        font-weight: 700;
-        border: none;
-        padding: 1rem 1.5rem;
-    }
-    
-    .admin-section-card .card-header h5 {
-        margin: 0;
-        color: white !important;
-    }
-    
-    .table-admin {
-        margin-bottom: 0;
-    }
-    
-    .table-admin th {
-        background-color: rgba(206, 176, 183, 0.1);
-        color: var(--text-dark);
-        font-weight: 600;
-        border: none;
-    }
-    
-    .table-admin td {
-        vertical-align: middle;
-        border-color: rgba(206, 176, 183, 0.1);
-    }
-    
-    .badge-admin {
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-weight: 600;
-    }
-    
-    .quick-action-btn {
-        background: white;
-        border: 2px solid var(--primary-color);
-        color: var(--primary-color);
-        border-radius: 15px;
-        padding: 1rem;
-        transition: all 0.3s ease;
-        font-weight: 600;
-        text-decoration: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-    }
-    
-    .quick-action-btn:hover {
-        background: #CEB0B7;
-        color: white;
-        transform: translateY(-3px);
-        box-shadow: 0 8px 20px rgba(206, 176, 183, 0.3);
-    }
-    
-    .quick-action-btn i {
-        font-size: 1.2rem;
-    }
-    
-    /* Animación de entrada */
-    @keyframes fadeInUp {
-        from {
-            opacity: 0;
-            transform: translateY(30px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-    
-    .animate-in {
-        animation: fadeInUp 0.6s ease-out;
-    }
-    
-    .admin-title {
-        color: var(--primary-color);
-        font-weight: 800;
-        font-size: 2.5rem;
-        margin-bottom: 0.5rem;
-    }
-    
-    .admin-subtitle {
-        color: var(--text-muted);
-        font-size: 1.1rem;
-    }
-    
-    .btn-view-more {
-        background: #CEB0B7 !important;
-        color: white !important;
-        border: none;
-        border-radius: 20px;
-        padding: 0.5rem 1.5rem;
-        font-weight: 600;
-        transition: all 0.3s ease;
-        text-decoration: none;
-    }
-    
-    .btn-view-more:hover {
-        background: #B89BA3 !important;
-        transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(206, 176, 183, 0.4);
-        color: white !important;
-    }
-    
-    .btn-view-more i {
-        color: white !important;
-    }
-    
-    .stat-card-visits {
-        background: rgba(242, 226, 230, 0.25);
-        border: 2px solid var(--primary-color);
-    }
-    
-    .stat-card-visits i {
-        font-size: 3rem;
-        color: var(--primary-color);
-    }
-    
-    .stat-card-visits h4 {
-        font-size: 2.5rem;
-        color: var(--primary-color);
-    }
-    
-    /* Estilos para cards de citas y mensajes */
-    .appointment-card:hover, .message-card:hover {
-        transform: translateX(5px);
-        box-shadow: 0 4px 15px rgba(206, 176, 183, 0.25);
-    }
-    
-    .avatar-circle {
-        transition: all 0.3s ease;
-    }
-    
-    .appointment-card:hover .avatar-circle,
-    .message-card:hover .avatar-circle {
-        transform: scale(1.1) rotate(5deg);
-    }
-    
-    /* Scrollbar personalizado */
-    .card-body::-webkit-scrollbar {
-        width: 8px;
-    }
-    
-    .card-body::-webkit-scrollbar-track {
-        background: rgba(206, 176, 183, 0.1);
-        border-radius: 10px;
-    }
-    
-    .card-body::-webkit-scrollbar-thumb {
-        background: #CEB0B7;
-        border-radius: 10px;
-    }
-    
-    .card-body::-webkit-scrollbar-thumb:hover {
-        background: var(--primary-dark);
-    }
-    
-    /* Badge animado para mensajes nuevos */
-    @keyframes pulse-badge {
-        0%, 100% {
-            transform: scale(1);
-            opacity: 1;
-        }
-        50% {
-            transform: scale(1.1);
-            opacity: 0.9;
-        }
-    }
-    
-    .badge.bg-danger {
-        animation: pulse-badge 2s ease-in-out infinite;
-    }
-    
-    /* Indicador de scroll al final del contenedor */
-    .card-body {
-        position: relative;
-    }
-    
-    .card-body::after {
-        content: '';
-        position: sticky;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: 30px;
-        background: white;
-        pointer-events: none;
-        display: block;
-    }
-    
-    /* Sombra sutil cuando hay scroll */
-    .card-body::-webkit-scrollbar-track {
-        margin: 10px 0;
+    @media (max-width: 575.98px) {
+        .pa .pa-hola { font-size: 1.5rem !important; }
+        .pa-kpi-num { font-size: 1.6rem; }
+        .pa-cita-hora { width: 70px; flex-basis: 70px; font-size: .86rem; }
+        .pa-panel { padding: 1rem; }
     }
 </style>
 
-<div class="container py-5">
-    <!-- Hero Section -->
-    <div class="admin-hero animate-in">
+<div class="container py-4 py-md-5 pa">
+    <!-- Encabezado -->
+    <div class="pa-head">
         <div>
-            <h1 class="admin-title">
-                <i class="fas fa-chart-line me-2"></i>
-                Panel de Administración
-            </h1>
-            <p class="admin-subtitle">
-                Bienvenido(a) <strong>{{ current_user.nombre }}</strong>
-            </p>
+            <h1 class="pa-hola"><span id="paSaludo">Hola</span>, {{ current_user.nombre }}</h1>
+            <p class="pa-fecha">{{ hoy_rd|nombre_dia }} {{ hoy_rd.day }} de {{ MESES[hoy_rd.month - 1] }} de {{ hoy_rd.year }}</p>
+        </div>
+        <div class="pa-head-acciones">
+            {% if es_admin %}
+            <a href="{{ url_for('admin_appointments') }}" class="pa-btn primario"><i class="fas fa-calendar-alt"></i>Gestionar citas</a>
+            {% endif %}
+            <a href="{{ url_for('index') }}" class="pa-btn" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i>Ver sitio</a>
         </div>
     </div>
-    
-    {% if current_user.perfil == 'Administrador' %}
-    <!-- Estadísticas -->
-    <div class="row g-4 mb-5">
-        <div class="col-lg-4 col-md-6 animate-in" style="animation-delay: 0.1s">
-            <div class="stat-card">
-                <i class="fas fa-calendar-check"></i>
-                    <h4>{{ stats.total_appointments }}</h4>
-                <p>Citas Confirmadas</p>
-                </div>
-            </div>
-        <div class="col-lg-4 col-md-6 animate-in" style="animation-delay: 0.2s">
-            <div class="stat-card">
-                <i class="fas fa-clock"></i>
-                    <h4>{{ stats.pending_appointments }}</h4>
-                <p>Citas Pendientes</p>
-                </div>
-            </div>
-        <div class="col-lg-4 col-md-12 animate-in" style="animation-delay: 0.3s">
-            <div class="stat-card stat-card-visits">
-                <i class="fas fa-eye"></i>
-                <h4>{{ "{:,}".format(stats.total_visits) }}</h4>
-                <p>Visitas al Sitio Web</p>
-            </div>
+
+    {% if es_admin %}
+    <!-- Cifras -->
+    <div class="pa-kpis">
+        <a href="#agenda-hoy" class="pa-kpi">
+            <div class="pa-kpi-num">{{ citas_hoy|length }}</div>
+            <div class="pa-kpi-txt"><i class="fas fa-calendar-day"></i>Cita{{ 's' if citas_hoy|length != 1 }} hoy</div>
+        </a>
+        <a href="{{ url_for('admin_appointments', estado='pending') }}" class="pa-kpi {{ 'alerta' if total_pendientes }}">
+            <div class="pa-kpi-num" id="paNumPendientes">{{ total_pendientes }}</div>
+            <div class="pa-kpi-txt"><i class="fas fa-clock"></i>Por confirmar</div>
+        </a>
+        <a href="#agenda-manana" class="pa-kpi">
+            <div class="pa-kpi-num">{{ citas_manana|length }}</div>
+            <div class="pa-kpi-txt"><i class="fas fa-calendar-plus"></i>Mañana</div>
+        </a>
+        <div class="pa-kpi">
+            <div class="pa-kpi-num">{{ "{:,}".format(total_visitas or 0) }}</div>
+            <div class="pa-kpi-txt"><i class="fas fa-eye"></i>Visitas al sitio</div>
         </div>
     </div>
-    
-    <div class="row g-4">
-        <!-- Citas Pendientes -->
-        <div class="col-lg-12 animate-in" style="animation-delay: 0.6s">
-            <div class="admin-section-card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">
-                        <i class="fas fa-clock me-2"></i>
-                        Citas Pendientes
-                    </h5>
-                    <span class="badge" style="background: #FF9800; color: white; font-size: 0.9rem;">{{ stats.pending_appointments }} Pendientes</span>
+
+    {% if articulos_por_revisar %}
+    <div class="pa-aviso">
+        <i class="fas fa-newspaper"></i>
+        <span>Tienes <strong>{{ articulos_por_revisar }}</strong> artículo{{ 's' if articulos_por_revisar != 1 }} esperando tu revisión antes de publicarse.</span>
+        <a href="{{ url_for('admin_articulos') }}">Revisar <i class="fas fa-arrow-right"></i></a>
+    </div>
+    {% endif %}
+
+    <div class="pa-grid">
+        <!-- Agenda -->
+        <div>
+            <section class="pa-panel" id="agenda-hoy">
+                <div class="pa-panel-head">
+                    <h2 class="pa-panel-titulo"><i class="fas fa-calendar-day"></i>Agenda de hoy <span class="pa-contador">{{ citas_hoy|length }}</span></h2>
+                    <a class="pa-panel-link" href="{{ url_for('admin_appointments', estado='todas') }}">Ver todas</a>
                 </div>
-                <div class="card-body" style="min-height: 200px; max-height: 450px; overflow-y: auto;">
-                    {% if recent_appointments %}
-                                {% for appointment in recent_appointments %}
-                        <div class="appointment-card mb-3" data-appointment-id="{{ appointment['id'] }}" data-bs-toggle="modal" data-bs-target="#appointmentModal{{ appointment['id'] }}" 
-                                    style="background: rgba(242, 226, 230, 0.1); 
-                                    border-left: 4px solid #CEB0B7; 
-                                    border-radius: 10px; padding: 1rem; transition: all 0.3s ease; cursor: pointer;">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div class="flex-grow-1">
-                                    <div class="d-flex align-items-center mb-2">
-                                        <div>
-                                            <h6 class="mb-0" style="color: var(--text-dark); font-weight: 700;">
-                                                {{ appointment['first_name'] }} {{ appointment['last_name'] }}
-                                                {% if appointment.get('is_new_patient') == True %}
-                                                <span class="badge ms-1" style="background:#2E7D32;color:#fff;font-size:0.65rem;padding:0.25rem 0.5rem;vertical-align:middle;">Nuevo</span>
-                                                {% elif appointment.get('is_new_patient') == False %}
-                                                <span class="badge ms-1" style="background:#546E7A;color:#fff;font-size:0.65rem;padding:0.25rem 0.5rem;vertical-align:middle;">Existente</span>
-                                                {% endif %}
-                                            </h6>
-                                            <small class="text-muted">
-                                                <i class="fas fa-phone me-1"></i>{{ appointment['phone'] }}
-                                            </small>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center gap-3 mt-2">
-                                        <span style="color: var(--text-muted); font-size: 0.9rem;">
-                                            <i class="fas fa-calendar-day me-1" style="color: var(--primary-color);"></i>
-                                            <strong>{{ appointment['appointment_date']|nombre_dia }} {{ appointment['appointment_date'] }}</strong>
-                                        </span>
-                                        <span style="color: var(--text-muted); font-size: 0.9rem;">
-                                            <i class="fas fa-clock me-1" style="color: var(--primary-color);"></i>
-                                            {{ appointment['appointment_time'] if appointment['appointment_time'] else 'Por definir' }}
-                                        </span>
-                                    </div>
-                                    {% if appointment['appointment_type'] %}
-                                    <p class="mb-0 mt-2" style="font-size: 0.85rem; color: var(--text-muted); font-style: italic;">
-                                        "{{ appointment['appointment_type'][:60] }}{{ '...' if appointment['appointment_type']|length > 60 else '' }}"
-                                    </p>
-                                    {% endif %}
-                                </div>
-                                <div class="ms-2">
-                                    <span class="badge appointment-list-status" style="background: #CEB0B7; 
-                                                color: white; padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600;">
-                                        <i class="fas fa-clock me-1"></i>
-                                        Pendiente
-                                        </span>
-                                </div>
+                {% if citas_hoy %}
+                <ul class="pa-lista">
+                    {% for a in citas_hoy %}{{ fila_cita(a) }}{% endfor %}
+                </ul>
+                {% else %}
+                <div class="pa-vacio"><i class="fas fa-mug-hot"></i>No hay citas para hoy.</div>
+                {% endif %}
+            </section>
+
+            <section class="pa-panel" id="agenda-manana">
+                <div class="pa-panel-head">
+                    <h2 class="pa-panel-titulo"><i class="fas fa-calendar-plus"></i>Mañana · {{ (manana_rd|nombre_dia)|lower }} {{ manana_rd.day }} <span class="pa-contador">{{ citas_manana|length }}</span></h2>
+                </div>
+                {% if citas_manana %}
+                <ul class="pa-lista">
+                    {% for a in citas_manana %}{{ fila_cita(a) }}{% endfor %}
+                </ul>
+                {% else %}
+                <div class="pa-vacio">No hay citas para mañana.</div>
+                {% endif %}
+
+                {% if proximas %}
+                <div class="pa-subtitulo">Próximos días</div>
+                <ul class="pa-lista">
+                    {% for a in proximas %}{{ fila_cita(a, mostrar_dia=true) }}{% endfor %}
+                </ul>
+                {% endif %}
+            </section>
+        </div>
+
+        <!-- Por confirmar -->
+        <div>
+            <section class="pa-panel" id="por-confirmar">
+                <div class="pa-panel-head">
+                    <h2 class="pa-panel-titulo"><i class="fas fa-clock"></i>Por confirmar <span class="pa-contador" id="paContPendientes">{{ total_pendientes }}</span></h2>
+                    <a class="pa-panel-link" href="{{ url_for('admin_appointments', estado='pending') }}">Ver todas</a>
+                </div>
+                {% if por_confirmar %}
+                <ul class="pa-lista" id="paListaPendientes">
+                    {% for a in por_confirmar %}
+                    {% set vencida = a['appointment_date'] and (a['appointment_date']|fecha_iso) < hoy_rd.strftime('%Y-%m-%d') %}
+                    <li class="pa-cita" id="paPend{{ a['id'] }}">
+                        <div class="pa-cita-hora">
+                            <span class="pa-cita-dia">{{ dia_corto(a['appointment_date']) }}</span>
+                            <strong>{{ hora12(a['appointment_time']) or '—' }}</strong>
+                        </div>
+                        <div class="pa-cita-info">
+                            <div class="pa-cita-nombre">{{ a['first_name'] }} {{ a['last_name'] }}{% if a.get('is_new_patient') == True %}<span class="pa-tag nueva">Nueva</span>{% endif %}</div>
+                            <div class="pa-cita-meta">
+                                {% if vencida %}<span class="pa-estado canc">Fecha pasada</span>{% endif %}
+                                {% if a['phone'] %}<a href="tel:{{ a['phone'] }}">{{ a['phone'] }}</a>{% endif %}
                             </div>
                         </div>
-                                {% endfor %}
-                    {% else %}
-                        <div class="text-center py-5">
-                            <i class="fas fa-calendar-times" style="font-size: 4rem; color: rgba(206, 176, 183, 0.3); margin-bottom: 1rem;"></i>
-                            <p style="color: var(--text-muted); font-size: 1.1rem; margin: 0;">No hay citas pendientes</p>
-                    </div>
-                    {% endif %}
-                </div>
-                <div class="card-footer bg-white border-0 text-center" style="border-radius: 0 0 15px 15px; padding: 1rem;">
-                    <a href="{{ url_for('admin_appointments') }}" class="btn btn-sm btn-view-more">
-                        <i class="fas fa-eye me-2"></i>Ver Todas las Citas
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <!-- Segunda Fila: Citas Confirmadas -->
-    <div class="row g-4 mt-4">
-        <div class="col-lg-12 animate-in" style="animation-delay: 0.8s">
-            <div class="admin-section-card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">
-                        <i class="fas fa-calendar-check me-2"></i>
-                        Citas Confirmadas Recientes
-                    </h5>
-                    <span class="badge" style="background: #B89BA3; color: white; font-size: 0.9rem;">{{ stats.total_appointments }} Confirmadas</span>
-                </div>
-                <div class="card-body" style="min-height: 200px; max-height: 450px; overflow-y: auto;">
-                    {% if confirmed_appointments %}
-                                {% for appointment in confirmed_appointments %}
-                        <div class="appointment-card mb-3" data-appointment-id="{{ appointment['id'] }}" data-bs-toggle="modal" data-bs-target="#confirmedAppointmentModal{{ appointment['id'] }}" 
-                                    style="background: rgba(184, 155, 163, 0.05); 
-                                    border-left: 4px solid #B89BA3; 
-                                    border-radius: 10px; padding: 1rem; transition: all 0.3s ease; cursor: pointer;">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div class="flex-grow-1">
-                                    <div class="d-flex align-items-center mb-2">
-                                        <div>
-                                            <h6 class="mb-0" style="color: var(--text-dark); font-weight: 700;">
-                                                {{ appointment['first_name'] }} {{ appointment['last_name'] }}
-                                                {% if appointment.get('is_new_patient') == True %}
-                                                <span class="badge ms-1" style="background:#2E7D32;color:#fff;font-size:0.65rem;padding:0.25rem 0.5rem;vertical-align:middle;">Nuevo</span>
-                                                {% elif appointment.get('is_new_patient') == False %}
-                                                <span class="badge ms-1" style="background:#546E7A;color:#fff;font-size:0.65rem;padding:0.25rem 0.5rem;vertical-align:middle;">Existente</span>
-                                                {% endif %}
-                                            </h6>
-                                            <small class="text-muted">
-                                                <i class="fas fa-phone me-1"></i>{{ appointment['phone'] }}
-                                            </small>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center gap-3 mt-2">
-                                        <span style="color: var(--text-muted); font-size: 0.9rem;">
-                                            <i class="fas fa-calendar-day me-1" style="color: var(--primary-color);"></i>
-                                            <strong>{{ appointment['appointment_date']|nombre_dia }} {{ appointment['appointment_date'] }}</strong>
-                                        </span>
-                                        <span style="color: var(--text-muted); font-size: 0.9rem;">
-                                            <i class="fas fa-clock me-1" style="color: var(--primary-color);"></i>
-                                            {{ appointment['appointment_time'] if appointment['appointment_time'] else 'Por definir' }}
-                                        </span>
-                                    </div>
-                                    {% if appointment['appointment_type'] %}
-                                    <p class="mb-0 mt-2" style="font-size: 0.85rem; color: var(--text-muted); font-style: italic;">
-                                        "{{ appointment['appointment_type'][:60] }}{{ '...' if appointment['appointment_type']|length > 60 else '' }}"
-                                    </p>
-                                    {% endif %}
-                                </div>
-                                <div class="ms-2">
-                                    <span class="badge appointment-list-status" style="background: #B89BA3; 
-                                                color: white; padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600;">
-                                        <i class="fas fa-check-circle me-1"></i>
-                                        Confirmada
-                                        </span>
-                                </div>
-                            </div>
-                        </div>
-                                {% endfor %}
-                    {% else %}
-                        <div class="text-center py-5">
-                            <i class="fas fa-calendar-check" style="font-size: 4rem; color: rgba(206, 176, 183, 0.3); margin-bottom: 1rem;"></i>
-                            <p style="color: var(--text-muted); font-size: 1.1rem; margin: 0;">No hay citas confirmadas recientes</p>
-                    </div>
-                    {% endif %}
-                </div>
-                <div class="card-footer bg-white border-0 text-center" style="border-radius: 0 0 15px 15px; padding: 1rem;">
-                    <a href="{{ url_for('admin_appointments') }}" class="btn btn-sm btn-view-more">
-                        <i class="fas fa-eye me-2"></i>Ver Todas las Citas
-                    </a>
-                </div>
-            </div>
+                        {% if a['phone'] %}
+                        <a class="pa-wa" href="https://wa.me/{{ wa_num(a['phone']) }}?text={{ ('Hola ' ~ a['first_name'] ~ ', le escribimos del consultorio de la Dra. Shirley Ramírez sobre su solicitud de cita.')|urlencode }}" target="_blank" rel="noopener" title="Escribir por WhatsApp" aria-label="WhatsApp a {{ a['first_name'] }}"><i class="fab fa-whatsapp"></i></a>
+                        {% endif %}
+                        {% if not vencida %}
+                        <button type="button" class="pa-confirmar js-confirmar" data-id="{{ a['id'] }}" data-nombre="{{ a['first_name'] }} {{ a['last_name'] }}">Confirmar</button>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% if total_pendientes > por_confirmar|length %}
+                <div class="text-center mt-2"><a class="pa-panel-link" href="{{ url_for('admin_appointments', estado='pending') }}">Ver las {{ total_pendientes }} pendientes</a></div>
+                {% endif %}
+                {% else %}
+                <div class="pa-vacio"><i class="fas fa-check-circle"></i>No hay citas por confirmar.</div>
+                {% endif %}
+            </section>
         </div>
     </div>
     {% endif %}
-    
-    <!-- Enlaces Rápidos (sin título) -->
-    <div class="row mt-5 animate-in" style="animation-delay: 0.8s">
-        <div class="col-12">
-            <div class="row g-3 justify-content-center">
-                {% if current_user.perfil == 'Administrador' %}
-                <div class="col-lg-3 col-md-6">
-                    <a href="{{ url_for('admin_appointments') }}" class="quick-action-btn">
-                        <i class="fas fa-calendar"></i>
-                        <span>Gestionar Citas</span>
-                    </a>
-                </div>
-                {% endif %}
-                <div class="col-lg-3 col-md-6">
-                    <a href="{{ url_for('facturacion_menu') }}" class="quick-action-btn">
-                        <i class="fas fa-file-invoice-dollar"></i>
-                        <span>Facturación</span>
-                    </a>
-                </div>
-                <div class="col-lg-3 col-md-6">
-                    <a href="{{ url_for('admin_cobros') }}" class="quick-action-btn">
-                        <i class="fas fa-hand-holding-usd"></i>
-                        <span>Cobros PayPal</span>
-                    </a>
-                </div>
-                {% if current_user.perfil == 'Administrador' %}
-                <div class="col-lg-3 col-md-6">
-                    <a href="{{ url_for('admin_usuarios') }}" class="quick-action-btn">
-                        <i class="fas fa-users-cog"></i>
-                        <span>Gestión de Usuarios</span>
-                    </a>
-                </div>
-                {% endif %}
-                <div class="col-lg-3 col-md-6">
-                    <a href="{{ url_for('admin_visor_pagina') }}" class="quick-action-btn">
-                        <i class="fas fa-eye"></i>
-                        <span>Visor de Página</span>
-                    </a>
-                </div>
-                <div class="col-lg-3 col-md-6">
-                    <a href="{{ url_for('logout') }}" class="quick-action-btn" style="background: #ACACAD !important; color: white !important;">
-                        <i class="fas fa-sign-out-alt" style="color: white !important;"></i>
-                        <span style="color: white !important;">Cerrar Sesión</span>
-                    </a>
-                </div>
-                {% if current_user.perfil == 'Administrador' %}
-                <div class="col-lg-3 col-md-6">
-                    <a href="{{ url_for('index') }}" class="quick-action-btn" target="_blank">
-                        <i class="fas fa-home"></i>
-                        <span>Ver Sitio Web</span>
-                    </a>
-                </div>
-                {% endif %}
-            </div>
-        </div>
+
+    <!-- Accesos -->
+    <h2 class="pa-subtitulo" style="margin-top: .25rem;">Accesos</h2>
+    <div class="pa-accesos">
+        {% if es_admin %}
+        <a href="{{ url_for('admin_appointments') }}" class="pa-acceso"><i class="fas fa-calendar-alt"></i>Citas{% if total_pendientes %}<span class="pa-contador">{{ total_pendientes }}</span>{% endif %}</a>
+        {% endif %}
+        <a href="{{ url_for('facturacion_menu') }}" class="pa-acceso"><i class="fas fa-file-invoice"></i>Facturación</a>
+        <a href="{{ url_for('admin_cobros') }}" class="pa-acceso"><i class="fas fa-credit-card"></i>Cobros PayPal</a>
+        {% if es_admin %}
+        <a href="{{ url_for('admin_articulos') }}" class="pa-acceso"><i class="fas fa-newspaper"></i>Artículos{% if articulos_por_revisar %}<span class="pa-contador">{{ articulos_por_revisar }}</span>{% endif %}</a>
+        <a href="{{ url_for('admin_horario_citas') }}" class="pa-acceso"><i class="fas fa-clock"></i>Horario de citas</a>
+        <a href="{{ url_for('admin_usuarios') }}" class="pa-acceso"><i class="fas fa-users"></i>Usuarios</a>
+        {% endif %}
+        <a href="{{ url_for('admin_visor_pagina') }}" class="pa-acceso"><i class="fas fa-eye"></i>Visor de página</a>
+        <a href="{{ url_for('logout') }}" class="pa-acceso salir"><i class="fas fa-sign-out-alt"></i>Cerrar sesión</a>
     </div>
 </div>
 
-{% macro cita_estado_controls(appointment) %}
-{% set status_map = {
-    'pending': ('Pendiente', '#FF9800', 'fa-clock'),
-    'confirmed': ('Confirmada', '#B89BA3', 'fa-check-circle'),
-    'completed': ('Completada', '#4CAF50', 'fa-check-double'),
-    'cancelled': ('Cancelada', '#ACACAD', 'fa-times-circle')
-} %}
-{% set cfg = status_map.get(appointment['status'], status_map['pending']) %}
-<div class="p-3 appointment-status-section" style="background: rgba(206, 176, 183, 0.1); border-radius: 10px;" data-appointment-id="{{ appointment['id'] }}">
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <strong><i class="fas fa-info-circle me-2"></i>Estado actual:</strong>
-        <span class="badge appointment-status-badge" id="statusBadge{{ appointment['id'] }}"
-              style="background: {{ cfg[1] }}; color: white; padding: 0.5rem 1rem; font-size: 0.9rem;">
-            <i class="fas {{ cfg[2] }} me-1"></i> {{ cfg[0] }}
-        </span>
-    </div>
-    <div class="row g-2 align-items-end">
-        <div class="col-sm-8">
-            <label class="form-label mb-1" for="statusSelect{{ appointment['id'] }}">
-                <i class="fas fa-sync-alt me-1"></i>Cambiar estado
-            </label>
-            <select class="form-select appointment-status-select" id="statusSelect{{ appointment['id'] }}"
-                    data-appointment-id="{{ appointment['id'] }}"
-                    data-current-status="{{ appointment['status'] }}">
-                <option value="pending" {% if appointment['status'] == 'pending' %}selected{% endif %}>Pendiente</option>
-                <option value="confirmed" {% if appointment['status'] == 'confirmed' %}selected{% endif %}>Confirmada</option>
-                <option value="completed" {% if appointment['status'] == 'completed' %}selected{% endif %}>Completada</option>
-                <option value="cancelled" {% if appointment['status'] == 'cancelled' %}selected{% endif %}>Cancelada</option>
-            </select>
-        </div>
-        <div class="col-sm-4">
-            <button type="button" class="btn w-100 appointment-status-save-btn"
-                    data-appointment-id="{{ appointment['id'] }}"
-                    style="background: #B89BA3; color: white; border: none; padding: 0.5rem 1rem; border-radius: 8px;">
-                <i class="fas fa-save me-1"></i> Actualizar
-            </button>
-        </div>
-    </div>
-    <div class="appointment-status-feedback small mt-2" id="statusFeedback{{ appointment['id'] }}" aria-live="polite"></div>
-</div>
-{% endmacro %}
-
-<!-- Modales para Citas -->
-{% if recent_appointments %}
-    {% for appointment in recent_appointments %}
-    <div class="modal fade" id="appointmentModal{{ appointment['id'] }}" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header" style="background: linear-gradient(135deg, #CEB0B7 0%, #B89CA3 100%); color: white;">
-                    <h5 class="modal-title">
-                        <i class="fas fa-calendar-check me-2"></i>
-                        Detalles de la Cita
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <!-- Información del Paciente -->
-                    <div class="mb-4 p-3" style="background: linear-gradient(135deg, rgba(206, 176, 183, 0.1) 0%, rgba(242, 226, 230, 0.2) 100%); border-radius: 10px;">
-                        <h6 class="mb-3" style="color: #CEB0B7; font-weight: 700;">
-                            <i class="fas fa-user me-2"></i>Información del Paciente
-                        </h6>
-                        <div class="row">
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-user-circle me-2"></i>Nombre:</strong><br>
-                                {{ appointment['first_name'] }} {{ appointment['last_name'] }}
-                                {% if appointment.get('is_new_patient') == True %}
-                                <span class="badge ms-1" style="background:#2E7D32;color:#fff;">Nuevo</span>
-                                {% elif appointment.get('is_new_patient') == False %}
-                                <span class="badge ms-1" style="background:#546E7A;color:#fff;">Existente</span>
-                                {% endif %}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-envelope me-2"></i>Email:</strong><br>
-                                {% if appointment['email'] %}
-                                <a href="mailto:{{ appointment['email'] }}">{{ appointment['email'] }}</a>
-                                {% else %}
-                                <span class="text-danger"><i class="fas fa-exclamation-triangle me-1"></i>Sin email — no se puede notificar</span>
-                                {% endif %}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-phone me-2"></i>Teléfono:</strong><br>
-                                <a href="tel:{{ appointment['phone'] }}">{{ appointment['phone'] }}</a>
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-calendar-alt me-2"></i>Fecha Solicitud:</strong><br>
-                                {{ appointment['created_at']|fecha_es }}
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Detalles de la Cita -->
-                    <div class="mb-4 p-3" style="background: #FFF9E6; border-radius: 10px; border-left: 4px solid #FFC107;">
-                        <h6 class="mb-3" style="color: #F57C00; font-weight: 700;">
-                            <i class="fas fa-calendar-day me-2"></i>Detalles de la Cita
-                        </h6>
-                        <div class="row">
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-calendar me-2"></i>Fecha:</strong><br>
-                                {{ appointment['appointment_date']|fecha_es if appointment['appointment_date'] else 'Por definir' }}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-clock me-2"></i>Hora:</strong><br>
-                                {{ appointment['appointment_time'] if appointment['appointment_time'] else 'Por definir' }}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-stethoscope me-2"></i>Tipo:</strong><br>
-                                {{ appointment['appointment_type'] or 'Consulta' }}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-heartbeat me-2"></i>Seguro:</strong><br>
-                                {{ appointment['medical_insurance'] if appointment['medical_insurance'] else 'No especificado' }}
-                            </div>
-                            {% if appointment['emergency_datetime'] %}
-                            <div class="col-12 mb-2">
-                                <strong style="color: #D32F2F;"><i class="fas fa-exclamation-triangle me-2"></i>Emergencia:</strong><br>
-                                <span style="color: #D32F2F;">{{ appointment['emergency_datetime'] }}</span>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- Motivo -->
-                    {% if appointment['reason'] %}
-                    <div class="mb-3 p-3" style="background: #E8F5E9; border-radius: 10px; border-left: 4px solid #4CAF50;">
-                        <strong><i class="fas fa-comment-medical me-2"></i>Motivo de la Cita:</strong><br>
-                        <p class="mt-2 mb-0">{{ appointment['reason'] }}</p>
-                    </div>
-                    {% endif %}
-
-                    {{ cita_estado_controls(appointment) }}
-                    {{ cita_reagendar_controls(appointment) }}
-                </div>
-                <div class="modal-footer">
-                    <a href="tel:{{ appointment['phone'] }}" class="btn btn-success">
-                        <i class="fas fa-phone me-2"></i>Llamar
-                    </a>
-                    <a href="https://wa.me/{{ appointment['phone'].replace('+', '').replace('-', '').replace(' ', '').replace('(', '').replace(')', '') }}?text=Hola%20{{ appointment['first_name'] }}%20{{ appointment['last_name'] }},%20te%20contacto%20desde%20el%20consultorio%20de%20la%20Dra.%20Shirley%20Ram%C3%ADrez%20sobre%20tu%20cita" 
-                       class="btn" style="background: #25D366; color: white;" target="_blank">
-                        <i class="fab fa-whatsapp me-2"></i>WhatsApp
-                    </a>
-                    <a href="{{ url_for('admin_appointments') }}" class="btn btn-primary">
-                        <i class="fas fa-eye me-2"></i>Ver Todas las Citas
-                    </a>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    {% endfor %}
-{% endif %}
-
-<!-- Modales para Citas Confirmadas -->
-{% if confirmed_appointments %}
-    {% for appointment in confirmed_appointments %}
-    <div class="modal fade" id="confirmedAppointmentModal{{ appointment['id'] }}" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header" style="background: linear-gradient(135deg, #CEB0B7 0%, #B89BA3 100%); color: white;">
-                    <h5 class="modal-title">
-                        <i class="fas fa-calendar-check me-2"></i>
-                        Detalles de la Cita Confirmada
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <!-- Información del Paciente -->
-                    <div class="mb-4 p-3" style="background: linear-gradient(135deg, rgba(206, 176, 183, 0.1) 0%, rgba(242, 226, 230, 0.2) 100%); border-radius: 10px;">
-                        <h6 class="mb-3" style="color: #CEB0B7; font-weight: 700;">
-                            <i class="fas fa-user me-2"></i>Información del Paciente
-                        </h6>
-                        <div class="row">
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-user-circle me-2"></i>Nombre:</strong><br>
-                                {{ appointment['first_name'] }} {{ appointment['last_name'] }}
-                                {% if appointment.get('is_new_patient') == True %}
-                                <span class="badge ms-1" style="background:#2E7D32;color:#fff;">Nuevo</span>
-                                {% elif appointment.get('is_new_patient') == False %}
-                                <span class="badge ms-1" style="background:#546E7A;color:#fff;">Existente</span>
-                                {% endif %}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-envelope me-2"></i>Email:</strong><br>
-                                {% if appointment['email'] %}
-                                <a href="mailto:{{ appointment['email'] }}">{{ appointment['email'] }}</a>
-                                {% else %}
-                                <span class="text-danger"><i class="fas fa-exclamation-triangle me-1"></i>Sin email — no se puede notificar</span>
-                                {% endif %}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-phone me-2"></i>Teléfono:</strong><br>
-                                <a href="tel:{{ appointment['phone'] }}">{{ appointment['phone'] }}</a>
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-calendar-alt me-2"></i>Fecha Solicitud:</strong><br>
-                                {{ appointment['created_at']|fecha_es }}
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Detalles de la Cita -->
-                    <div class="mb-4 p-3" style="background: rgba(242, 226, 230, 0.3); border-radius: 10px; border-left: 4px solid #CEB0B7;">
-                        <h6 class="mb-3" style="color: #B89BA3; font-weight: 700;">
-                            <i class="fas fa-calendar-day me-2"></i>Detalles de la Cita
-                        </h6>
-                        <div class="row">
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-calendar me-2"></i>Fecha:</strong><br>
-                                {{ appointment['appointment_date']|fecha_es if appointment['appointment_date'] else 'Por definir' }}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-clock me-2"></i>Hora:</strong><br>
-                                {{ appointment['appointment_time'] if appointment['appointment_time'] else 'Por definir' }}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-stethoscope me-2"></i>Tipo:</strong><br>
-                                {{ appointment['appointment_type'] or 'Consulta' }}
-                            </div>
-                            <div class="col-md-6 mb-2">
-                                <strong><i class="fas fa-heartbeat me-2"></i>Seguro:</strong><br>
-                                {{ appointment['medical_insurance'] if appointment['medical_insurance'] else 'No especificado' }}
-                            </div>
-                            {% if appointment['emergency_datetime'] %}
-                            <div class="col-12 mb-2">
-                                <strong style="color: #D32F2F;"><i class="fas fa-exclamation-triangle me-2"></i>Emergencia:</strong><br>
-                                <span style="color: #D32F2F;">{{ appointment['emergency_datetime'] }}</span>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- Motivo -->
-                    {% if appointment['reason'] %}
-                    <div class="mb-3 p-3" style="background: rgba(242, 226, 230, 0.2); border-radius: 10px; border-left: 4px solid #B89BA3;">
-                        <strong><i class="fas fa-comment-medical me-2"></i>Motivo de la Cita:</strong><br>
-                        <p class="mt-2 mb-0">{{ appointment['reason'] }}</p>
-                    </div>
-                    {% endif %}
-
-                    {{ cita_estado_controls(appointment) }}
-                    {{ cita_reagendar_controls(appointment) }}
-                </div>
-                <div class="modal-footer">
-                    <a href="tel:{{ appointment['phone'] }}" class="btn btn-success">
-                        <i class="fas fa-phone me-2"></i>Llamar
-                    </a>
-                    <a href="https://wa.me/{{ appointment['phone'].replace('+', '').replace('-', '').replace(' ', '').replace('(', '').replace(')', '') }}?text=Hola%20{{ appointment['first_name'] }}%20{{ appointment['last_name'] }},%20te%20contacto%20desde%20el%20consultorio%20de%20la%20Dra.%20Shirley%20Ram%C3%ADrez%20sobre%20tu%20cita" 
-                       class="btn" style="background: #25D366; color: white;" target="_blank">
-                        <i class="fab fa-whatsapp me-2"></i>WhatsApp
-                    </a>
-                    <a href="{{ url_for('admin_appointments') }}" class="btn btn-primary">
-                        <i class="fas fa-eye me-2"></i>Ver Todas las Citas
-                    </a>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    {% endfor %}
-{% endif %}
-
-<!-- Modal para Responder Email -->
-<div class="modal fade" id="replyEmailModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header" style="background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%); color: white;">
-                <h5 class="modal-title">
-                    <i class="fas fa-reply me-2"></i>
-                    Responder Email
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="replyEmailForm">
-                    <input type="hidden" id="reply_message_id" name="message_id">
-                    
-                    <!-- Para -->
-                    <div class="mb-3">
-                        <label for="reply_to_email" class="form-label">
-                            <i class="fas fa-envelope me-2"></i><strong>Para:</strong>
-                        </label>
-                        <input type="email" class="form-control" id="reply_to_email" name="to_email" readonly style="background-color: #f8f9fa;">
-                    </div>
-                    
-                    <!-- Nombre -->
-                    <div class="mb-3">
-                        <label for="reply_to_name" class="form-label">
-                            <i class="fas fa-user me-2"></i><strong>Nombre:</strong>
-                        </label>
-                        <input type="text" class="form-control" id="reply_to_name" readonly style="background-color: #f8f9fa;">
-                    </div>
-                    
-                    <!-- Asunto -->
-                    <div class="mb-3">
-                        <label for="reply_subject" class="form-label">
-                            <i class="fas fa-tag me-2"></i><strong>Asunto:</strong>
-                        </label>
-                        <input type="text" class="form-control" id="reply_subject" name="subject" required>
-                    </div>
-                    
-                    <!-- Mensaje -->
-                    <div class="mb-3">
-                        <label for="reply_message" class="form-label">
-                            <i class="fas fa-comment-dots me-2"></i><strong>Mensaje:</strong>
-                        </label>
-                        <textarea class="form-control" id="reply_message" name="message" rows="10" required placeholder="Escribe tu respuesta aquí..."></textarea>
-                    </div>
-                    
-                    <!-- Alerta de estado -->
-                    <div id="reply_alert" class="alert" style="display: none;"></div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-success" id="sendReplyBtn">
-                    <i class="fas fa-paper-plane me-2"></i>Enviar Respuesta
-                </button>
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-            </div>
-        </div>
-    </div>
-</div>
+<div class="pa-toast" id="paToast" role="status" aria-live="polite"></div>
 
 <script>
-// Marcar mensajes como leídos desde los modales
-document.querySelectorAll('.mark-read-btn-modal').forEach(button => {
-    button.addEventListener('click', function() {
-        const messageId = this.getAttribute('data-message-id');
-        const btn = this;
-        
-        // Deshabilitar botón para evitar clicks múltiples
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Procesando...';
-        
-        fetch(`/admin/messages/${messageId}/mark-read`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            credentials: 'same-origin'
-        })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Error en la respuesta del servidor');
-            }
-            return response.json();
-        })
-        .then(data => {
-            if (data.success) {
-                // Recargar la página para mostrar el cambio
-                location.reload();
-            } else {
-                alert('Error al marcar como leído');
+(function () {
+    // Saludo según la hora del equipo
+    var h = new Date().getHours();
+    var s = document.getElementById('paSaludo');
+    if (s) s.textContent = h < 12 ? 'Buenos días' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
+
+    var toast = document.getElementById('paToast'), toastTimer;
+    function avisar(msg, error) {
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.className = 'pa-toast' + (error ? ' error' : '');
+        toast.style.display = 'block';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.style.display = 'none'; }, 5000);
+    }
+
+    // Confirmar una cita pendiente sin salir del panel (le llega el correo de confirmación a la paciente)
+    document.querySelectorAll('.js-confirmar').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var id = btn.dataset.id, nombre = btn.dataset.nombre;
+            if (!confirm('¿Confirmar la cita de ' + nombre + '?\nSi tiene correo, se le enviará la confirmación.')) return;
+            btn.disabled = true;
+            btn.textContent = 'Guardando…';
+            fetch('/admin/appointments/' + id + '/status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ status: 'confirmed' })
+            })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.success) throw new Error(d.error || 'No se pudo confirmar la cita.'); return d; }); })
+            .then(function (d) {
+                var fila = document.getElementById('paPend' + id);
+                if (fila) { fila.classList.add('hecha'); btn.remove(); }
+                ['paNumPendientes', 'paContPendientes'].forEach(function (k) {
+                    var el = document.getElementById(k);
+                    if (el) el.textContent = Math.max(0, (parseInt(el.textContent, 10) || 0) - 1);
+                });
+                var msg = 'Cita de ' + nombre + ' confirmada.';
+                if (d.email_sent === true) msg += ' Se le envió el correo.';
+                else if (d.has_patient_email === false) msg += ' No tiene correo: avísale por WhatsApp.';
+                else if (d.email_sent === false) msg += ' No se pudo enviar el correo.';
+                avisar(msg, false);
+            })
+            .catch(function (e) {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-check me-2"></i>Marcar como Leído';
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('Error al procesar la solicitud. Por favor, intenta de nuevo.');
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-check me-2"></i>Marcar como Leído';
+                btn.textContent = 'Confirmar';
+                avisar(e.message || 'No se pudo confirmar la cita.', true);
+            });
         });
     });
-});
-
-// Bloquear remitentes desde los modales
-document.querySelectorAll('.block-sender-btn').forEach(button => {
-    button.addEventListener('click', function() {
-        const messageId = this.getAttribute('data-message-id');
-        const email = this.getAttribute('data-email');
-        const btn = this;
-        
-        // Confirmar acción
-        if (!confirm(`¿Estás seguro de que quieres bloquear a ${email}?\n\nEste remitente no podrá enviar más mensajes desde el formulario de contacto.`)) {
-            return;
-        }
-        
-        // Deshabilitar botón
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Bloqueando...';
-        
-        fetch(`/admin/messages/${messageId}/block-sender`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            credentials: 'same-origin'
-        })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Error en la respuesta del servidor');
-            }
-            return response.json();
-        })
-        .then(data => {
-            if (data.success) {
-                alert(`✅ Remitente bloqueado: ${data.email}\n\nEste email ya no podrá enviar mensajes.`);
-                location.reload();
-            } else {
-                alert(`Error: ${data.error}`);
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-ban me-2"></i>Bloquear Remitente';
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('Error al procesar la solicitud. Por favor, intenta de nuevo.');
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-ban me-2"></i>Bloquear Remitente';
-        });
-    });
-});
-
-// Abrir modal de respuesta de email
-document.querySelectorAll('.reply-email-btn').forEach(button => {
-    button.addEventListener('click', function() {
-        const messageId = this.getAttribute('data-message-id');
-        const email = this.getAttribute('data-email');
-        const name = this.getAttribute('data-name');
-        const subject = this.getAttribute('data-subject');
-        
-        // Rellenar el formulario de respuesta
-        document.getElementById('reply_message_id').value = messageId;
-        document.getElementById('reply_to_email').value = email;
-        document.getElementById('reply_to_name').value = name;
-        document.getElementById('reply_subject').value = `Re: ${subject}`;
-        document.getElementById('reply_message').value = '';
-        
-        // Ocultar alertas previas
-        document.getElementById('reply_alert').style.display = 'none';
-        
-        // Abrir el modal de respuesta
-        const replyModal = new bootstrap.Modal(document.getElementById('replyEmailModal'));
-        replyModal.show();
-    });
-});
-
-// Enviar respuesta de email
-document.getElementById('sendReplyBtn').addEventListener('click', function() {
-    const btn = this;
-    const form = document.getElementById('replyEmailForm');
-    const alertDiv = document.getElementById('reply_alert');
-    
-    // Validar formulario
-    if (!form.checkValidity()) {
-        form.reportValidity();
-        return;
-    }
-    
-    const messageId = document.getElementById('reply_message_id').value;
-    const toEmail = document.getElementById('reply_to_email').value;
-    const subject = document.getElementById('reply_subject').value;
-    const message = document.getElementById('reply_message').value;
-    
-    // Deshabilitar botón
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Enviando...';
-    
-    // Ocultar alertas previas
-    alertDiv.style.display = 'none';
-    
-    fetch(`/admin/messages/${messageId}/reply`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify({
-            to_email: toEmail,
-            subject: subject,
-            message: message
-        })
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Error en la respuesta del servidor');
-        }
-        return response.json();
-    })
-    .then(data => {
-        if (data.success) {
-            // Mostrar alerta de éxito
-            alertDiv.className = 'alert alert-success';
-            alertDiv.innerHTML = '<i class="fas fa-check-circle me-2"></i>✅ Email enviado exitosamente';
-            alertDiv.style.display = 'block';
-            
-            // Cerrar modal después de 2 segundos
-            setTimeout(() => {
-                const modal = bootstrap.Modal.getInstance(document.getElementById('replyEmailModal'));
-                modal.hide();
-                
-                // Opcional: Recargar para actualizar estado
-                // location.reload();
-            }, 2000);
-        } else {
-            // Mostrar error
-            alertDiv.className = 'alert alert-danger';
-            alertDiv.innerHTML = `<i class="fas fa-exclamation-circle me-2"></i>Error: ${data.error}`;
-            alertDiv.style.display = 'block';
-            
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-paper-plane me-2"></i>Enviar Respuesta';
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alertDiv.className = 'alert alert-danger';
-        alertDiv.innerHTML = '<i class="fas fa-exclamation-circle me-2"></i>Error al enviar el email. Por favor, intenta de nuevo.';
-        alertDiv.style.display = 'block';
-        
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-paper-plane me-2"></i>Enviar Respuesta';
-    });
-});
-
-// Cambiar estado de citas desde el modal (sin recargar la página)
-const appointmentStatusConfig = {
-    pending: { color: '#FF9800', icon: 'fa-clock', text: 'Pendiente' },
-    confirmed: { color: '#B89BA3', icon: 'fa-check-circle', text: 'Confirmada' },
-    completed: { color: '#4CAF50', icon: 'fa-check-double', text: 'Completada' },
-    cancelled: { color: '#ACACAD', icon: 'fa-times-circle', text: 'Cancelada' }
-};
-
-function updateAppointmentStatusBadge(appointmentId, newStatus) {
-    const config = appointmentStatusConfig[newStatus];
-    if (!config) return;
-
-    const badge = document.getElementById(`statusBadge${appointmentId}`);
-    if (badge) {
-        badge.style.background = config.color;
-        badge.innerHTML = `<i class="fas ${config.icon} me-1"></i> ${config.text}`;
-    }
-
-    const listBadge = document.querySelector(`.appointment-card[data-appointment-id="${appointmentId}"] .appointment-list-status`);
-    if (listBadge) {
-        listBadge.style.background = config.color;
-        listBadge.innerHTML = `<i class="fas ${config.icon} me-1"></i> ${config.text}`;
-    }
-}
-
-function showAppointmentStatusFeedback(appointmentId, message, isError) {
-    const feedback = document.getElementById(`statusFeedback${appointmentId}`);
-    if (!feedback) return;
-    feedback.className = `appointment-status-feedback small mt-2 ${isError ? 'text-danger' : 'text-success'}`;
-    feedback.innerHTML = message;
-}
-
-document.querySelectorAll('.appointment-status-save-btn').forEach(button => {
-    button.addEventListener('click', function() {
-        const appointmentId = this.getAttribute('data-appointment-id');
-        const select = document.getElementById(`statusSelect${appointmentId}`);
-        if (!select) return;
-
-        const newStatus = select.value;
-        const currentStatus = select.dataset.currentStatus || newStatus;
-        const newStatusLabel = appointmentStatusConfig[newStatus]?.text || newStatus;
-
-        if (newStatus === currentStatus) {
-            showAppointmentStatusFeedback(appointmentId, '<i class="fas fa-info-circle me-1"></i>La cita ya tiene ese estado.', false);
-            return;
-        }
-
-        if (!confirm(`¿Cambiar el estado de esta cita a "${newStatusLabel}"?`)) {
-            return;
-        }
-
-        const saveBtn = this;
-        const originalHTML = saveBtn.innerHTML;
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Guardando...';
-        showAppointmentStatusFeedback(appointmentId, '', false);
-
-        fetch(`/admin/appointments/${appointmentId}/status`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify({ status: newStatus })
-        })
-        .then(async response => {
-            let data = {};
-            try { data = await response.json(); } catch (_) {}
-            if (!response.ok || !data.success) {
-                throw new Error(data.error || 'No se pudo actualizar el estado');
-            }
-            return data;
-        })
-        .then(data => {
-            updateAppointmentStatusBadge(appointmentId, newStatus);
-            select.dataset.currentStatus = newStatus;
-
-            let feedback = `<i class="fas fa-check-circle me-1"></i>Estado actualizado a <strong>${newStatusLabel}</strong>.`;
-            if (data.has_patient_email === false) {
-                feedback += ' <span class="text-warning">El paciente no tiene email registrado.</span>';
-            } else if (data.email_sent === true) {
-                feedback += ` <i class="fas fa-envelope me-1"></i>Notificación enviada a ${data.patient_email}.`;
-            } else if (data.email_sent === false) {
-                feedback += ` <span class="text-warning">No se pudo enviar el email a ${data.patient_email}.</span>`;
-            }
-            showAppointmentStatusFeedback(appointmentId, feedback, false);
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            select.value = currentStatus;
-            showAppointmentStatusFeedback(
-                appointmentId,
-                `<i class="fas fa-exclamation-circle me-1"></i>${error.message || 'Error al actualizar. Intenta de nuevo.'}`,
-                true
-            );
-        })
-        .finally(() => {
-            saveBtn.disabled = false;
-            saveBtn.innerHTML = originalHTML;
-        });
-    });
-});
+})();
 </script>
-
-{% include 'partials/admin_cita_reagendar_scripts.html' %}
-
 {% endblock %}

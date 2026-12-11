@@ -260,6 +260,15 @@
     }
     .btn-wa:hover { background: #075E54; }
     .cita-acciones .form-select { border-radius: 10px; font-size: .88rem; }
+    .cita-estado-form { display: flex; flex-direction: column; gap: .4rem; }
+    .cita-nota-input { border-radius: 10px; font-size: .85rem !important; padding: .3rem .6rem !important; min-height: 0; border: 1px solid #dee2e6; }
+    .cita-nota-input:focus { border-color: var(--vino); box-shadow: none; }
+    .cita-nota {
+        display: flex; gap: .45rem; align-items: flex-start;
+        margin-top: .5rem; padding: .4rem .6rem; border-radius: 8px;
+        background: #FFF8E6; color: #6b5420; font-size: .85rem; line-height: 1.35;
+    }
+    .cita-nota i { margin-top: .15rem; color: #c99a2e; }
     .btn-guardar {
         background: var(--vino);
         color: #fff !important;
@@ -416,6 +425,9 @@
                 {% if appointment['reason'] %}
                 <div class="cita-motivo">“{{ appointment['reason'][:80] }}{% if appointment['reason']|length > 80 %}…{% endif %}”</div>
                 {% endif %}
+                {% if appointment.get('admin_note') %}
+                <div class="cita-nota"><i class="fas fa-sticky-note"></i><span><strong>Nota:</strong> {{ appointment.get('admin_note') }}</span></div>
+                {% endif %}
             </div>
 
             <!-- Acciones -->
@@ -424,14 +436,19 @@
                    class="btn-wa" target="_blank" rel="noopener" title="Contactar por WhatsApp">
                     <i class="fab fa-whatsapp me-1"></i>Enviar WhatsApp
                 </a>
-                <form action="{{ url_for('update_appointment_status', appointment_id=appointment['id']) }}" method="POST" class="fila">
+                <form action="{{ url_for('update_appointment_status', appointment_id=appointment['id']) }}" method="POST" class="cita-estado-form">
                     <input type="hidden" name="estado" value="{{ estado_actual }}" class="js-estado-actual"><input type="hidden" name="periodo" value="{{ 'todo' if ver_todo else '' }}">
-                    <select name="status" class="form-select form-select-sm" required aria-label="Cambiar estado">
-                        {% for key, s in ESTADOS.items() %}
-                        <option value="{{ key }}" {% if st_key == key %}selected{% endif %}>{{ s.label }}</option>
-                        {% endfor %}
-                    </select>
-                    <button type="submit" class="btn-guardar" title="Guardar estado"><i class="fas fa-save"></i></button>
+                    <div class="fila">
+                        <select name="status" class="form-select form-select-sm" required aria-label="Cambiar estado">
+                            {% for key, s in ESTADOS.items() %}
+                            <option value="{{ key }}" {% if st_key == key %}selected{% endif %}>{{ s.label }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn-guardar" title="Guardar estado y nota"><i class="fas fa-save"></i></button>
+                    </div>
+                    <input type="text" name="admin_note" maxlength="255" class="form-control form-control-sm cita-nota-input"
+                           value="{{ appointment.get('admin_note') or '' }}" placeholder="Nota corta (opcional)"
+                           aria-label="Nota corta interna" title="Solo la ve el consultorio; no se envía a la paciente">
                 </form>
                 <div class="fila">
                     <button type="button" class="btn-icono" data-bs-toggle="modal" data-bs-target="#detailsModal{{ appointment['id'] }}">
@@ -513,6 +530,12 @@
                                 <div class="p-3 bg-light rounded">
                                     {{ appointment['reason'] }}
                                 </div>
+                            </div>
+                            {% endif %}
+                            {% if appointment.get('admin_note') %}
+                            <div class="col-12 mb-3">
+                                <strong><i class="fas fa-sticky-note me-2"></i>Nota del consultorio:</strong><br>
+                                <div class="p-3 rounded" style="background:#FFF8E6;">{{ appointment.get('admin_note') }}</div>
                             </div>
                             {% endif %}
                             <div class="col-12 mb-3">
