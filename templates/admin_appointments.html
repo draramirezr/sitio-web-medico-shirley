@@ -345,11 +345,11 @@
     <div class="citas-periodo">
         {% if ver_todo %}
         <span><i class="fas fa-history me-1"></i>Mostrando <strong>todo el historial</strong> de citas.</span>
-        <a href="{{ url_for('admin_appointments', estado=estado_actual if estado_actual != 'todas' else None) }}" class="js-link-periodo" data-periodo="">Ver solo los últimos 3 meses</a>
+        <a href="{{ url_for('admin_appointments', estado=estado_actual) }}" class="js-link-periodo" data-periodo="">Ver solo los últimos 30 días</a>
         {% else %}
-        <span><i class="fas fa-calendar-week me-1"></i>Mostrando citas de los <strong>últimos 3 meses</strong> y las próximas.</span>
+        <span><i class="fas fa-calendar-week me-1"></i>Mostrando citas de los <strong>últimos 30 días</strong> y las próximas.</span>
         {% if citas_ocultas %}
-        <a href="{{ url_for('admin_appointments', periodo='todo', estado=estado_actual if estado_actual != 'todas' else None) }}" class="js-link-periodo" data-periodo="todo">Ver historial completo ({{ citas_ocultas }} más antigua{{ 's' if citas_ocultas != 1 }})</a>
+        <a href="{{ url_for('admin_appointments', periodo='todo', estado=estado_actual) }}" class="js-link-periodo" data-periodo="todo">Ver historial completo ({{ citas_ocultas }} más antigua{{ 's' if citas_ocultas != 1 }})</a>
         {% endif %}
         {% endif %}
     </div>
@@ -583,7 +583,7 @@
     {% else %}
     <div class="citas-vacio">
         <i class="fas fa-calendar-times d-block"></i>
-        <p class="mb-0">{% if ver_todo %}No hay citas registradas todavía.{% else %}No hay citas en los últimos 3 meses.{% endif %}</p>
+        <p class="mb-0">{% if ver_todo %}No hay citas registradas todavía.{% else %}No hay citas en los últimos 30 días.{% endif %}</p>
     </div>
     {% endif %}
 </div>
@@ -630,11 +630,11 @@
             // Mantener el filtro al guardar o eliminar (el servidor vuelve con ?estado=)
             document.querySelectorAll('.js-estado-actual').forEach(function (i) { i.value = filtro; });
             var url = new URL(window.location.href);
-            if (filtro === 'todas') url.searchParams.delete('estado'); else url.searchParams.set('estado', filtro);
+            url.searchParams.set('estado', filtro);
             history.replaceState(null, '', url);
             document.querySelectorAll('.js-link-periodo').forEach(function (a) {
                 var u = new URL(a.href, window.location.href);
-                if (filtro === 'todas') u.searchParams.delete('estado'); else u.searchParams.set('estado', filtro);
+                u.searchParams.set('estado', filtro);
                 a.href = u.toString();
             });
             aplicar();

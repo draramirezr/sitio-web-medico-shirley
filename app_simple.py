@@ -5443,15 +5443,15 @@ def _redirect_admin_appointments():
     estado = (request.form.get('estado') or request.args.get('estado') or '').strip().lower()
     periodo = (request.form.get('periodo') or request.args.get('periodo') or '').strip().lower()
     params = {}
-    if estado in _FILTROS_ESTADO_CITAS and estado != 'todas':
+    if estado in _FILTROS_ESTADO_CITAS:
         params['estado'] = estado
     if periodo == 'todo':
         params['periodo'] = 'todo'
     return redirect(url_for('admin_appointments', **params))
 
 
-# La lista de citas muestra solo los últimos 3 meses (las citas futuras siempre aparecen)
-_MESES_CITAS_RECIENTES = 3
+# La lista de citas muestra solo los últimos 30 días (las citas futuras siempre aparecen)
+_DIAS_CITAS_RECIENTES = 30
 
 
 @app.route('/admin/appointments')
@@ -5460,7 +5460,7 @@ def admin_appointments():
     """Gestión de citas"""
     hoy_rd = obtener_fecha_rd()
     ver_todo = (request.args.get('periodo') or '').strip().lower() == 'todo'
-    desde = hoy_rd - timedelta(days=_MESES_CITAS_RECIENTES * 30)
+    desde = hoy_rd - timedelta(days=_DIAS_CITAS_RECIENTES)
     desde_str = desde.strftime('%Y-%m-%d')
 
     conn = get_db_connection()
@@ -5480,9 +5480,10 @@ def admin_appointments():
     conn.close()
 
     max_cita = fecha_maxima_cita_rd(hoy_rd)
-    estado = (request.args.get('estado') or 'todas').strip().lower()
+    # Por defecto la página abre filtrada en Pendientes
+    estado = (request.args.get('estado') or 'pending').strip().lower()
     if estado not in _FILTROS_ESTADO_CITAS:
-        estado = 'todas'
+        estado = 'pending'
     return render_template(
         'admin_appointments.html',
         appointments=appointments,
