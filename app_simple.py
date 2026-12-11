@@ -5633,6 +5633,7 @@ def admin():
             citas_hoy = _anotar_tipo_paciente(citas_hoy, conn)
             citas_manana = _anotar_tipo_paciente(citas_manana, conn)
             por_confirmar = _anotar_tipo_paciente(por_confirmar, conn)
+            proximas = _anotar_tipo_paciente(proximas, conn)
             try:
                 fila = _art_sql(conn, "SELECT COUNT(*) AS n FROM articulos WHERE estado = 'borrador'").fetchone()
                 articulos_por_revisar = int((fila or {}).get('n') or 0)
@@ -5652,13 +5653,19 @@ def admin():
         total_visitas=get_visit_count() if current_user.perfil == 'Administrador' else 0,
         hoy_rd=hoy_rd,
         manana_rd=manana_rd,
+        # Límites del calendario de "Reprogramar" en la ventana de detalles
+        fecha_hoy_rd=hoy_s,
+        fecha_max_cita=fecha_maxima_cita_rd(hoy_rd).strftime('%Y-%m-%d'),
     )
 
 _FILTROS_ESTADO_CITAS = ('todas', 'pending', 'confirmed', 'completed', 'cancelled')
 
 
 def _redirect_admin_appointments():
-    """Vuelve a la lista de citas manteniendo el filtro de estado que estaba activo."""
+    """Vuelve a la lista de citas manteniendo el filtro de estado que estaba activo.
+    Si el cambio se hizo desde la ventana de detalles del panel (volver=panel), regresa al panel."""
+    if (request.form.get('volver') or '').strip() == 'panel':
+        return redirect(url_for('admin'))
     estado = (request.form.get('estado') or request.args.get('estado') or '').strip().lower()
     periodo = (request.form.get('periodo') or request.args.get('periodo') or '').strip().lower()
     params = {}

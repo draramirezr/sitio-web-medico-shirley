@@ -1,0 +1,181 @@
+{# Ventana "Detalles de la cita": la usan admin_appointments.html y el panel admin.html.
+   Uso:  {% from 'partials/admin_cita_detalle.html' import cita_detalle_estilos, cita_detalle_modal, cita_detalle_script %}
+         {{ cita_detalle_estilos() }} una vez, {{ cita_detalle_modal(cita, ...) }} por cita y {{ cita_detalle_script() }} una vez,
+         además de {% include 'partials/admin_cita_reagendar_scripts.html' %} para "Reprogramar". #}
+{% from 'partials/admin_cita_reagendar.html' import cita_reagendar_controls %}
+{% set CD_ESTADOS = {
+    'pending':   {'label': 'Pendiente',  'icon': 'fa-clock'},
+    'confirmed': {'label': 'Confirmada', 'icon': 'fa-check-circle'},
+    'completed': {'label': 'Completada', 'icon': 'fa-clipboard-check'},
+    'cancelled': {'label': 'Cancelada',  'icon': 'fa-times-circle'},
+} %}
+
+{# 16:00 / 16:00:00 -> 4:00 p. m. #}
+{% macro cd_hora12(valor) -%}
+{%- set hm = valor|hora_hhmm -%}
+{%- if hm and ':' in hm -%}
+{%- set hh = hm.split(':')[0]|int -%}{{ ((hh + 11) % 12) + 1 }}:{{ hm.split(':')[1] }} {{ 'a. m.' if hh < 12 else 'p. m.' }}
+{%- else -%}{{ valor or '' }}{%- endif -%}
+{%- endmacro %}
+
+{# volver='panel': al guardar regresa al panel /admin en vez de a la lista de citas #}
+{% macro cita_detalle_modal(appointment, estado_actual='todas', ver_todo=false, volver='', fecha_min='', fecha_max='') %}
+{% set st_key = (appointment['status'] or 'pending')|lower %}
+{% set st = CD_ESTADOS.get(st_key, {'label': st_key|capitalize, 'icon': 'fa-circle'}) %}
+{% set wa_digitos = (appointment['phone'] or '')|select('in', '0123456789')|join %}
+{% set wa_numero = ('1' ~ wa_digitos) if wa_digitos|length == 10 else wa_digitos %}
+<div class="modal fade cd-modal" id="detailsModal{{ appointment['id'] }}" tabindex="-1" aria-labelledby="cdTitulo{{ appointment['id'] }}">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="cd-head">
+                <div class="cd-head-info">
+                    <h5 class="cd-nombre" id="cdTitulo{{ appointment['id'] }}">{{ appointment['first_name'] }} {{ appointment['last_name'] }}</h5>
+                    <div class="cd-head-tags">
+                        <span class="cd-chip" data-status="{{ st_key }}"><i class="fas {{ st.icon }}"></i>{{ st.label }}</span>
+                        {% if appointment.get('is_new_patient') == True %}<span class="cd-badge nueva">Nueva</span>
+                        {% elif appointment.get('is_new_patient') == False %}<span class="cd-badge existente">Existente</span>{% endif %}
+                        {% if appointment['created_at'] %}<span class="cd-registrada">Registrada el {{ appointment['created_at']|fecha_es }}</span>{% endif %}
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body cd-body">
+                <!-- Resumen -->
+                <div class="cd-datos">
+                    {% if appointment['emergency_datetime'] %}
+                    <div class="cd-dato cd-dato-ancho"><span>Emergencia</span><strong>{{ appointment['emergency_datetime'] }}</strong></div>
+                    {% else %}
+                    <div class="cd-dato"><span>Fecha</span><strong>{% if appointment['appointment_date'] %}{{ appointment['appointment_date']|fecha_iso|nombre_dia }} {{ appointment['appointment_date']|fecha_es }}{% else %}—{% endif %}</strong></div>
+                    <div class="cd-dato"><span>Hora</span><strong>{{ cd_hora12(appointment['appointment_time']) or '—' }}</strong></div>
+                    {% endif %}
+                    <div class="cd-dato"><span>Consulta</span><strong>{{ appointment['appointment_type'] or 'Consulta' }}</strong></div>
+                    <div class="cd-dato"><span>Seguro</span><strong>{{ appointment['medical_insurance'] or 'No especificado' }}</strong></div>
+                </div>
+
+                <!-- Contacto -->
+                <div class="cd-contacto">
+                    <div class="cd-contacto-datos">
+                        <a href="tel:{{ appointment['phone'] }}"><i class="fas fa-phone"></i>{{ appointment['phone'] }}</a>
+                        {% if appointment['email'] %}<a href="mailto:{{ appointment['email'] }}"><i class="fas fa-envelope"></i>{{ appointment['email'] }}</a>
+                        {% else %}<span class="cd-sin-correo"><i class="fas fa-envelope"></i>Sin correo</span>{% endif %}
+                    </div>
+                    {% if wa_numero %}
+                    <a href="https://wa.me/{{ wa_numero }}?text={{ ('Hola ' ~ appointment['first_name'] ~ ', le escribimos del consultorio de la Dra. Shirley Ramírez.')|urlencode }}" class="cd-btn-wa" target="_blank" rel="noopener"><i class="fab fa-whatsapp me-1"></i>WhatsApp</a>
+                    {% endif %}
+                </div>
+
+                {% if appointment['reason'] %}
+                <div class="cd-motivo"><span>Motivo</span>{{ appointment['reason'] }}</div>
+                {% endif %}
+
+                <!-- Estado y nota -->
+                <form action="{{ url_for('update_appointment_status', appointment_id=appointment['id']) }}" method="POST" class="cd-seccion cd-estado-form" data-actual="{{ st_key }}">
+                    <input type="hidden" name="estado" value="{{ estado_actual }}" class="js-estado-actual"><input type="hidden" name="periodo" value="{{ 'todo' if ver_todo else '' }}">
+                    {% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}
+                    <h6 class="cd-seccion-titulo"><i class="fas fa-edit"></i>Estado y nota</h6>
+                    <div class="cd-estados" role="radiogroup" aria-label="Estado de la cita">
+                        {% for key, s in CD_ESTADOS.items() %}
+                        <label class="cd-estado-op" data-status="{{ key }}">
+                            <input type="radio" name="status" value="{{ key }}" {% if st_key == key %}checked{% endif %} required>
+                            <span><i class="fas {{ s.icon }}"></i>{{ s.label }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <label class="cd-nota-label" for="cdNota{{ appointment['id'] }}">Nota corta <small>(solo la ve el consultorio)</small></label>
+                    <input type="text" name="admin_note" id="cdNota{{ appointment['id'] }}" maxlength="255" class="form-control cd-nota"
+                           value="{{ appointment.get('admin_note') or '' }}" placeholder="Ej.: pidió cambiar para enero">
+                    <div class="cd-aviso-cancelar">
+                        <i class="fas fa-info-circle"></i>
+                        {% if appointment['email'] %}Al cancelar se le envía a la paciente el correo de cancelación.{% else %}La paciente no tiene correo: avísale por WhatsApp.{% endif %}
+                    </div>
+                    <div class="cd-acciones">
+                        <button type="submit" class="cd-btn-guardar"><i class="fas fa-save me-1"></i>Guardar cambios</button>
+                    </div>
+                </form>
+
+                {{ cita_reagendar_controls(appointment, fecha_min, fecha_max) }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
+{% macro cita_detalle_estilos() %}
+<style>
+    .cd-modal { --vino: #6B3A4B; }
+    .cd-modal [data-status="pending"]   { --st: #E09A1A; }
+    .cd-modal [data-status="confirmed"] { --st: #2E8B57; }
+    .cd-modal [data-status="completed"] { --st: #2F7FB8; }
+    .cd-modal [data-status="cancelled"] { --st: #C8404F; }
+    .cd-modal .modal-content { border: none; border-radius: 18px; overflow: hidden; background: #fff; text-align: left; }
+    .cd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.25rem 1.4rem 1rem; border-bottom: 1px solid #F0E6E9; }
+    .cd-modal .cd-nombre { font-family: "Be Vietnam Pro", system-ui, sans-serif !important; font-size: 1.45rem !important; font-weight: 800 !important; color: #2B2326 !important; margin: 0 0 .45rem !important; padding: 0 !important; line-height: 1.2 !important; -webkit-text-fill-color: currentColor !important; background: none !important; text-transform: none !important; }
+    .cd-head-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+    .cd-chip { display: inline-flex; align-items: center; gap: .35rem; font-size: .78rem; font-weight: 700; padding: .25rem .7rem; border-radius: 999px; color: var(--st); background: color-mix(in srgb, var(--st) 13%, #fff); }
+    .cd-badge { color: #fff; padding: .18rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 600; }
+    .cd-badge.nueva { background: #2E7D32; }
+    .cd-badge.existente { background: #607D8B; }
+    .cd-registrada { color: #8a7a80; font-size: .82rem; }
+    .cd-body { padding: 1.2rem 1.4rem 1.4rem; color: #2B2326; }
+    .cd-datos { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-bottom: 1rem; }
+    .cd-dato { background: #FAF6F7; border-radius: 12px; padding: .65rem .8rem; }
+    .cd-dato-ancho { grid-column: span 2; }
+    .cd-dato span { display: block; font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8a7a80; margin-bottom: .15rem; }
+    .cd-dato strong { font-size: .95rem; font-weight: 700; color: #2B2326; }
+    .cd-contacto { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1rem; padding: .2rem 0 1rem; }
+    .cd-contacto-datos { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: .93rem; }
+    .cd-contacto-datos a, .cd-sin-correo { color: #4a3d42 !important; text-decoration: none; display: inline-flex; align-items: center; gap: .45rem; }
+    .cd-contacto-datos a:hover { color: var(--vino) !important; text-decoration: underline; }
+    .cd-contacto-datos i { color: #a8959c; }
+    .cd-sin-correo { color: #a8959c !important; }
+    .cd-btn-wa { background: #128C7E; color: #fff !important; border: none; border-radius: 10px; font-weight: 600; font-size: .88rem; padding: .45rem .75rem; text-decoration: none; text-align: center; }
+    .cd-btn-wa:hover { background: #075E54; }
+    .cd-motivo { background: #FAF6F7; border-radius: 12px; padding: .75rem .9rem; margin-bottom: 1rem; font-size: .93rem; }
+    .cd-motivo span { display: block; font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8a7a80; margin-bottom: .2rem; }
+    .cd-seccion { border: 1px solid #EFE4E7; border-radius: 14px; padding: 1rem 1.05rem; margin-top: .25rem; }
+    .cd-modal .cd-seccion-titulo { font-family: "Be Vietnam Pro", system-ui, sans-serif !important; font-size: .98rem !important; font-weight: 800 !important; color: #2B2326 !important; margin: 0 0 .75rem !important; padding: 0 !important; display: flex; align-items: center; gap: .5rem; -webkit-text-fill-color: currentColor !important; background: none !important; text-transform: none !important; }
+    .cd-seccion-titulo i { color: var(--vino); }
+    .cd-estados { display: grid; grid-template-columns: repeat(4, 1fr); gap: .45rem; margin-bottom: .85rem; }
+    .cd-estado-op { margin: 0; cursor: pointer; position: relative; }
+    .cd-estado-op input { position: absolute; opacity: 0; pointer-events: none; }
+    .cd-estado-op span { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: .55rem .4rem; border-radius: 10px; border: 1.5px solid #E6D9DD; font-weight: 700; font-size: .86rem; color: #6b5c62; background: #fff; transition: all .12s; text-align: center; }
+    .cd-estado-op:hover span { border-color: var(--st); }
+    .cd-estado-op input:checked + span { background: var(--st); border-color: var(--st); color: #fff; }
+    .cd-estado-op input:focus-visible + span { outline: 2px solid var(--vino); outline-offset: 2px; }
+    .cd-nota-label { font-weight: 700; font-size: .88rem; margin-bottom: .3rem; display: block; }
+    .cd-nota-label small { font-weight: 500; color: #8a7a80; }
+    .cd-nota { border-radius: 10px; border: 1.5px solid #E6D9DD; font-size: .93rem; }
+    .cd-nota:focus { border-color: var(--vino); box-shadow: none; }
+    .cd-aviso-cancelar { display: none; margin-top: .6rem; font-size: .84rem; color: #9b3340; background: #FBE9EB; border-radius: 10px; padding: .5rem .7rem; }
+    .cd-estado-form.cancelando .cd-aviso-cancelar { display: block; }
+    .cd-acciones { display: flex; justify-content: flex-end; margin-top: .85rem; }
+    .cd-btn-guardar { background: var(--vino); color: #fff; border: none; border-radius: 10px; font-weight: 700; padding: .6rem 1.2rem; }
+    .cd-btn-guardar:hover { background: #57303D; }
+    @media (max-width: 767.98px) {
+        .cd-datos, .cd-estados { grid-template-columns: repeat(2, 1fr); }
+        .cd-dato-ancho { grid-column: span 2; }
+        .cd-head, .cd-body { padding-left: 1rem; padding-right: 1rem; }
+    }
+</style>
+{% endmacro %}
+
+{% macro cita_detalle_script() %}
+<script>
+// Ventana de detalles: al elegir "Cancelada" se muestra el aviso y el cursor va a la nota
+document.querySelectorAll('.cd-estado-form').forEach(function (form) {
+    var nota = form.querySelector('.cd-nota');
+    function revisar(enfocar) {
+        var marcado = form.querySelector('input[name="status"]:checked');
+        var cancelando = !!marcado && marcado.value === 'cancelled' && form.dataset.actual !== 'cancelled';
+        form.classList.toggle('cancelando', cancelando);
+        if (nota) nota.placeholder = cancelando ? 'Motivo de la cancelación (opcional)' : 'Ej.: pidió cambiar para enero';
+        if (cancelando && enfocar && nota) nota.focus();
+    }
+    form.querySelectorAll('input[name="status"]').forEach(function (r) {
+        r.addEventListener('change', function () { revisar(true); });
+    });
+    revisar(false);
+});
+</script>
+{% endmacro %}

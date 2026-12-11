@@ -4,6 +4,7 @@
 {% block robots %}noindex, nofollow{% endblock %}
 
 {% block content %}
+{% from 'partials/admin_cita_detalle.html' import cita_detalle_estilos, cita_detalle_modal, cita_detalle_script %}
 {% set es_admin = current_user.perfil == 'Administrador' %}
 {% set MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'] %}
 {% set ESTADOS = {
@@ -34,7 +35,7 @@
 {% macro fila_cita(a, mostrar_dia=false) %}
 {% set st = ESTADOS.get((a['status'] or 'pending')|lower, ESTADOS['pending']) %}
 {% set ver_url = url_for('admin_appointments', estado='todas', cita=a['id']) %}
-<li class="pa-cita pa-abrible" data-href="{{ ver_url }}">
+<li class="pa-cita pa-abrible" data-href="{{ ver_url }}" data-cita="{{ a['id'] }}">
     <div class="pa-cita-hora">
         {% if mostrar_dia %}<span class="pa-cita-dia">{{ dia_corto(a['appointment_date']) }}</span>{% endif %}
         <strong>{{ hora12(a['appointment_time']) or '—' }}</strong>
@@ -56,6 +57,7 @@
 </li>
 {% endmacro %}
 
+{{ cita_detalle_estilos() }}
 <style>
     html, body { background: #F2E2E6 !important; } /* rosado de la marca, igual que el resto del sitio */
     .pa {
@@ -265,7 +267,7 @@
                     {% for a in por_confirmar %}
                     {% set vencida = a['appointment_date'] and (a['appointment_date']|fecha_iso) < hoy_rd.strftime('%Y-%m-%d') %}
                     {% set ver_url = url_for('admin_appointments', estado='todas', cita=a['id']) %}
-                    <li class="pa-cita pa-abrible" id="paPend{{ a['id'] }}" data-href="{{ ver_url }}">
+                    <li class="pa-cita pa-abrible" id="paPend{{ a['id'] }}" data-href="{{ ver_url }}" data-cita="{{ a['id'] }}">
                         <div class="pa-cita-hora">
                             <span class="pa-cita-dia">{{ dia_corto(a['appointment_date']) }}</span>
                             <strong>{{ hora12(a['appointment_time']) or '—' }}</strong>
@@ -324,11 +326,20 @@
     var s = document.getElementById('paSaludo');
     if (s) s.textContent = h < 12 ? 'Buenos días' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
 
-    // Clic en cualquier parte de la fila abre la cita (menos teléfono, WhatsApp y Confirmar)
+    // Clic en la fila o en el nombre abre la ventana de detalles aquí mismo
+    // (teléfono, WhatsApp y Confirmar siguen haciendo lo suyo)
     document.querySelectorAll('.pa-abrible').forEach(function (fila) {
         fila.addEventListener('click', function (e) {
-            if (e.target.closest('a, button')) return;
-            window.location.href = fila.dataset.href;
+            var enlace = e.target.closest('a, button');
+            if (enlace && !enlace.classList.contains('pa-cita-link')) return;
+            if (enlace && (e.ctrlKey || e.metaKey || e.shiftKey)) return; // abrir en otra pestaña
+            var modal = document.getElementById('detailsModal' + fila.dataset.cita);
+            if (!modal || !window.bootstrap || !bootstrap.Modal) {
+                if (!enlace) window.location.href = fila.dataset.href;
+                return;
+            }
+            e.preventDefault();
+            bootstrap.Modal.getOrCreateInstance(modal).show();
         });
     });
 
@@ -359,6 +370,13 @@
             .then(function (d) {
                 var fila = document.getElementById('paPend' + id);
                 if (fila) { fila.classList.add('hecha'); btn.remove(); }
+                // Que su ventana de detalles ya muestre "Confirmada"
+                var cdForm = document.querySelector('#detailsModal' + id + ' .cd-estado-form');
+                if (cdForm) {
+                    cdForm.dataset.actual = 'confirmed';
+                    var cdRadio = cdForm.querySelector('input[value="confirmed"]');
+                    if (cdRadio) cdRadio.checked = true;
+                }
                 ['paNumPendientes', 'paContPendientes'].forEach(function (k) {
                     var el = document.getElementById(k);
                     if (el) el.textContent = Math.max(0, (parseInt(el.textContent, 10) || 0) - 1);
@@ -378,4 +396,15 @@
     });
 })();
 </script>
+
+{# Una ventana de detalles por cita (una cita puede salir en dos listas: solo una ventana) #}
+{% set vistas = namespace(ids=[]) %}
+{% for a in citas_hoy|list + citas_manana|list + proximas|list + por_confirmar|list %}
+{% if a['id'] not in vistas.ids %}
+{% set vistas.ids = vistas.ids + [a['id']] %}
+{{ cita_detalle_modal(a, 'todas', false, 'panel', fecha_hoy_rd, fecha_max_cita) }}
+{% endif %}
+{% endfor %}
+{{ cita_detalle_script() }}
+{% include 'partials/admin_cita_reagendar_scripts.html' %}
 {% endblock %}

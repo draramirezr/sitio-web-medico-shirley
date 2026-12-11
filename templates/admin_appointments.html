@@ -4,7 +4,7 @@
 {% block robots %}noindex, nofollow{% endblock %}
 
 {% block content %}
-{% from 'partials/admin_cita_reagendar.html' import cita_reagendar_controls %}
+{% from 'partials/admin_cita_detalle.html' import cita_detalle_estilos, cita_detalle_modal, cita_detalle_script %}
 {% set ESTADOS = {
     'pending':   {'label': 'Pendiente',  'plural': 'Pendientes',  'icon': 'fa-clock'},
     'confirmed': {'label': 'Confirmada', 'plural': 'Confirmadas', 'icon': 'fa-check-circle'},
@@ -12,6 +12,7 @@
     'cancelled': {'label': 'Cancelada',  'plural': 'Canceladas',  'icon': 'fa-times-circle'},
 } %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-responsive.css') }}">
+{{ cita_detalle_estilos() }}
 <style>
     .citas-page {
         --st-pending: #E09A1A;
@@ -262,6 +263,7 @@
     .cita-acciones .form-select { border-radius: 10px; font-size: .88rem; }
     .cita-estado-form { display: flex; flex-direction: column; gap: .4rem; }
     .cita.destacada { box-shadow: 0 0 0 3px var(--vino), 0 8px 24px rgba(107, 58, 75, .18) !important; }
+
     .cita-nota-input { border-radius: 10px; font-size: .85rem !important; padding: .3rem .6rem !important; min-height: 0; border: 1px solid #dee2e6; }
     .cita-nota-input:focus { border-color: var(--vino); box-shadow: none; }
     .cita-nota {
@@ -463,100 +465,8 @@
             </div>
         </article>
 
-        <!-- Modal con detalles completos -->
-        <div class="modal fade" id="detailsModal{{ appointment['id'] }}" tabindex="-1">
-            <div class="modal-dialog modal-lg">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">
-                            <i class="fas fa-clipboard-list me-2"></i>
-                            Detalles de la Cita - {{ appointment['first_name'] }} {{ appointment['last_name'] }}
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <strong><i class="fas fa-user me-2"></i>Nombre:</strong><br>
-                                {{ appointment['first_name'] }} {{ appointment['last_name'] }}
-                                {% if appointment.get('is_new_patient') == True %}
-                                <span class="badge-paciente-nuevo ms-1">Nueva</span>
-                                {% elif appointment.get('is_new_patient') == False %}
-                                <span class="badge-paciente-existente ms-1">Existente</span>
-                                {% endif %}
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <strong><i class="fas fa-phone me-2"></i>Teléfono:</strong><br>
-                                {{ appointment['phone'] }}
-                            </div>
-                            {% if appointment['email'] %}
-                            <div class="col-md-6 mb-3">
-                                <strong><i class="fas fa-envelope me-2"></i>Email:</strong><br>
-                                {{ appointment['email'] }}
-                            </div>
-                            {% endif %}
-                            <div class="col-md-6 mb-3">
-                                <strong><i class="fas fa-shield-alt me-2"></i>Seguro Médico:</strong><br>
-                                {{ appointment['medical_insurance'] or 'No especificado' }}
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <strong><i class="fas fa-stethoscope me-2"></i>Tipo de Consulta:</strong><br>
-                                {{ appointment['appointment_type'] or 'Consulta' }}
-                            </div>
-                            {% if appointment['appointment_date'] %}
-                            <div class="col-md-6 mb-3">
-                                <strong><i class="fas fa-calendar-day me-2"></i>Fecha:</strong><br>
-                                {{ appointment['appointment_date']|fecha_es }}
-                            </div>
-                            {% endif %}
-                            {% if appointment['appointment_time'] %}
-                            <div class="col-md-6 mb-3">
-                                <strong><i class="fas fa-clock me-2"></i>Hora:</strong><br>
-                                {{ appointment['appointment_time'] }}
-                            </div>
-                            {% endif %}
-                            {% if appointment['emergency_datetime'] %}
-                            <div class="col-md-6 mb-3">
-                                <strong><i class="fas fa-ambulance me-2"></i>Fecha/Hora Emergencia:</strong><br>
-                                {{ appointment['emergency_datetime'] }}
-                            </div>
-                            {% endif %}
-                            <div class="col-md-6 mb-3">
-                                <strong><i class="fas fa-info-circle me-2"></i>Estado:</strong><br>
-                                <span class="estado-chip" data-status="{{ st_key }}"><i class="fas {{ st.icon }}"></i>{{ st.label }}</span>
-                            </div>
-                            {% if appointment['reason'] %}
-                            <div class="col-12 mb-3">
-                                <strong><i class="fas fa-comment-medical me-2"></i>Motivo de la Consulta:</strong><br>
-                                <div class="p-3 bg-light rounded">
-                                    {{ appointment['reason'] }}
-                                </div>
-                            </div>
-                            {% endif %}
-                            {% if appointment.get('admin_note') %}
-                            <div class="col-12 mb-3">
-                                <strong><i class="fas fa-sticky-note me-2"></i>Nota del consultorio:</strong><br>
-                                <div class="p-3 rounded" style="background:#FFF8E6;">{{ appointment.get('admin_note') }}</div>
-                            </div>
-                            {% endif %}
-                            <div class="col-12 mb-3">
-                                <strong><i class="fas fa-calendar-plus me-2"></i>Fecha de Registro:</strong><br>
-                                {{ appointment['created_at']|fecha_es }}
-                            </div>
-                        </div>
-                        {{ cita_reagendar_controls(appointment) }}
-                    </div>
-                    <div class="modal-footer">
-                        <a href="https://wa.me/{{ appointment['phone']|replace('(', '')|replace(')', '')|replace('-', '')|replace(' ', '') }}?text=Hola%20{{ appointment['first_name'] }},%20soy%20la%20Dra.%20Shirley%20Ram%C3%ADrez."
-                           class="btn-wa" target="_blank" rel="noopener">
-                            <i class="fab fa-whatsapp me-2"></i>
-                            Contactar por WhatsApp
-                        </a>
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <!-- Ventana con detalles (partials/admin_cita_detalle.html) -->
+        {{ cita_detalle_modal(appointment, estado_actual, ver_todo, '', fecha_hoy_rd, fecha_max_cita) }}
 
         <!-- Modal de confirmación para eliminar -->
         <div class="modal fade" id="deleteModal{{ appointment['id'] }}" tabindex="-1">
@@ -697,5 +607,6 @@
     if (document.readyState === 'complete') abrir(); else window.addEventListener('load', abrir);
 })();
 </script>
+{{ cita_detalle_script() }}
 {% include 'partials/admin_cita_reagendar_scripts.html' %}
 {% endblock %}
