@@ -50,8 +50,8 @@
     .aviso-error { background: #fdecee; color: #8a2c2c; border-radius: 10px; padding: .55rem .8rem; font-size: .82rem; font-weight: 600; margin-bottom: 1rem; }
     .ayuda { font-size: .8rem; color: #8A747C; margin-top: .75rem; line-height: 1.5; }
 
-    .tabs { display: flex; gap: .45rem; overflow-x: auto; margin-bottom: 1rem; scrollbar-width: none; }
-    .tabs::-webkit-scrollbar { display: none; }
+    /* Los filtros bajan a otra línea si no caben (antes se cortaba el último) */
+    .tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
     .tab {
         flex: 0 0 auto; border: 1.5px solid var(--linea); background: #fff; color: #5c4a51; border-radius: 999px;
         padding: .4rem .9rem; font-weight: 600; font-size: .88rem; cursor: pointer;
@@ -89,6 +89,18 @@
     .cobro-acciones .b.peligro { color: #b23a48 !important; }
     .cobro-acciones .b.peligro:hover { border-color: #b23a48; background: #fff5f6; }
     .cobro-pagado { grid-column: 1 / -1; font-size: .82rem; color: #1e7a46; background: #eef8f2; border-radius: 10px; padding: .45rem .7rem; overflow-wrap: anywhere; }
+    .cobro-enviado { grid-column: 1 / -1; font-size: .8rem; color: #2F7FB8; overflow-wrap: anywhere; }
+    .cobro-correo { grid-column: 1 / -1; display: flex; gap: .4rem; }
+    .cobro-correo[hidden] { display: none; }
+    .cobro-correo input {
+        flex: 1; min-width: 0; border: 1.5px solid var(--linea); border-radius: 10px; padding: .45rem .75rem; font-size: .9rem;
+    }
+    .cobro-correo input:focus { outline: none; border-color: var(--vino); box-shadow: 0 0 0 3px rgba(107, 58, 75, .1); }
+    .cobro-correo button {
+        border: 0; border-radius: 10px; padding: 0 1rem; font-weight: 700; font-size: .85rem;
+        background: var(--vino); color: #fff;
+    }
+    .cobro-correo button:hover { background: #4f2a37; }
     .vacio { text-align: center; color: #7a6a70; padding: 2rem 1rem; }
 
     @media (max-width: 991.98px) { .cobros-grid { grid-template-columns: 1fr; } }
@@ -99,7 +111,7 @@
     <div class="cobros-head">
         <div>
             <h1 class="cobros-title"><i class="fas fa-hand-holding-usd me-2"></i>Cobros personalizados</h1>
-            <p class="cobros-sub">Crea un cobro con cualquier monto (procedimientos, estudios, etc.) y envía el enlace por WhatsApp. Te llegará un correo cuando lo paguen.</p>
+            <p class="cobros-sub">Crea un cobro con cualquier monto (procedimientos, estudios, etc.) y envía el enlace por WhatsApp o por correo. Te llegará un correo cuando lo paguen.</p>
         </div>
         <a href="{{ url_for('admin') }}" class="cobros-back"><i class="fas fa-arrow-left"></i>Volver al Panel</a>
     </div>
@@ -140,6 +152,11 @@
             <div class="campo">
                 <label for="nota">Nota para quien paga <span>(opcional)</span></label>
                 <input id="nota" name="nota" maxlength="255" value="{{ datos.nota or '' }}" placeholder="Ej.: Incluye anestesia local">
+            </div>
+            <div class="campo {% if errores.email %}error{% endif %}">
+                <label for="email">Enviar por correo a <span>(opcional)</span></label>
+                <input id="email" name="email" type="email" inputmode="email" maxlength="120" value="{{ datos.email or '' }}" placeholder="correo de quien va a pagar" autocomplete="off">
+                {% if errores.email %}<div class="err">{{ errores.email }}</div>{% endif %}
             </div>
             <button type="submit" class="btn-crear"><i class="fas fa-link me-1"></i> Crear enlace de pago</button>
             <p class="ayuda">
@@ -187,6 +204,7 @@
                         <button type="button" class="b js-copiar" data-link="{{ c.link }}"><i class="fas fa-copy"></i><span>Copiar enlace</span></button>
                         {% set texto_wa = 'Hola, este es el enlace para pagar ' ~ c.concepto ~ ' (' ~ c.paciente ~ ') con la Dra. Shirley Ramírez. Monto: US$' ~ c.monto ~ '. Puedes pagar con PayPal o tarjeta:\n' ~ c.link %}
                         <a class="b wa" href="https://wa.me/?text={{ texto_wa|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Enviar por WhatsApp</a>
+                        <button type="button" class="b js-correo" aria-expanded="false" aria-controls="correo{{ c.id }}"><i class="fas fa-envelope"></i> {{ 'Reenviar por correo' if c.email_enviado_at else 'Enviar por correo' }}</button>
                         {% endif %}
                         <a class="b" href="{{ c.link }}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Ver página</a>
                         {% if c.estado == 'pendiente' %}
@@ -196,6 +214,15 @@
                         </form>
                         {% endif %}
                     </div>
+                    {% if c.email_enviado_at %}
+                    <div class="cobro-enviado"><i class="fas fa-envelope-open-text me-1"></i>Enviado por correo a {{ c.email_pagador }} · {{ c.email_enviado_at|fecha_es }}</div>
+                    {% endif %}
+                    {% if c.estado == 'pendiente' %}
+                    <form class="cobro-correo" id="correo{{ c.id }}" method="post" action="{{ url_for('admin_cobro_enviar_email', cobro_id=c.id) }}" hidden>
+                        <input type="email" name="email" required maxlength="120" inputmode="email" value="{{ c.email_pagador or '' }}" placeholder="correo de quien va a pagar" aria-label="Correo de quien va a pagar">
+                        <button type="submit"><i class="fas fa-paper-plane me-1"></i>Enviar</button>
+                    </form>
+                    {% endif %}
                 </article>
                 {% endfor %}
             </div>
@@ -219,6 +246,24 @@
             } else {
                 window.prompt('Copia el enlace:', link);
             }
+        });
+    });
+
+    // Mostrar / ocultar el campo de correo de cada cobro
+    document.querySelectorAll('.js-correo').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var form = document.getElementById(b.getAttribute('aria-controls'));
+            var abrir = form.hidden;
+            form.hidden = !abrir;
+            b.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+            if (abrir) form.querySelector('input').focus();
+        });
+    });
+    document.querySelectorAll('.cobro-correo').forEach(function (f) {
+        f.addEventListener('submit', function () {
+            var btn = f.querySelector('button');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Enviando…';
         });
     });
 

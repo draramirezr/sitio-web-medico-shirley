@@ -6797,8 +6797,61 @@ def _cobros_tabla(conn):
             INDEX idx_cobros_fecha (created_at)
         )
     ''')
+    # Columnas agregadas después de crear la tabla
+    for col, tipo in {'email_pagador': 'VARCHAR(120) NULL', 'email_enviado_at': 'TIMESTAMP NULL'}.items():
+        if not conn.execute(f"SHOW COLUMNS FROM cobros_personalizados LIKE '{col}'").fetchone():
+            conn.execute(f'ALTER TABLE cobros_personalizados ADD COLUMN {col} {tipo}')
     conn.commit()
     _COBROS_TABLA_OK = True
+
+
+def _enviar_email_cobro(cobro, email):
+    """Envía al pagador el enlace de pago del cobro. Devuelve True si el proveedor de correo lo aceptó."""
+    from markupsafe import escape
+    ref = _ref_cobro(cobro['id'])
+    monto = _monto_cobro_str(cobro['monto_usd'])
+    link = _link_cobro(cobro['token'])
+    nota = (f'<tr><td style="padding:8px 0;color:#7A646C">Nota</td>'
+            f'<td style="padding:8px 0;text-align:right;color:#4A2C36">{escape(cobro["nota"])}</td></tr>') if cobro.get('nota') else ''
+    html = f"""
+    <div style="background:#F6E8EC;padding:28px 12px;font-family:Arial,Helvetica,sans-serif">
+      <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:18px;padding:30px 26px;color:#333">
+        <p style="margin:0 0 4px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8B5A6B;font-weight:bold;text-align:center">Solicitud de pago</p>
+        <h1 style="margin:0 0 4px;font-family:Georgia,serif;color:#4A2C36;font-size:24px;text-align:center">Dra. Shirley Ramírez</h1>
+        <p style="margin:0 0 18px;color:#7A646C;text-align:center;font-size:14px">Ginecóloga · Santo Domingo</p>
+        <p style="margin:0 0 6px;text-align:center;font-size:34px;font-weight:bold;color:#6B3A4B">US${monto}</p>
+        <table style="width:100%;border-collapse:collapse;margin:14px 0 22px;font-size:14px">
+          <tr><td style="padding:8px 0;color:#7A646C;border-bottom:1px solid #EFE1E6">Concepto</td>
+              <td style="padding:8px 0;text-align:right;color:#4A2C36;font-weight:bold;border-bottom:1px solid #EFE1E6">{escape(cobro['concepto'])}</td></tr>
+          <tr><td style="padding:8px 0;color:#7A646C;border-bottom:1px solid #EFE1E6">Paciente</td>
+              <td style="padding:8px 0;text-align:right;color:#4A2C36;font-weight:bold;border-bottom:1px solid #EFE1E6">{escape(cobro['paciente'])}</td></tr>
+          <tr><td style="padding:8px 0;color:#7A646C;border-bottom:1px solid #EFE1E6">Referencia</td>
+              <td style="padding:8px 0;text-align:right;color:#4A2C36;font-weight:bold;border-bottom:1px solid #EFE1E6">{ref}</td></tr>
+          {nota}
+        </table>
+        <p style="text-align:center;margin:0 0 18px">
+          <a href="{escape(link)}" style="display:inline-block;background:#6B3A4B;color:#fff;text-decoration:none;font-weight:bold;padding:14px 34px;border-radius:999px;font-size:16px">Pagar ahora</a>
+        </p>
+        <p style="margin:0 0 6px;text-align:center;color:#7A646C;font-size:13px">Puedes pagar con PayPal o con tarjeta de crédito/débito.</p>
+        <p style="margin:0 0 18px;text-align:center;color:#9A8A90;font-size:12px;word-break:break-all">Si el botón no funciona, copia este enlace:<br>{escape(link)}</p>
+        <p style="margin:0;text-align:center;color:#7A646C;font-size:13px">¿Dudas? Escríbenos por WhatsApp o llama al {SITE_PHONE_DISPLAY}.</p>
+      </div>
+    </div>"""
+    return bool(send_email_api(to_email=email,
+                               subject=f'Solicitud de pago {ref} — US${monto} | Dra. Shirley Ramírez',
+                               html_content=html, reply_to=EMAIL_DESTINATARIO))
+
+
+def _cobro_enviar_y_marcar(conn, cobro, email):
+    """Envía el correo del cobro y guarda a qué correo y cuándo se envió."""
+    ok = _enviar_email_cobro(cobro, email)
+    if ok:
+        conn.execute('UPDATE cobros_personalizados SET email_pagador = %s, email_enviado_at = NOW() WHERE id = %s',
+                     (email, cobro['id']))
+    else:
+        conn.execute('UPDATE cobros_personalizados SET email_pagador = %s WHERE id = %s', (email, cobro['id']))
+    conn.commit()
+    return ok
 
 
 def _ref_cobro(cobro_id):
@@ -6858,8 +6911,11 @@ def admin_cobros():
                 'paciente': ' '.join((f.get('paciente') or '').split())[:80],
                 'telefono': (f.get('telefono') or '').strip()[:25],
                 'nota': ' '.join((f.get('nota') or '').split())[:255],
+                'email': (f.get('email') or '').strip().lower()[:120],
             }
             monto = _parse_monto_cobro(datos['monto'])
+            if datos['email'] and not validate_email(datos['email']):
+                errores['email'] = 'El correo no parece válido. Corrígelo o déjalo vacío.'
             if len(datos['concepto']) < 3:
                 errores['concepto'] = 'Escribe el concepto (por ejemplo: Colposcopia).'
             if not monto:
@@ -6881,7 +6937,21 @@ def admin_cobros():
                 )
                 conn.commit()
                 nuevo_id = cur.lastrowid
-                flash(f'Cobro {_ref_cobro(nuevo_id)} creado. Copia el enlace o envíalo por WhatsApp.', 'success')
+                ref = _ref_cobro(nuevo_id)
+                if datos['email']:
+                    nuevo = conn.execute('SELECT * FROM cobros_personalizados WHERE id = %s', (nuevo_id,)).fetchone()
+                    try:
+                        enviado = _cobro_enviar_y_marcar(conn, nuevo, datos['email'])
+                    except Exception as e:
+                        print(f"⚠️ Cobro {ref}: no se pudo enviar el correo: {e}")
+                        enviado = False
+                    if enviado:
+                        flash(f'Cobro {ref} creado y enviado por correo a {datos["email"]}.', 'success')
+                    else:
+                        flash(f'Cobro {ref} creado, pero NO se pudo enviar el correo. Usa “Copiar enlace” o WhatsApp.',
+                              'warning')
+                else:
+                    flash(f'Cobro {ref} creado. Copia el enlace o envíalo por WhatsApp o correo.', 'success')
                 return redirect(url_for('admin_cobros', nuevo=nuevo_id))
 
         filtro = (request.args.get('estado') or 'todos').strip().lower()
@@ -6908,6 +6978,36 @@ def admin_cobros():
                            estados=COBRO_ESTADOS, errores=errores, datos=datos, nuevo=nuevo,
                            paypal_modo=PAYPAL_MODE, paypal_ok=PAYPAL_API_OK,
                            monto_max=COBRO_MONTO_MAX), (400 if errores else 200)
+
+
+@app.route('/admin/cobros/<int:cobro_id>/enviar-email', methods=['POST'])
+@login_required
+@rate_limit(max_requests=10, window=60)
+def admin_cobro_enviar_email(cobro_id):
+    """Envía (o reenvía) por correo el enlace de un cobro pendiente."""
+    email = (request.form.get('email') or '').strip().lower()[:120]
+    if not email or not validate_email(email):
+        flash('Escribe un correo válido para enviar el cobro.', 'warning')
+        return redirect(url_for('admin_cobros'))
+    conn = get_db_connection()
+    try:
+        _cobros_tabla(conn)
+        c = conn.execute('SELECT * FROM cobros_personalizados WHERE id = %s', (cobro_id,)).fetchone()
+        if not c or c.get('estado') != 'pendiente':
+            flash('Ese cobro ya no está pendiente: no se envió el correo.', 'warning')
+            return redirect(url_for('admin_cobros'))
+        try:
+            ok = _cobro_enviar_y_marcar(conn, c, email)
+        except Exception as e:
+            print(f"⚠️ Cobro {_ref_cobro(cobro_id)}: no se pudo enviar el correo: {e}")
+            ok = False
+    finally:
+        conn.close()
+    if ok:
+        flash(f'Cobro {_ref_cobro(cobro_id)} enviado por correo a {email}.', 'success')
+    else:
+        flash('No se pudo enviar el correo. Inténtalo de nuevo o usa WhatsApp.', 'danger')
+    return redirect(url_for('admin_cobros', nuevo=cobro_id))
 
 
 @app.route('/admin/cobros/<int:cobro_id>/anular', methods=['POST'])
