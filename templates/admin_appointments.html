@@ -261,6 +261,7 @@
     .btn-wa:hover { background: #075E54; }
     .cita-acciones .form-select { border-radius: 10px; font-size: .88rem; }
     .cita-estado-form { display: flex; flex-direction: column; gap: .4rem; }
+    .cita.destacada { box-shadow: 0 0 0 3px var(--vino), 0 8px 24px rgba(107, 58, 75, .18) !important; }
     .cita-nota-input { border-radius: 10px; font-size: .85rem !important; padding: .3rem .6rem !important; min-height: 0; border: 1px solid #dee2e6; }
     .cita-nota-input:focus { border-color: var(--vino); box-shadow: none; }
     .cita-nota {
@@ -389,7 +390,7 @@
         {% for appointment in appointments %}
         {% set st_key = (appointment['status'] or 'pending')|lower %}
         {% set st = ESTADOS.get(st_key, {'label': st_key|capitalize, 'icon': 'fa-circle'}) %}
-        <article class="cita"
+        <article class="cita" id="cita{{ appointment['id'] }}"
                  data-status="{{ st_key }}"
                  data-buscar="{{ (appointment['first_name'] ~ ' ' ~ appointment['last_name'] ~ ' ' ~ appointment['phone'] ~ ' ' ~ (appointment['email'] or ''))|lower }}">
             <!-- Paciente -->
@@ -667,6 +668,33 @@
 
     buscar.addEventListener('input', aplicar);
     aplicar();
+})();
+
+// Llegar desde el panel (?cita=ID): ir a esa cita, resaltarla y abrir sus detalles
+(function () {
+    var url = new URL(window.location.href);
+    var id = (url.searchParams.get('cita') || '').replace(/\D/g, '');
+    if (!id) return;
+    var tarjeta = document.getElementById('cita' + id);
+    if (!tarjeta) {
+        // Cita más antigua que los últimos 30 días: buscarla en el historial completo (una sola vez)
+        if (url.searchParams.get('periodo') !== 'todo') {
+            url.searchParams.set('periodo', 'todo');
+            window.location.replace(url.toString());
+        }
+        return;
+    }
+    // Quitar ?cita= para que al guardar o recargar no se vuelva a abrir
+    url.searchParams.delete('cita');
+    history.replaceState(null, '', url);
+    tarjeta.style.display = '';
+    tarjeta.classList.add('destacada');
+    tarjeta.scrollIntoView({ block: 'center' });
+    function abrir() {
+        var modal = document.getElementById('detailsModal' + id);
+        if (modal && window.bootstrap && bootstrap.Modal) bootstrap.Modal.getOrCreateInstance(modal).show();
+    }
+    if (document.readyState === 'complete') abrir(); else window.addEventListener('load', abrir);
 })();
 </script>
 {% include 'partials/admin_cita_reagendar_scripts.html' %}

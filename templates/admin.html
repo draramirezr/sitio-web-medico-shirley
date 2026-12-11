@@ -33,14 +33,15 @@
 
 {% macro fila_cita(a, mostrar_dia=false) %}
 {% set st = ESTADOS.get((a['status'] or 'pending')|lower, ESTADOS['pending']) %}
-<li class="pa-cita">
+{% set ver_url = url_for('admin_appointments', estado='todas', cita=a['id']) %}
+<li class="pa-cita pa-abrible" data-href="{{ ver_url }}">
     <div class="pa-cita-hora">
         {% if mostrar_dia %}<span class="pa-cita-dia">{{ dia_corto(a['appointment_date']) }}</span>{% endif %}
         <strong>{{ hora12(a['appointment_time']) or '—' }}</strong>
     </div>
     <div class="pa-cita-info">
         <div class="pa-cita-nombre">
-            {{ a['first_name'] }} {{ a['last_name'] }}
+            <a href="{{ ver_url }}" class="pa-cita-link">{{ a['first_name'] }} {{ a['last_name'] }}</a>
             {% if a.get('is_new_patient') == True %}<span class="pa-tag nueva">Nueva</span>{% endif %}
         </div>
         <div class="pa-cita-meta">
@@ -138,6 +139,11 @@
     .pa-confirmar:hover { background: var(--conf); color: #fff; }
     .pa-confirmar:disabled { opacity: .6; }
     .pa-cita.hecha { opacity: .55; }
+    /* Toda la fila abre la cita */
+    .pa-abrible { cursor: pointer; border-radius: 10px; margin: 0 -.5rem; padding-left: .5rem; padding-right: .5rem; transition: background .12s; }
+    .pa-abrible:hover { background: #FBF6F7; }
+    .pa .pa-cita-link { color: var(--texto) !important; }
+    .pa-abrible:hover .pa-cita-link { color: var(--vino) !important; text-decoration: underline; }
     .pa-subtitulo { font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); margin: .9rem 0 .2rem; }
 
     /* Accesos */
@@ -258,13 +264,14 @@
                 <ul class="pa-lista" id="paListaPendientes">
                     {% for a in por_confirmar %}
                     {% set vencida = a['appointment_date'] and (a['appointment_date']|fecha_iso) < hoy_rd.strftime('%Y-%m-%d') %}
-                    <li class="pa-cita" id="paPend{{ a['id'] }}">
+                    {% set ver_url = url_for('admin_appointments', estado='todas', cita=a['id']) %}
+                    <li class="pa-cita pa-abrible" id="paPend{{ a['id'] }}" data-href="{{ ver_url }}">
                         <div class="pa-cita-hora">
                             <span class="pa-cita-dia">{{ dia_corto(a['appointment_date']) }}</span>
                             <strong>{{ hora12(a['appointment_time']) or '—' }}</strong>
                         </div>
                         <div class="pa-cita-info">
-                            <div class="pa-cita-nombre">{{ a['first_name'] }} {{ a['last_name'] }}{% if a.get('is_new_patient') == True %}<span class="pa-tag nueva">Nueva</span>{% endif %}</div>
+                            <div class="pa-cita-nombre"><a href="{{ ver_url }}" class="pa-cita-link">{{ a['first_name'] }} {{ a['last_name'] }}</a>{% if a.get('is_new_patient') == True %}<span class="pa-tag nueva">Nueva</span>{% endif %}</div>
                             <div class="pa-cita-meta">
                                 {% if vencida %}<span class="pa-estado canc">Fecha pasada</span>{% endif %}
                                 {% if a['phone'] %}<a href="tel:{{ a['phone'] }}">{{ a['phone'] }}</a>{% endif %}
@@ -316,6 +323,14 @@
     var h = new Date().getHours();
     var s = document.getElementById('paSaludo');
     if (s) s.textContent = h < 12 ? 'Buenos días' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
+
+    // Clic en cualquier parte de la fila abre la cita (menos teléfono, WhatsApp y Confirmar)
+    document.querySelectorAll('.pa-abrible').forEach(function (fila) {
+        fila.addEventListener('click', function (e) {
+            if (e.target.closest('a, button')) return;
+            window.location.href = fila.dataset.href;
+        });
+    });
 
     var toast = document.getElementById('paToast'), toastTimer;
     function avisar(msg, error) {
