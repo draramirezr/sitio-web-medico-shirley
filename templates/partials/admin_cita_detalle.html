@@ -145,8 +145,12 @@
     .cd-estado-op input:focus-visible + span { outline: 2px solid var(--vino); outline-offset: 2px; }
     .cd-nota-label { font-weight: 700; font-size: .88rem; margin-bottom: .3rem; display: block; }
     .cd-nota-label small { font-weight: 500; color: #8a7a80; }
-    .cd-nota { border-radius: 10px; border: 1.5px solid #E6D9DD; font-size: .93rem; }
-    .cd-nota:focus { border-color: var(--vino); box-shadow: none; }
+    /* Mismo tamaño para la nota, la fecha y la hora (los estilos globales del sitio
+       le ponían otro padding y borde a los .form-control y no a los .form-select) */
+    .cd-modal .cd-nota { height: 44px; min-height: 44px; padding: .45rem .8rem !important; border-radius: 10px !important; border: 1.5px solid #E6D9DD !important; background-color: #fff !important; font-size: .93rem !important; line-height: 1.4; box-shadow: none; }
+    .cd-modal select.cd-nota { padding-right: 2.2rem !important; }
+    .cd-modal .cd-nota:focus { border-color: var(--vino) !important; box-shadow: none !important; }
+    .cita-reagendar-section .cd-btn-guardar { height: 44px; }
     .cd-aviso-cancelar { display: none; margin-top: .6rem; font-size: .84rem; color: #9b3340; background: #FBE9EB; border-radius: 10px; padding: .5rem .7rem; }
     .cd-estado-form.cancelando .cd-aviso-cancelar { display: block; }
     .cd-acciones { display: flex; justify-content: flex-end; margin-top: .85rem; }
