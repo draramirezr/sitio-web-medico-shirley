@@ -4982,8 +4982,9 @@ def request_appointment():
                 flash('Por favor, completa todos los campos obligatorios.', 'danger')
                 return _render_request_appointment(draft)
 
-            if not email or not validate_email(email):
-                flash('Por favor, ingresa un email válido para recibir la confirmación de tu cita.', 'danger')
+            # Email opcional (igual que con Sofía): si lo escriben, debe ser válido
+            if email and not validate_email(email):
+                flash('El email no parece válido. Corrígelo o déjalo en blanco (es opcional).', 'danger')
                 return _render_request_appointment(draft)
             
             if len(first_name) > 50 or len(last_name) > 50:
@@ -5109,7 +5110,7 @@ def request_appointment():
                 hora_paciente = appointment_time_val
 
             paciente_email_ok = False
-            if not sin_verificar:
+            if not sin_verificar and email_val:
                 print(f"\n📬 Enviando confirmación de solicitud al paciente: {email}")
                 paciente_email_ok = enviar_email_confirmacion_cita(
                     email, first_name, last_name,
@@ -5127,7 +5128,7 @@ def request_appointment():
             if not email_ok:
                 print(f"⚠️ Cita guardada pero email NO enviado a {EMAIL_DESTINATARIO}")
 
-            if sin_verificar:
+            if sin_verificar or not email_val:
                 flash('¡Recibimos tu solicitud de cita! El consultorio te llamará o escribirá por WhatsApp '
                       'para confirmarla.', 'success')
             elif paciente_email_ok:

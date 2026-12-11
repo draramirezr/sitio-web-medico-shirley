@@ -522,6 +522,63 @@
         .home-hero .container { padding-top: 72px; padding-bottom: 56px; }
     }
 
+    /* ===== Enlace "¿Vives fuera del país?" en el hero ===== */
+    .home-hero-abroad {
+        display: inline-flex; align-items: center; gap: 8px;
+        margin-top: 18px; padding: 8px 14px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.26);
+        color: #fff !important; font-size: 0.92rem; font-weight: 600; text-decoration: none;
+        backdrop-filter: blur(6px); transition: background .2s ease;
+    }
+    .home-hero-abroad:hover { background: rgba(255, 255, 255, 0.24); color: #fff !important; text-decoration: none; }
+    .home-hero-abroad svg { flex: 0 0 auto; }
+
+    /* ===== Sección: pagar la consulta desde el extranjero ===== */
+    .home-abroad { padding: 0 0 80px; background: #fff; }
+    .home-abroad-card {
+        display: grid; grid-template-columns: 1.35fr 1fr; gap: 40px; align-items: center;
+        padding: 48px 52px; border-radius: 28px;
+        background: linear-gradient(135deg, #8B5A6B 0%, #6B3A4B 100%);
+        color: #fff; box-shadow: 0 22px 48px rgba(107, 58, 75, 0.22);
+    }
+    .home-abroad-card > * { min-width: 0; }
+    .home-abroad-kicker {
+        font-size: 0.75rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.78) !important; margin-bottom: 12px;
+    }
+    .home-abroad-title {
+        font-family: "Playfair Display", "Playfair Display Fallback", serif !important;
+        font-weight: 700; font-size: clamp(1.7rem, 2.6vw, 2.35rem); line-height: 1.15;
+        color: #fff !important; margin: 0 0 14px;
+    }
+    .home-abroad-title em { font-style: italic; font-weight: 600; color: #F6E1E8; }
+    .home-abroad-text { color: rgba(255, 255, 255, 0.88) !important; font-size: 1.02rem; line-height: 1.65; margin: 0 0 22px; }
+    .home-abroad-actions { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+    .home-abroad-btn {
+        display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 999px;
+        background: #fff; color: #6B3A4B !important; font-weight: 700; text-decoration: none;
+        box-shadow: 0 10px 24px rgba(40, 20, 28, 0.22); transition: transform .2s ease;
+    }
+    .home-abroad-btn:hover { transform: translateY(-2px); color: #6B3A4B !important; text-decoration: none; }
+    .home-abroad-ht { color: rgba(255, 255, 255, 0.9) !important; font-size: 0.92rem; text-decoration: underline; text-underline-offset: 3px; }
+    .home-abroad-ht:hover { color: #fff !important; }
+    .home-abroad-prices { display: grid; gap: 14px; }
+    .home-abroad-price {
+        background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.24);
+        border-radius: 18px; padding: 18px 22px;
+    }
+    .home-abroad-price b { display: block; font-size: 2rem; line-height: 1.1; color: #fff; }
+    .home-abroad-price span { color: rgba(255, 255, 255, 0.82); font-size: 0.95rem; }
+    .home-abroad-note { color: rgba(255, 255, 255, 0.72) !important; font-size: 0.85rem; margin: 2px 4px 0; }
+    @media (max-width: 991.98px) {
+        .home-abroad-card { grid-template-columns: 1fr; padding: 36px 26px; gap: 26px; }
+        .home-abroad-prices { grid-template-columns: 1fr 1fr; }
+        .home-abroad-note { grid-column: 1 / -1; }
+    }
+    @media (max-width: 420px) {
+        .home-abroad-prices { grid-template-columns: 1fr; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .home-service-icon i,
         .home-service-card:hover .home-service-icon i {
@@ -1700,6 +1757,11 @@
                         (829) 740-5073
                     </a>
                 </div>
+                <a class="home-hero-abroad" href="#desde-el-extranjero">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                    ¿Vives fuera del país? Paga la consulta de tu familiar
+                    <span aria-hidden="true">→</span>
+                </a>
             </div>
         </div>
     </div>
@@ -1771,6 +1833,33 @@
                         </a>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ========== PAGAR DESDE EL EXTRANJERO (familiares fuera de RD) ========== -->
+<section id="desde-el-extranjero" class="home-abroad" aria-labelledby="home-abroad-title">
+    <div class="container">
+        <div class="home-abroad-card">
+            <div>
+                <div class="home-abroad-kicker">Para familiares fuera de República Dominicana</div>
+                <h2 id="home-abroad-title" class="home-abroad-title">Cuidar de quienes amas <em>también es una forma de estar cerca.</em></h2>
+                <p class="home-abroad-text">
+                    ¿Vives en Estados Unidos, España o cualquier otro país? Paga la consulta ginecológica de tu mamá, tu hermana o tu esposa en Santo Domingo Este con PayPal o tarjeta. Nosotros la contactamos para agendar su cita.
+                </p>
+                <div class="home-abroad-actions">
+                    <a class="home-abroad-btn" href="{{ url_for('pagar_consulta') }}">
+                        Pagar la consulta de mi familiar
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </a>
+                    <a class="home-abroad-ht" href="{{ url_for('pagar_consulta_ht') }}" lang="ht">Peye an kreyòl</a>
+                </div>
+            </div>
+            <div class="home-abroad-prices">
+                <div class="home-abroad-price"><b>US$35</b><span>Consulta con seguro médico (ARS)</span></div>
+                <div class="home-abroad-price"><b>US$45</b><span>Consulta sin seguro médico</span></div>
+                <p class="home-abroad-note">Pago seguro con PayPal o tarjeta de crédito/débito.</p>
             </div>
         </div>
     </div>

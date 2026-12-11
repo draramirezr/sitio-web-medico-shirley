@@ -244,9 +244,9 @@
                                 <label class="form-label" for="email">
                                     <i class="fas fa-envelope"></i>
                                     <span>Email</span>
-                                    <span class="required-asterisk">*</span>
+                                    <small class="text-muted fw-normal">(opcional)</small>
                                 </label>
-                                <input type="email" class="form-control" id="email" name="email" placeholder="tu@email.com" autocomplete="email" value="{{ form_data.get('email', '') }}" required>
+                                <input type="email" class="form-control" id="email" name="email" placeholder="tu@email.com (opcional)" autocomplete="email" value="{{ form_data.get('email', '') }}">
                             </div>
 
                             <!-- Servicio y Seguro Médico eliminados del formulario (se guardan como NULL) -->
@@ -306,7 +306,7 @@
                                     <label class="form-check-label" for="annual_reminder_opt_in" style="color: #4a3f44; font-size: 0.95rem; line-height: 1.45;">
                                         Deseo recibir un <strong>recordatorio anual por email</strong> para mi chequeo rutinario.
                                         <span class="d-block text-muted mt-1" style="font-size: 0.85rem; font-weight: 400;">
-                                            Opcional. Puedes cancelarlo en cualquier momento desde el correo.
+                                            Opcional. Requiere escribir tu email. Puedes cancelarlo en cualquier momento desde el correo.
                                         </span>
                                     </label>
                                 </div>
