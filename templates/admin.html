@@ -517,6 +517,12 @@
                         <span>Facturación</span>
                     </a>
                 </div>
+                <div class="col-lg-3 col-md-6">
+                    <a href="{{ url_for('admin_cobros') }}" class="quick-action-btn">
+                        <i class="fas fa-hand-holding-usd"></i>
+                        <span>Cobros PayPal</span>
+                    </a>
+                </div>
                 {% if current_user.perfil == 'Administrador' %}
                 <div class="col-lg-3 col-md-6">
                     <a href="{{ url_for('admin_usuarios') }}" class="quick-action-btn">

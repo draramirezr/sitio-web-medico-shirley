@@ -354,65 +354,7 @@
 </section>
 
 {% if paso_paypal and paso_paypal.api %}
-<script>
-(function () {
-  var T = {{ ({
-    'error': 'Pa t kapab konekte ak PayPal. Eseye ankò oswa ekri nou sou WhatsApp.' if ht else 'No se pudo conectar con PayPal. Inténtalo de nuevo o escríbenos por WhatsApp.',
-    'rechazado': 'PayPal refize metòd peman sa a. Eseye ak yon lòt kat oswa kont.' if ht else 'PayPal rechazó ese método de pago. Prueba con otra tarjeta o cuenta.',
-    'cancelado': 'Ou anile peman an. Ou ka eseye ankò lè ou vle.' if ht else 'Cancelaste el pago. Puedes intentarlo de nuevo cuando quieras.',
-    'transaccion': 'ID tranzaksyon PayPal:' if ht else 'ID de transacción PayPal:',
-    'revision': 'PayPal resevwa peman an epi l ap revize l. Klinik la ap konfime w sa.' if ht else 'PayPal recibió el pago y lo está revisando. El consultorio te lo confirmará.'
-  })|tojson }};
-  var urls = {{ ({'orden': url_for('pago_paypal_crear_orden'), 'capturar': url_for('pago_paypal_capturar')})|tojson }};
-  var errBox = document.getElementById('ppError');
-  var cargando = document.getElementById('ppCargando');
-
-  function muestraError(msg) { errBox.textContent = msg; errBox.hidden = false; }
-  function limpiaError() { errBox.hidden = true; }
-  function post(url, body) {
-    return fetch(url, {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body || {})
-    }).then(function (r) { return r.json().then(function (d) { d._status = r.status; return d; }); });
-  }
-
-  var s = document.createElement('script');
-  s.src = 'https://www.paypal.com/sdk/js?client-id={{ paso_paypal.client_id|urlencode }}'
-        + '&currency=USD&intent=capture&components=buttons&disable-funding=paylater,venmo'
-        {% if not ht %}+ '&locale=es_US'{% endif %};
-  s.onerror = function () { cargando.hidden = true; muestraError(T.error); };
-  s.onload = function () {
-    cargando.hidden = true;
-    paypal.Buttons({
-      style: { layout: 'vertical', shape: 'pill', label: 'pay', height: 48 },
-      createOrder: function () {
-        limpiaError();
-        return post(urls.orden).then(function (d) {
-          if (!d.id) throw new Error(d.error || 'orden');
-          return d.id;
-        });
-      },
-      onApprove: function (data, actions) {
-        return post(urls.capturar, { orderID: data.orderID }).then(function (d) {
-          if (d.reintentar) { muestraError(T.rechazado); return actions.restart(); }
-          if (!d.ok) { muestraError(T.error); return; }
-          document.getElementById('ppPagar').hidden = true;
-          var listo = document.getElementById('ppListo');
-          listo.hidden = false;
-          document.getElementById('ppTransaccion').textContent =
-            d.estado === 'pagado' ? (T.transaccion + ' ' + (d.transaccion || '')) : T.revision;
-          listo.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          if (window.dataLayer) window.dataLayer.push({ event: 'paypal_pago_confirmado', pago_ref: d.ref });
-        });
-      },
-      onCancel: function () { muestraError(T.cancelado); },
-      onError: function () { muestraError(T.error); }
-    }).render('#paypal-buttons');
-  };
-  document.head.appendChild(s);
-})();
-</script>
+{% with pp_client_id=paso_paypal.client_id, pp_urls={"orden": url_for("pago_paypal_crear_orden"), "capturar": url_for("pago_paypal_capturar")}, pp_ht=ht %}{% include "partials/paypal_botones_script.html" %}{% endwith %}
 {% endif %}
 {% if not paso_paypal %}
 <script>

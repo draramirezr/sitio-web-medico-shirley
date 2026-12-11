@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Cobros personalizados - Panel Admin | Dra. Shirley Ramírez{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-responsive.css') }}">
+<style>
+    .cobros-page {
+        --vino: #6B3A4B;
+        --linea: rgba(139, 90, 107, 0.16);
+        --st-pendiente: #E09A1A;
+        --st-pagado: #2E8B57;
+        --st-pendiente_revision: #2F7FB8;
+        --st-anulado: #8A8A8A;
+    }
+    .cobros-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.5rem; }
+    .cobros-title { color: var(--vino); font-weight: 800; font-size: 2rem; margin: 0 0 .25rem; }
+    .cobros-sub { color: #7a6a70; margin: 0; max-width: 40rem; }
+    .cobros-back {
+        display: inline-flex; align-items: center; gap: .5rem; background: #fff; border: 1.5px solid var(--linea);
+        color: var(--vino) !important; border-radius: 999px; padding: .5rem 1.1rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+    }
+    .cobros-back:hover { border-color: var(--vino); }
+
+    .cobros-grid { display: grid; grid-template-columns: 380px 1fr; gap: 1.5rem; align-items: start; }
+    .cobros-grid > * { min-width: 0; }
+    .caja { background: #fff; border-radius: 18px; box-shadow: 0 4px 20px rgba(107, 58, 75, 0.08); padding: 1.4rem; }
+    .caja h2 { font-size: 1.15rem; font-weight: 800; color: var(--vino); margin: 0 0 1rem; }
+
+    .campo { margin-bottom: .9rem; }
+    .campo label { display: block; font-weight: 700; color: #4A2C36; font-size: .9rem; margin-bottom: .3rem; }
+    .campo label span { font-weight: 500; color: #8A747C; }
+    .campo input, .campo textarea {
+        width: 100%; border: 1.5px solid var(--linea); border-radius: 12px; padding: .6rem .85rem; font-size: .95rem; background: #fff;
+    }
+    .campo input:focus, .campo textarea:focus { outline: none; border-color: var(--vino); box-shadow: 0 0 0 3px rgba(107, 58, 75, .1); }
+    .campo.error input, .campo.error textarea { border-color: #b23a48; }
+    .campo .err { color: #b23a48; font-size: .82rem; margin-top: .25rem; }
+    .monto-wrap { position: relative; }
+    .monto-wrap b { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: #8A747C; font-weight: 700; }
+    .monto-wrap input { padding-left: 3rem; font-size: 1.15rem; font-weight: 700; color: var(--vino); }
+    .monto-wrap input::placeholder { color: #cdb8bf; font-weight: 500; }
+    .btn-crear {
+        width: 100%; border: 0; border-radius: 999px; padding: .8rem 1rem; font-weight: 700; font-size: 1rem;
+        background: linear-gradient(135deg, #8B5A6B 0%, #6B3A4B 100%); color: #fff !important;
+    }
+    .btn-crear:hover { filter: brightness(1.08); }
+    .aviso-modo { background: #fff3cd; color: #7a5b00; border-radius: 10px; padding: .55rem .8rem; font-size: .82rem; font-weight: 600; margin-bottom: 1rem; }
+    .aviso-error { background: #fdecee; color: #8a2c2c; border-radius: 10px; padding: .55rem .8rem; font-size: .82rem; font-weight: 600; margin-bottom: 1rem; }
+    .ayuda { font-size: .8rem; color: #8A747C; margin-top: .75rem; line-height: 1.5; }
+
+    .tabs { display: flex; gap: .45rem; overflow-x: auto; margin-bottom: 1rem; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+        flex: 0 0 auto; border: 1.5px solid var(--linea); background: #fff; color: #5c4a51; border-radius: 999px;
+        padding: .4rem .9rem; font-weight: 600; font-size: .88rem; cursor: pointer;
+    }
+    .tab .n { font-size: .75rem; padding: .05rem .4rem; border-radius: 999px; background: rgba(0,0,0,.06); margin-left: .3rem; }
+    .tab.active { background: var(--vino); border-color: var(--vino); color: #fff; }
+    .tab.active .n { background: rgba(255,255,255,.25); }
+
+    .cobro {
+        --st: var(--vino);
+        border: 1px solid var(--linea); border-left: 5px solid var(--st); border-radius: 14px;
+        padding: .95rem 1.1rem; margin-bottom: .75rem; background: #fff;
+        display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; align-items: center;
+    }
+    .cobro > * { min-width: 0; }
+    .cobro.nuevo { box-shadow: 0 0 0 3px rgba(46, 139, 87, .35); }
+    .cobros-page [data-estado="pendiente"] { --st: var(--st-pendiente); }
+    .cobros-page [data-estado="pagado"] { --st: var(--st-pagado); }
+    .cobros-page [data-estado="pendiente_revision"] { --st: var(--st-pendiente_revision); }
+    .cobros-page [data-estado="anulado"] { --st: var(--st-anulado); }
+    .cobro-top { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-bottom: .2rem; }
+    .cobro-ref { font-weight: 800; color: #3f1d28; }
+    .chip { font-size: .74rem; font-weight: 700; padding: .18rem .6rem; border-radius: 999px; color: var(--st); background: color-mix(in srgb, var(--st) 13%, #fff); }
+    .cobro-concepto { font-weight: 600; color: #3f1d28; overflow-wrap: anywhere; }
+    .cobro-meta { font-size: .82rem; color: #7a6a70; overflow-wrap: anywhere; }
+    .cobro-monto { font-size: 1.3rem; font-weight: 800; color: var(--vino); text-align: right; white-space: nowrap; }
+    .cobro-acciones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem; }
+    .cobro-acciones .b {
+        display: inline-flex; align-items: center; gap: .35rem; border: 1.5px solid var(--linea); background: #fff;
+        color: var(--vino) !important; border-radius: 10px; padding: .32rem .7rem; font-size: .82rem; font-weight: 600; text-decoration: none; cursor: pointer;
+    }
+    .cobro-acciones .b:hover { border-color: var(--vino); }
+    .cobro-acciones .b.wa { background: #128C7E; border-color: #128C7E; color: #fff !important; }
+    .cobro-acciones .b.wa:hover { background: #075E54; }
+    .cobro-acciones .b.peligro { color: #b23a48 !important; }
+    .cobro-acciones .b.peligro:hover { border-color: #b23a48; background: #fff5f6; }
+    .cobro-pagado { grid-column: 1 / -1; font-size: .82rem; color: #1e7a46; background: #eef8f2; border-radius: 10px; padding: .45rem .7rem; overflow-wrap: anywhere; }
+    .vacio { text-align: center; color: #7a6a70; padding: 2rem 1rem; }
+
+    @media (max-width: 991.98px) { .cobros-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 575.98px) { .cobros-title { font-size: 1.6rem; } }
+</style>
+
+<div class="container py-5 cobros-page">
+    <div class="cobros-head">
+        <div>
+            <h1 class="cobros-title"><i class="fas fa-hand-holding-usd me-2"></i>Cobros personalizados</h1>
+            <p class="cobros-sub">Crea un cobro con cualquier monto (procedimientos, estudios, etc.) y envía el enlace por WhatsApp. Te llegará un correo cuando lo paguen.</p>
+        </div>
+        <a href="{{ url_for('admin') }}" class="cobros-back"><i class="fas fa-arrow-left"></i>Volver al Panel</a>
+    </div>
+
+    <div class="cobros-grid">
+        <!-- Nuevo cobro -->
+        <form class="caja" method="post" action="{{ url_for('admin_cobros') }}" novalidate>
+            <h2><i class="fas fa-plus-circle me-1"></i> Nuevo cobro</h2>
+            {% if not paypal_ok %}
+            <div class="aviso-error">Faltan las claves de PayPal en Railway: los enlaces no podrán cobrar.</div>
+            {% elif paypal_modo != 'live' %}
+            <div class="aviso-modo">PayPal está en MODO PRUEBA: solo tú (con sesión iniciada) puedes pagar estos enlaces.</div>
+            {% endif %}
+
+            <div class="campo {% if errores.concepto %}error{% endif %}">
+                <label for="concepto">Concepto</label>
+                <input id="concepto" name="concepto" maxlength="120" required value="{{ datos.concepto or '' }}" placeholder="Ej.: Colposcopia">
+                {% if errores.concepto %}<div class="err">{{ errores.concepto }}</div>{% endif %}
+            </div>
+            <div class="campo {% if errores.monto %}error{% endif %}">
+                <label for="monto">Monto en dólares</label>
+                <div class="monto-wrap">
+                    <b>US$</b>
+                    <input id="monto" name="monto" inputmode="decimal" maxlength="12" required value="{{ datos.monto or '' }}" placeholder="75.00">
+                </div>
+                {% if errores.monto %}<div class="err">{{ errores.monto }}</div>{% endif %}
+            </div>
+            <div class="campo {% if errores.paciente %}error{% endif %}">
+                <label for="paciente">Paciente</label>
+                <input id="paciente" name="paciente" maxlength="80" required value="{{ datos.paciente or '' }}" placeholder="Nombre y apellido" autocomplete="off">
+                {% if errores.paciente %}<div class="err">{{ errores.paciente }}</div>{% endif %}
+            </div>
+            <div class="campo {% if errores.telefono %}error{% endif %}">
+                <label for="telefono">Teléfono del paciente en RD <span>(opcional)</span></label>
+                <input id="telefono" name="telefono" type="tel" inputmode="tel" maxlength="25" value="{{ datos.telefono or '' }}" placeholder="809-555-1234">
+                {% if errores.telefono %}<div class="err">{{ errores.telefono }}</div>{% endif %}
+            </div>
+            <div class="campo">
+                <label for="nota">Nota para quien paga <span>(opcional)</span></label>
+                <input id="nota" name="nota" maxlength="255" value="{{ datos.nota or '' }}" placeholder="Ej.: Incluye anestesia local">
+            </div>
+            <button type="submit" class="btn-crear"><i class="fas fa-link me-1"></i> Crear enlace de pago</button>
+            <p class="ayuda">
+                El concepto y el paciente los verá quien tenga el enlace. Si prefieres no mostrar el procedimiento, usa un concepto general como “Procedimiento ginecológico”.
+                Cada enlace se paga una sola vez.
+            </p>
+        </form>
+
+        <!-- Lista -->
+        <div class="caja">
+            <h2><i class="fas fa-list me-1"></i> Cobros</h2>
+            {% if cobros %}
+            <div class="tabs" role="tablist">
+                <button type="button" class="tab {% if filtro == 'todos' %}active{% endif %}" data-f="todos">Todos<span class="n">{{ cobros|length }}</span></button>
+                {% for k, label in estados.items() %}
+                <button type="button" class="tab {% if filtro == k %}active{% endif %}" data-f="{{ k }}">{{ label }}<span class="n">{{ conteos[k] }}</span></button>
+                {% endfor %}
+            </div>
+            <div id="listaCobros">
+                {% for c in cobros %}
+                <article class="cobro {% if c.id == nuevo %}nuevo{% endif %}" data-estado="{{ c.estado }}" id="cobro{{ c.id }}">
+                    <div>
+                        <div class="cobro-top">
+                            <span class="cobro-ref">{{ c.ref }}</span>
+                            <span class="chip">{{ c.estado_label }}</span>
+                            {% if c.paypal_modo and c.paypal_modo != 'live' %}<span class="chip" style="--st:#7a5b00">Prueba</span>{% endif %}
+                        </div>
+                        <div class="cobro-concepto">{{ c.concepto }}</div>
+                        <div class="cobro-meta">
+                            <i class="fas fa-user me-1"></i>{{ c.paciente }}{% if c.telefono %} · {{ c.telefono }}{% endif %}
+                            · Creado: {{ c.created_at|fecha_es }}
+                        </div>
+                    </div>
+                    <div class="cobro-monto">US${{ c.monto }}</div>
+                    {% if c.estado in ('pagado', 'pendiente_revision') %}
+                    <div class="cobro-pagado">
+                        <i class="fas fa-check-circle me-1"></i>
+                        {% if c.paypal_capture_id %}Transacción PayPal <strong>{{ c.paypal_capture_id }}</strong>{% endif %}
+                        {% if c.paypal_nombre or c.paypal_email %} · Pagó: {{ c.paypal_nombre or '' }} {% if c.paypal_email %}({{ c.paypal_email }}){% endif %}{% endif %}
+                        {% if c.pagado_at %} · {{ c.pagado_at|fecha_es }}{% endif %}
+                    </div>
+                    {% endif %}
+                    <div class="cobro-acciones">
+                        {% if c.estado == 'pendiente' %}
+                        <button type="button" class="b js-copiar" data-link="{{ c.link }}"><i class="fas fa-copy"></i><span>Copiar enlace</span></button>
+                        {% set texto_wa = 'Hola, este es el enlace para pagar ' ~ c.concepto ~ ' (' ~ c.paciente ~ ') con la Dra. Shirley Ramírez. Monto: US$' ~ c.monto ~ '. Puedes pagar con PayPal o tarjeta:\n' ~ c.link %}
+                        <a class="b wa" href="https://wa.me/?text={{ texto_wa|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Enviar por WhatsApp</a>
+                        {% endif %}
+                        <a class="b" href="{{ c.link }}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Ver página</a>
+                        {% if c.estado == 'pendiente' %}
+                        <form method="post" action="{{ url_for('admin_cobro_anular', cobro_id=c.id) }}" class="d-inline"
+                              onsubmit="return confirm('¿Anular el cobro {{ c.ref }}? El enlace dejará de aceptar pagos.');">
+                            <button type="submit" class="b peligro"><i class="fas fa-ban"></i> Anular</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+            <div class="vacio" id="vacioFiltro" style="display:none;">No hay cobros con este estado.</div>
+            {% else %}
+            <div class="vacio"><i class="fas fa-receipt fa-2x d-block mb-2" style="color:#d7c3ca"></i>Todavía no has creado cobros.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    // Copiar enlace
+    document.querySelectorAll('.js-copiar').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var link = b.dataset.link, span = b.querySelector('span');
+            function ok() { span.textContent = '¡Copiado!'; setTimeout(function () { span.textContent = 'Copiar enlace'; }, 2000); }
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(link).then(ok, function () { window.prompt('Copia el enlace:', link); });
+            } else {
+                window.prompt('Copia el enlace:', link);
+            }
+        });
+    });
+
+    // Filtro por estado
+    var tabs = document.querySelectorAll('.tab');
+    var items = document.querySelectorAll('#listaCobros .cobro');
+    var vacio = document.getElementById('vacioFiltro');
+    function aplicar(f) {
+        var n = 0;
+        items.forEach(function (c) {
+            var ver = f === 'todos' || c.dataset.estado === f;
+            c.style.display = ver ? '' : 'none';
+            if (ver) n++;
+        });
+        if (vacio) vacio.style.display = n ? 'none' : '';
+    }
+    tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+            tabs.forEach(function (x) { x.classList.toggle('active', x === t); });
+            aplicar(t.dataset.f);
+            var url = new URL(window.location.href);
+            url.searchParams.delete('nuevo');
+            if (t.dataset.f === 'todos') url.searchParams.delete('estado'); else url.searchParams.set('estado', t.dataset.f);
+            history.replaceState(null, '', url);
+        });
+    });
+    var activo = document.querySelector('.tab.active');
+    if (activo) aplicar(activo.dataset.f);
+
+    var nuevo = document.querySelector('.cobro.nuevo');
+    if (nuevo) nuevo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+})();
+</script>
+{% endblock %}

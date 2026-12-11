@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}{% if cobro %}Pago {{ cobro.ref }} | Dra. Shirley Ramírez{% else %}Enlace de pago no encontrado | Dra. Shirley Ramírez{% endif %}{% endblock %}
+{% block description %}Pago seguro con PayPal o tarjeta para la Dra. Shirley Ramírez, ginecóloga en Santo Domingo.{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+<style>
+  .cobro-wrap { background: #F6E8EC; padding: 48px 16px 64px; min-height: 70vh; }
+  .cobro-card {
+    max-width: 520px; margin: 0 auto; background: #fff; border-radius: 22px;
+    box-shadow: 0 18px 44px rgba(107, 58, 75, .12); padding: 34px 30px 30px; text-align: center;
+  }
+  .cobro-kicker {
+    display: inline-flex; align-items: center; gap: 8px; font-size: .76rem; font-weight: 700;
+    letter-spacing: .16em; text-transform: uppercase; color: #8B5A6B; margin-bottom: 10px;
+  }
+  .cobro-card h1 {
+    font-family: "Playfair Display", "Playfair Display Fallback", serif; font-weight: 700;
+    color: #4A2C36 !important; font-size: 1.7rem; margin: 0 0 6px;
+  }
+  .cobro-monto { font-size: 2.6rem; font-weight: 800; color: #6B3A4B; line-height: 1.1; margin: 14px 0 4px; }
+  .cobro-monto small { font-size: 1rem; font-weight: 700; color: #8B5A6B; margin-left: 4px; }
+  .cobro-resumen { list-style: none; padding: 0; margin: 18px 0 22px; text-align: left; }
+  .cobro-resumen li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid #EFE1E6; }
+  .cobro-resumen li span { color: #7A646C; }
+  .cobro-resumen li strong { color: #4A2C36; text-align: right; overflow-wrap: anywhere; }
+  .pago-sandbox {
+    background: #fff3cd; color: #7a5b00; border-radius: 10px; padding: 8px 12px;
+    font-size: .85rem; font-weight: 700; margin: 0 0 16px;
+  }
+  .pago-pp-botones { max-width: 420px; margin: 0 auto; min-height: 50px; }
+  .pago-secure { margin-top: 10px; font-size: .84rem; color: #8A747C; }
+  .pago-pp-error {
+    max-width: 420px; margin: 12px auto 0; padding: 10px 14px; border-radius: 10px;
+    background: #fdecee; color: #8a2c2c; font-size: .92rem;
+  }
+  .cobro-estado-ico {
+    width: 64px; height: 64px; border-radius: 50%; margin: 6px auto 12px;
+    display: flex; align-items: center; justify-content: center; font-size: 1.8rem;
+  }
+  .cobro-ok .cobro-estado-ico { background: #e3f4ea; color: #1e7a46; }
+  .cobro-off .cobro-estado-ico { background: #f3eef0; color: #8A747C; }
+  .cobro-ok h2 { color: #1e7a46 !important; }
+  .cobro-estado h2 {
+    font-family: "Playfair Display", "Playfair Display Fallback", serif; font-size: 1.5rem; margin: 0 0 8px;
+  }
+  .cobro-estado p { color: #5A5A5A; line-height: 1.6; margin: 0 0 8px; }
+  .cobro-wa {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 11px 22px;
+    border-radius: 999px; background: #128C7E; color: #fff !important; font-weight: 700; text-decoration: none;
+  }
+  .cobro-wa:hover { background: #075E54; }
+  .cobro-pie { text-align: center; color: #8A747C; font-size: .82rem; margin-top: 18px; }
+  @media (max-width: 575.98px) { .cobro-card { padding: 26px 18px 24px; } .cobro-monto { font-size: 2.2rem; } }
+</style>
+
+{% set wa_url = 'https://wa.me/18297405073' %}
+<section class="cobro-wrap">
+  <div class="cobro-card">
+  {% if not cobro %}
+    <div class="cobro-estado cobro-off">
+      <div class="cobro-estado-ico"><i class="fas fa-unlink" aria-hidden="true"></i></div>
+      <h2>Enlace de pago no encontrado</h2>
+      <p>Revisa que el enlace esté completo o pídenos uno nuevo por WhatsApp.</p>
+      <a class="cobro-wa" href="{{ wa_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp</a>
+    </div>
+  {% else %}
+    <span class="cobro-kicker"><i class="fas fa-lock" aria-hidden="true"></i> Pago seguro</span>
+    <h1>Dra. Shirley Ramírez</h1>
+    <p style="color:#7A646C;margin:0;">Ginecóloga · Santo Domingo</p>
+
+    <div class="cobro-monto">US${{ cobro.monto }}<small>USD</small></div>
+    <ul class="cobro-resumen">
+      <li><span>Concepto</span><strong>{{ cobro.concepto }}</strong></li>
+      <li><span>Paciente</span><strong>{{ cobro.paciente }}</strong></li>
+      <li><span>Referencia</span><strong>{{ cobro.ref }}</strong></li>
+      {% if cobro.nota %}<li><span>Nota</span><strong>{{ cobro.nota }}</strong></li>{% endif %}
+    </ul>
+
+    {% if cobro.estado == 'pagado' %}
+      <div class="cobro-estado cobro-ok">
+        <div class="cobro-estado-ico"><i class="fas fa-check" aria-hidden="true"></i></div>
+        <h2>Este cobro ya fue pagado</h2>
+        <p>Gracias. No necesitas hacer nada más.</p>
+      </div>
+    {% elif cobro.estado == 'pendiente_revision' %}
+      <div class="cobro-estado cobro-off">
+        <div class="cobro-estado-ico"><i class="fas fa-hourglass-half" aria-hidden="true"></i></div>
+        <h2>Pago en revisión</h2>
+        <p>PayPal recibió el pago y lo está revisando. El consultorio te lo confirmará.</p>
+      </div>
+    {% elif cobro.estado == 'anulado' %}
+      <div class="cobro-estado cobro-off">
+        <div class="cobro-estado-ico"><i class="fas fa-ban" aria-hidden="true"></i></div>
+        <h2>Este enlace ya no está activo</h2>
+        <p>Si necesitas pagar, pídenos un enlace nuevo por WhatsApp.</p>
+        <a class="cobro-wa" href="{{ wa_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp</a>
+      </div>
+    {% elif not botones %}
+      <div class="cobro-estado cobro-off">
+        <div class="cobro-estado-ico"><i class="fas fa-tools" aria-hidden="true"></i></div>
+        <h2>Pago en línea no disponible ahora</h2>
+        <p>Escríbenos por WhatsApp y te ayudamos a completar el pago.</p>
+        <a class="cobro-wa" href="{{ wa_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp</a>
+      </div>
+    {% else %}
+      {% if paypal_modo != 'live' %}
+      <div class="pago-sandbox">MODO PRUEBA (sandbox): usa una cuenta de prueba de PayPal. No se cobra dinero real.</div>
+      {% endif %}
+      <div id="ppPagar">
+        <p style="color:#5A5A5A;margin:0 0 14px;">Paga con tu cuenta PayPal o con tarjeta de crédito/débito.</p>
+        <div id="paypal-buttons" class="pago-pp-botones"></div>
+        <div id="ppCargando" class="pago-secure"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Cargando PayPal…</div>
+        <div id="ppError" class="pago-pp-error" role="alert" hidden></div>
+        <p class="pago-secure"><i class="fas fa-lock" aria-hidden="true"></i> El pago se procesa en PayPal; este sitio no recibe datos de tarjetas.</p>
+      </div>
+      <div id="ppListo" class="cobro-estado cobro-ok" hidden>
+        <div class="cobro-estado-ico"><i class="fas fa-check" aria-hidden="true"></i></div>
+        <h2>¡Pago confirmado!</h2>
+        <p>Gracias. Recibimos el pago de la referencia <strong>{{ cobro.ref }}</strong>.</p>
+        <p class="pago-secure" id="ppTransaccion"></p>
+      </div>
+    {% endif %}
+  {% endif %}
+  </div>
+  <p class="cobro-pie">¿Dudas? Escríbenos por <a href="{{ wa_url }}" target="_blank" rel="noopener" style="color:#6B3A4B;">WhatsApp</a> o llama al (829) 740-5073.</p>
+</section>
+
+{% if cobro and cobro.estado == 'pendiente' and botones %}
+{% with pp_client_id=client_id, pp_urls={"orden": url_for("cobro_paypal_orden", token=cobro.token), "capturar": url_for("cobro_paypal_capturar", token=cobro.token)}, pp_ht=False %}{% include "partials/paypal_botones_script.html" %}{% endwith %}
+{% endif %}
+{% endblock %}

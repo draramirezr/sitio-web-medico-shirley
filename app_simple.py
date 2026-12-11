@@ -6559,7 +6559,7 @@ def _pagos_consulta_columnas_paypal(conn):
 def _avisar_pago_confirmado(ref, pago, captura_id, monto, payer_nombre, payer_email, estado='pagado'):
     """Aviso a la doctora: PayPal confirmó el cobro (o lo dejó en revisión)."""
     from markupsafe import escape
-    o = PAGO_CONSULTA_OPCIONES.get(pago.get('tipo')) or {'titulo': pago.get('tipo') or 'Consulta'}
+    o = PAGO_CONSULTA_OPCIONES.get(pago.get('tipo')) or {'titulo': pago.get('titulo') or pago.get('tipo') or 'Consulta'}
     prueba = PAYPAL_MODE != 'live'
     aviso_prueba = ('<p style="margin:0 0 14px;padding:8px 12px;background:#fff3cd;border-radius:8px;color:#7a5b00">'
                     '<strong>PRUEBA (sandbox):</strong> este pago no es dinero real.</p>') if prueba else ''
@@ -6594,38 +6594,28 @@ def _avisar_pago_confirmado(ref, pago, captura_id, monto, payer_nombre, payer_em
                           html_content=html)
 
 
-@app.route('/pagar-consulta/paypal/orden', methods=['POST'])
-@rate_limit(max_requests=10, window=60)
-def pago_paypal_crear_orden():
-    """Crea la orden en PayPal con el monto y la referencia guardados en la sesión (nunca del navegador)."""
-    if not _paypal_botones_activos():
-        return jsonify({'error': 'no_disponible'}), 403
-    pend = session.get('pago_paypal') or {}
-    opcion = pend.get('opcion')
-    if opcion not in PAGO_CONSULTA_OPCIONES or not pend.get('ref'):
-        return jsonify({'error': 'sin_pago'}), 400
-    o = PAGO_CONSULTA_OPCIONES[opcion]
-    ref = pend['ref']
-    paciente = (pend.get('paciente') or '')[:60]
+def _paypal_crear_orden(ref, custom_id, titulo, paciente, monto):
+    """Crea una orden en PayPal (la referencia va como n.º de factura). Devuelve el id de la orden o None."""
+    paciente = (paciente or '')[:60]
     payload = {
         'intent': 'CAPTURE',
         'purchase_units': [{
             'reference_id': ref,
             'invoice_id': ref,
-            'custom_id': str(pend.get('id') or ''),
-            'description': f"{o['titulo']} - Paciente: {paciente}"[:127],
+            'custom_id': str(custom_id or ''),
+            'description': f"{titulo} - Paciente: {paciente}"[:127],
             'soft_descriptor': 'DRA RAMIREZ',
             'amount': {
                 'currency_code': 'USD',
-                'value': o['monto'],
-                'breakdown': {'item_total': {'currency_code': 'USD', 'value': o['monto']}},
+                'value': monto,
+                'breakdown': {'item_total': {'currency_code': 'USD', 'value': monto}},
             },
             'items': [{
-                'name': f"{o['titulo']} ({ref})"[:127],
+                'name': f"{titulo} ({ref})"[:127],
                 'sku': ref,
                 'quantity': '1',
                 'category': 'DIGITAL_GOODS',
-                'unit_amount': {'currency_code': 'USD', 'value': o['monto']},
+                'unit_amount': {'currency_code': 'USD', 'value': monto},
             }],
         }],
         # application_context (y no payment_source.paypal) para que funcione igual con el botón de tarjeta
@@ -6639,10 +6629,67 @@ def pago_paypal_crear_orden():
         status, data = _paypal_api('POST', '/v2/checkout/orders', payload)
     except Exception as e:
         print(f"⚠️ PayPal crear orden {ref}: {type(e).__name__}: {e}")
-        return jsonify({'error': 'paypal'}), 502
+        return None
     if status not in (200, 201) or not data.get('id'):
         print(f"⚠️ PayPal crear orden {ref}: HTTP {status} {str(data)[:400]}")
+        return None
+    return data['id']
+
+
+def _paypal_capturar_orden(order_id, ref, monto_esperado):
+    """Captura una orden aprobada. Devuelve un dict con 'error' o con el resultado del cobro."""
+    try:
+        status, data = _paypal_api('POST', f'/v2/checkout/orders/{order_id}/capture', {},
+                                   request_id=f'cap-{order_id}')
+    except Exception as e:
+        print(f"⚠️ PayPal capturar {ref}: {type(e).__name__}: {e}")
+        return {'error': 'paypal'}
+    detalle = ((data.get('details') or [{}])[0] or {}).get('issue') if isinstance(data, dict) else None
+    if detalle == 'INSTRUMENT_DECLINED':
+        return {'error': 'rechazado'}   # el comprador puede intentar con otro método
+    if status not in (200, 201):
+        print(f"⚠️ PayPal capturar {ref}: HTTP {status} {str(data)[:400]}")
+        return {'error': 'paypal'}
+    try:
+        captura = data['purchase_units'][0]['payments']['captures'][0]
+    except (KeyError, IndexError, TypeError):
+        captura = {}
+    estado_captura = (captura.get('status') or '').upper()
+    monto = (captura.get('amount') or {}).get('value') or ''
+    payer = data.get('payer') or {}
+    nombre = payer.get('name') or {}
+    if estado_captura == 'COMPLETED' and monto == monto_esperado:
+        estado = 'pagado'
+    elif estado_captura in ('COMPLETED', 'PENDING'):
+        estado = 'pendiente_revision'   # monto distinto o PayPal lo dejó en revisión
+    else:
+        print(f"⚠️ PayPal capturar {ref}: estado {estado_captura}")
+        return {'error': 'no_completado'}
+    return {
+        'estado': estado,
+        'capture_id': captura.get('id') or '',
+        'monto': monto,
+        'payer_nombre': ' '.join(x for x in [nombre.get('given_name'), nombre.get('surname')] if x),
+        'payer_email': payer.get('email_address') or '',
+    }
+
+
+@app.route('/pagar-consulta/paypal/orden', methods=['POST'])
+@rate_limit(max_requests=10, window=60)
+def pago_paypal_crear_orden():
+    """Crea la orden en PayPal con el monto y la referencia guardados en la sesión (nunca del navegador)."""
+    if not _paypal_botones_activos():
+        return jsonify({'error': 'no_disponible'}), 403
+    pend = session.get('pago_paypal') or {}
+    opcion = pend.get('opcion')
+    if opcion not in PAGO_CONSULTA_OPCIONES or not pend.get('ref'):
+        return jsonify({'error': 'sin_pago'}), 400
+    o = PAGO_CONSULTA_OPCIONES[opcion]
+    ref = pend['ref']
+    order_id = _paypal_crear_orden(ref, pend.get('id'), o['titulo'], pend.get('paciente'), o['monto'])
+    if not order_id:
         return jsonify({'error': 'paypal'}), 502
+    data = {'id': order_id}
     pend['order_id'] = data['id']
     session['pago_paypal'] = pend
     if pend.get('id'):
@@ -6671,39 +6718,13 @@ def pago_paypal_capturar():
     if not order_id or order_id != pend.get('order_id'):
         return jsonify({'error': 'orden_invalida'}), 400
     ref = pend.get('ref') or ''
-    try:
-        status, data = _paypal_api('POST', f'/v2/checkout/orders/{order_id}/capture', {},
-                                   request_id=f'cap-{order_id}')
-    except Exception as e:
-        print(f"⚠️ PayPal capturar {ref}: {type(e).__name__}: {e}")
-        return jsonify({'error': 'paypal'}), 502
-
-    detalle = ((data.get('details') or [{}])[0] or {}).get('issue') if isinstance(data, dict) else None
-    if detalle == 'INSTRUMENT_DECLINED':
-        # La tarjeta o el método fue rechazado: el comprador puede intentar con otro
-        return jsonify({'error': 'rechazado', 'reintentar': True}), 422
-    if status not in (200, 201):
-        print(f"⚠️ PayPal capturar {ref}: HTTP {status} {str(data)[:400]}")
-        return jsonify({'error': 'paypal'}), 502
-
-    try:
-        captura = data['purchase_units'][0]['payments']['captures'][0]
-    except (KeyError, IndexError, TypeError):
-        captura = {}
-    estado_captura = (captura.get('status') or '').upper()
-    monto = (captura.get('amount') or {}).get('value') or ''
     esperado = (PAGO_CONSULTA_OPCIONES.get(pend.get('opcion')) or {}).get('monto')
-    payer = data.get('payer') or {}
-    payer_nombre = ' '.join(x for x in [(payer.get('name') or {}).get('given_name'),
-                                        (payer.get('name') or {}).get('surname')] if x)
-    payer_email = payer.get('email_address') or ''
-
-    if estado_captura == 'COMPLETED' and monto == esperado:
-        nuevo_estado = 'pagado'
-    elif estado_captura in ('COMPLETED', 'PENDING'):
-        nuevo_estado = 'pendiente_revision'   # monto distinto o PayPal lo dejó en revisión
-    else:
-        nuevo_estado = 'fallido'
+    res = _paypal_capturar_orden(order_id, ref, esperado)
+    if res.get('error') == 'rechazado':
+        return jsonify({'error': 'rechazado', 'reintentar': True}), 422
+    if res.get('error'):
+        return jsonify({'error': res['error']}), 502 if res['error'] == 'paypal' else 422
+    nuevo_estado = res['estado']
 
     pago = {'tipo': pend.get('opcion'), 'paciente': pend.get('paciente'), 'telefono': pend.get('telefono'),
             'pagador_telefono': pend.get('pagador_telefono')}
@@ -6716,24 +6737,281 @@ def pago_paypal_capturar():
                                 SET estado = %s, paypal_capture_id = %s, paypal_email = %s, paypal_nombre = %s,
                                     paypal_modo = %s, pagado_at = CASE WHEN %s = 'pagado' THEN NOW() ELSE pagado_at END
                                 WHERE id = %s''',
-                             (nuevo_estado, captura.get('id'), payer_email[:120] or None, payer_nombre[:120] or None,
-                              PAYPAL_MODE, nuevo_estado, pend['id']))
+                             (nuevo_estado, res['capture_id'], res['payer_email'][:120] or None,
+                              res['payer_nombre'][:120] or None, PAYPAL_MODE, nuevo_estado, pend['id']))
                 conn.commit()
             finally:
                 conn.close()
         except Exception as e:
             print(f"⚠️ PayPal {ref}: pago capturado pero no se guardó en la base de datos: {e}")
 
-    if nuevo_estado in ('pagado', 'pendiente_revision'):
+    try:
+        _avisar_pago_confirmado(ref, pago, res['capture_id'], res['monto'], res['payer_nombre'],
+                                res['payer_email'], estado=nuevo_estado)
+    except Exception as e:
+        print(f"⚠️ PayPal {ref}: no se pudo enviar el aviso de pago confirmado: {e}")
+    session.pop('pago_paypal', None)
+    return jsonify({'ok': True, 'estado': nuevo_estado, 'ref': ref, 'transaccion': res['capture_id']})
+
+
+# ---------- Cobros personalizados (monto libre, creados desde el panel) ----------
+# El panel crea un cobro (concepto + monto + paciente) y genera un enlace único /pagar/<token>
+# para enviarlo por WhatsApp. Se paga con los mismos botones de PayPal; la referencia CP-XXXXX
+# viaja como n.º de factura y al capturar llega el correo "✅ Pago confirmado".
+
+_COBROS_TABLA_OK = False
+_RE_TOKEN_COBRO = re.compile(r'^[A-Za-z0-9_-]{16,40}$')
+COBRO_MONTO_MIN = 1
+COBRO_MONTO_MAX = 10000
+COBRO_ESTADOS = {
+    'pendiente': 'Pendiente de pago',
+    'pagado': 'Pagado',
+    'pendiente_revision': 'En revisión (PayPal)',
+    'anulado': 'Anulado',
+}
+
+
+def _cobros_tabla(conn):
+    global _COBROS_TABLA_OK
+    if _COBROS_TABLA_OK:
+        return
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS cobros_personalizados (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            token VARCHAR(40) NOT NULL,
+            concepto VARCHAR(120) NOT NULL,
+            monto_usd DECIMAL(10,2) NOT NULL,
+            paciente VARCHAR(80) NOT NULL,
+            telefono VARCHAR(25) NULL,
+            nota VARCHAR(255) NULL,
+            estado VARCHAR(30) NOT NULL DEFAULT 'pendiente',
+            creado_por VARCHAR(120) NULL,
+            paypal_order_id VARCHAR(40) NULL,
+            paypal_capture_id VARCHAR(40) NULL,
+            paypal_email VARCHAR(120) NULL,
+            paypal_nombre VARCHAR(120) NULL,
+            paypal_modo VARCHAR(10) NULL,
+            pagado_at TIMESTAMP NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_cobros_token (token),
+            INDEX idx_cobros_fecha (created_at)
+        )
+    ''')
+    conn.commit()
+    _COBROS_TABLA_OK = True
+
+
+def _ref_cobro(cobro_id):
+    return f'CP-{int(cobro_id):05d}'
+
+
+def _monto_cobro_str(valor):
+    """'75' / '75.5' / Decimal('75.50') -> '75.50' (formato que exige PayPal)."""
+    from decimal import Decimal
+    return f'{Decimal(str(valor)):.2f}'
+
+
+def _parse_monto_cobro(texto):
+    """Lee el monto escrito en el panel. Devuelve '75.00' o None si no es válido."""
+    from decimal import Decimal, InvalidOperation
+    limpio = (texto or '').replace('US$', '').replace('$', '').replace('USD', '').replace(' ', '').strip()
+    if limpio.count(',') == 1 and '.' not in limpio:
+        limpio = limpio.replace(',', '.')        # 75,50 -> 75.50
+    else:
+        limpio = limpio.replace(',', '')         # 1,250.00 -> 1250.00
+    try:
+        valor = Decimal(limpio)
+    except (InvalidOperation, ValueError):
+        return None
+    if not valor.is_finite() or valor != valor.quantize(Decimal('0.01')):
+        return None
+    if not COBRO_MONTO_MIN <= valor <= COBRO_MONTO_MAX:
+        return None
+    return f'{valor:.2f}'
+
+
+def _cobro_por_token(conn, token):
+    if not _RE_TOKEN_COBRO.match(token or ''):
+        return None
+    return conn.execute('SELECT * FROM cobros_personalizados WHERE token = %s', (token,)).fetchone()
+
+
+def _link_cobro(token):
+    if PRODUCTION:
+        return url_for('cobro_pagar', token=token, _external=True, _scheme='https')
+    return url_for('cobro_pagar', token=token, _external=True)
+
+
+@app.route('/admin/cobros', methods=['GET', 'POST'])
+@login_required
+def admin_cobros():
+    """Crear cobros con monto libre y ver su estado."""
+    conn = get_db_connection()
+    try:
+        _cobros_tabla(conn)
+        errores, datos = {}, {}
+        if request.method == 'POST':
+            f = request.form
+            datos = {
+                'concepto': ' '.join((f.get('concepto') or '').split())[:120],
+                'monto': (f.get('monto') or '').strip()[:20],
+                'paciente': ' '.join((f.get('paciente') or '').split())[:80],
+                'telefono': (f.get('telefono') or '').strip()[:25],
+                'nota': ' '.join((f.get('nota') or '').split())[:255],
+            }
+            monto = _parse_monto_cobro(datos['monto'])
+            if len(datos['concepto']) < 3:
+                errores['concepto'] = 'Escribe el concepto (por ejemplo: Colposcopia).'
+            if not monto:
+                errores['monto'] = f'Escribe un monto válido entre US${COBRO_MONTO_MIN} y US${COBRO_MONTO_MAX:,} (ej.: 75 o 75.50).'
+            if len(datos['paciente']) < 3:
+                errores['paciente'] = 'Escribe el nombre del paciente.'
+            telefono = ''
+            if datos['telefono']:
+                telefono = _telefono_rd(datos['telefono'])
+                if not telefono:
+                    errores['telefono'] = 'Teléfono de RD no válido (809, 829 u 849 + 7 dígitos). Puedes dejarlo vacío.'
+            if not errores:
+                token = secrets.token_urlsafe(16)
+                cur = conn.execute(
+                    '''INSERT INTO cobros_personalizados (token, concepto, monto_usd, paciente, telefono, nota, creado_por)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s)''',
+                    (token, datos['concepto'], monto, datos['paciente'], telefono or None,
+                     datos['nota'] or None, (getattr(current_user, 'email', '') or '')[:120] or None),
+                )
+                conn.commit()
+                nuevo_id = cur.lastrowid
+                flash(f'Cobro {_ref_cobro(nuevo_id)} creado. Copia el enlace o envíalo por WhatsApp.', 'success')
+                return redirect(url_for('admin_cobros', nuevo=nuevo_id))
+
+        filtro = (request.args.get('estado') or 'todos').strip().lower()
+        if filtro not in ('todos', *COBRO_ESTADOS.keys()):
+            filtro = 'todos'
+        filas = conn.execute('SELECT * FROM cobros_personalizados ORDER BY created_at DESC LIMIT 200').fetchall() or []
+    finally:
+        conn.close()
+
+    cobros = []
+    for c in filas:
+        c = dict(c)
+        c['ref'] = _ref_cobro(c['id'])
+        c['monto'] = _monto_cobro_str(c['monto_usd'])
+        c['link'] = _link_cobro(c['token'])
+        c['estado_label'] = COBRO_ESTADOS.get(c.get('estado'), c.get('estado'))
+        cobros.append(c)
+    conteos = {k: sum(1 for c in cobros if c['estado'] == k) for k in COBRO_ESTADOS}
+    try:
+        nuevo = int(request.args.get('nuevo') or 0)
+    except ValueError:
+        nuevo = 0
+    return render_template('admin_cobros.html', cobros=cobros, conteos=conteos, filtro=filtro,
+                           estados=COBRO_ESTADOS, errores=errores, datos=datos, nuevo=nuevo,
+                           paypal_modo=PAYPAL_MODE, paypal_ok=PAYPAL_API_OK,
+                           monto_max=COBRO_MONTO_MAX), (400 if errores else 200)
+
+
+@app.route('/admin/cobros/<int:cobro_id>/anular', methods=['POST'])
+@login_required
+def admin_cobro_anular(cobro_id):
+    """Anula un cobro que todavía no se ha pagado (el enlace deja de aceptar pagos)."""
+    conn = get_db_connection()
+    try:
+        _cobros_tabla(conn)
+        cur = conn.execute("UPDATE cobros_personalizados SET estado = 'anulado' WHERE id = %s AND estado = 'pendiente'",
+                           (cobro_id,))
+        conn.commit()
+        if getattr(cur, 'rowcount', 0):
+            flash(f'Cobro {_ref_cobro(cobro_id)} anulado. El enlace ya no acepta pagos.', 'success')
+        else:
+            flash('Ese cobro no se puede anular (ya fue pagado o anulado).', 'warning')
+    finally:
+        conn.close()
+    return redirect(url_for('admin_cobros'))
+
+
+@app.route('/pagar/<token>')
+@rate_limit(max_requests=30, window=60)
+def cobro_pagar(token):
+    """Página pública de un cobro personalizado (el enlace que se envía por WhatsApp)."""
+    conn = get_db_connection()
+    try:
+        _cobros_tabla(conn)
+        c = _cobro_por_token(conn, token)
+    finally:
+        conn.close()
+    if not c:
+        return render_template('cobro_pagar.html', cobro=None), 404
+    cobro = dict(c)
+    cobro['ref'] = _ref_cobro(cobro['id'])
+    cobro['monto'] = _monto_cobro_str(cobro['monto_usd'])
+    botones = _paypal_botones_activos()
+    return render_template('cobro_pagar.html', cobro=cobro, botones=botones,
+                           client_id=PAYPAL_CLIENT_ID if botones else '', paypal_modo=PAYPAL_MODE)
+
+
+@app.route('/pagar/<token>/orden', methods=['POST'])
+@rate_limit(max_requests=10, window=60)
+def cobro_paypal_orden(token):
+    if not _paypal_botones_activos():
+        return jsonify({'error': 'no_disponible'}), 403
+    conn = get_db_connection()
+    try:
+        _cobros_tabla(conn)
+        c = _cobro_por_token(conn, token)
+        if not c or c.get('estado') != 'pendiente':
+            return jsonify({'error': 'no_pendiente'}), 409
+        ref = _ref_cobro(c['id'])
+        order_id = _paypal_crear_orden(ref, c['id'], c['concepto'], c['paciente'], _monto_cobro_str(c['monto_usd']))
+        if not order_id:
+            return jsonify({'error': 'paypal'}), 502
+        conn.execute('UPDATE cobros_personalizados SET paypal_order_id = %s, paypal_modo = %s WHERE id = %s',
+                     (order_id, PAYPAL_MODE, c['id']))
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({'id': order_id})
+
+
+@app.route('/pagar/<token>/capturar', methods=['POST'])
+@rate_limit(max_requests=10, window=60)
+def cobro_paypal_capturar(token):
+    if not _paypal_botones_activos():
+        return jsonify({'error': 'no_disponible'}), 403
+    order_id = ((request.get_json(silent=True) or {}).get('orderID') or '').strip()
+    conn = get_db_connection()
+    try:
+        _cobros_tabla(conn)
+        c = _cobro_por_token(conn, token)
+        # Solo se captura la última orden creada para este cobro (no se puede usar una orden ajena)
+        if not c or c.get('estado') != 'pendiente' or not order_id or order_id != c.get('paypal_order_id'):
+            return jsonify({'error': 'orden_invalida'}), 400
+        ref = _ref_cobro(c['id'])
+        monto = _monto_cobro_str(c['monto_usd'])
+        res = _paypal_capturar_orden(order_id, ref, monto)
+        if res.get('error') == 'rechazado':
+            return jsonify({'error': 'rechazado', 'reintentar': True}), 422
+        if res.get('error'):
+            return jsonify({'error': res['error']}), 502 if res['error'] == 'paypal' else 422
         try:
-            _avisar_pago_confirmado(ref, pago, captura.get('id') or '', monto, payer_nombre, payer_email,
-                                    estado=nuevo_estado)
+            conn.execute('''UPDATE cobros_personalizados
+                            SET estado = %s, paypal_capture_id = %s, paypal_email = %s, paypal_nombre = %s,
+                                paypal_modo = %s, pagado_at = CASE WHEN %s = 'pagado' THEN NOW() ELSE pagado_at END
+                            WHERE id = %s''',
+                         (res['estado'], res['capture_id'], res['payer_email'][:120] or None,
+                          res['payer_nombre'][:120] or None, PAYPAL_MODE, res['estado'], c['id']))
+            conn.commit()
         except Exception as e:
-            print(f"⚠️ PayPal {ref}: no se pudo enviar el aviso de pago confirmado: {e}")
-        session.pop('pago_paypal', None)
-        return jsonify({'ok': True, 'estado': nuevo_estado, 'ref': ref, 'transaccion': captura.get('id')})
-    print(f"⚠️ PayPal capturar {ref}: estado {estado_captura}")
-    return jsonify({'error': 'no_completado'}), 422
+            print(f"⚠️ Cobro {ref}: pago capturado pero no se guardó en la base de datos: {e}")
+    finally:
+        conn.close()
+    try:
+        _avisar_pago_confirmado(ref, {'titulo': c['concepto'], 'paciente': c['paciente'],
+                                      'telefono': c.get('telefono') or 'No indicado'},
+                                res['capture_id'], res['monto'], res['payer_nombre'], res['payer_email'],
+                                estado=res['estado'])
+    except Exception as e:
+        print(f"⚠️ Cobro {ref}: no se pudo enviar el aviso de pago confirmado: {e}")
+    return jsonify({'ok': True, 'estado': res['estado'], 'ref': ref, 'transaccion': res['capture_id']})
 
 
 # Mensajes de error del formulario de pago (español / kreyòl)
