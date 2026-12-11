@@ -536,7 +536,7 @@
     /* ===== Sección: pagar la consulta desde el extranjero ===== */
     .home-abroad { padding: 0 0 80px; background: #fff; }
     .home-abroad-card {
-        display: grid; grid-template-columns: 1.35fr 1fr; gap: 40px; align-items: center;
+        display: grid; grid-template-columns: 1fr; gap: 0; align-items: center;
         padding: 48px 52px; border-radius: 28px;
         background: linear-gradient(135deg, #8B5A6B 0%, #6B3A4B 100%);
         color: #fff; box-shadow: 0 22px 48px rgba(107, 58, 75, 0.22);
@@ -562,21 +562,12 @@
     .home-abroad-btn:hover { transform: translateY(-2px); color: #6B3A4B !important; text-decoration: none; }
     .home-abroad-ht { color: rgba(255, 255, 255, 0.9) !important; font-size: 0.92rem; text-decoration: underline; text-underline-offset: 3px; }
     .home-abroad-ht:hover { color: #fff !important; }
-    .home-abroad-prices { display: grid; gap: 14px; }
-    .home-abroad-price {
-        background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.24);
-        border-radius: 18px; padding: 18px 22px;
-    }
-    .home-abroad-price b { display: block; font-size: 2rem; line-height: 1.1; color: #fff; }
-    .home-abroad-price span { color: rgba(255, 255, 255, 0.82); font-size: 0.95rem; }
-    .home-abroad-note { color: rgba(255, 255, 255, 0.72) !important; font-size: 0.85rem; margin: 2px 4px 0; }
+    .home-abroad-card { text-align: center; }
+    .home-abroad-title, .home-abroad-text { max-width: 760px; margin-left: auto; margin-right: auto; }
+    .home-abroad-actions { justify-content: center; }
+    .home-abroad-note { color: rgba(255, 255, 255, 0.72) !important; font-size: 0.85rem; margin: 18px 0 0; }
     @media (max-width: 991.98px) {
-        .home-abroad-card { grid-template-columns: 1fr; padding: 36px 26px; gap: 26px; }
-        .home-abroad-prices { grid-template-columns: 1fr 1fr; }
-        .home-abroad-note { grid-column: 1 / -1; }
-    }
-    @media (max-width: 420px) {
-        .home-abroad-prices { grid-template-columns: 1fr; }
+        .home-abroad-card { padding: 36px 26px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1855,10 +1846,6 @@
                     </a>
                     <a class="home-abroad-ht" href="{{ url_for('pagar_consulta_ht') }}" lang="ht">Peye an kreyòl</a>
                 </div>
-            </div>
-            <div class="home-abroad-prices">
-                <div class="home-abroad-price"><b>US$35</b><span>Consulta con seguro médico (ARS)</span></div>
-                <div class="home-abroad-price"><b>US$45</b><span>Consulta sin seguro médico</span></div>
                 <p class="home-abroad-note">Pago seguro con PayPal o tarjeta de crédito/débito.</p>
             </div>
         </div>
