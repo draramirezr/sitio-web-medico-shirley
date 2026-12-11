@@ -352,6 +352,7 @@
         }
         .navbar {
             position: relative;
+            z-index: 1020; /* encima del contenido de la página para que el menú de idiomas no quede tapado */
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -1940,6 +1941,11 @@
         .lang-switch-menu .dropdown-item { border-radius: 8px; font-weight: 600; color: #4A2C36 !important; padding: 8px 12px; }
         .lang-switch-menu .dropdown-item:hover { background: #F6E8EC; }
         .lang-switch-menu .dropdown-item.active { background: #6B3A4B; color: #fff !important; }
+        /* Pantallas anchas: el selector va solo, pegado al borde derecho de la barra
+           (en pantallas más estrechas no cabe fuera del menú y se queda junto a "Solicitar cita") */
+        @media (min-width: 1500px) {
+            .lang-switch { position: absolute; right: 32px; top: 50%; transform: translateY(-50%); margin: 0 !important; }
+        }
         @media (max-width: 991.98px) {
             .lang-switch { margin-right: 8px; }
             .lang-switch-btn { padding: 6px 10px; }
