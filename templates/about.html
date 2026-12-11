@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Dra. Shirley Ramírez — Ginecóloga obstetra | SDE{% endblock %}
+{% block title %}{{ _('Dra. Shirley Ramírez — Ginecóloga obstetra | SDE') }}{% endblock %}
 
-{% block description %}Trayectoria, formación y enfoque de consulta en Santo Domingo Este. Ginecología, obstetricia y salud femenina. Conoce a tu médica antes de agendar.{% endblock %}
+{% block description %}{{ _('Trayectoria, formación y enfoque de consulta en Santo Domingo Este. Ginecología, obstetricia y salud femenina. Conoce a tu médica antes de agendar.') }}{% endblock %}
 
-{% block og_title %}Dra. Shirley Ramírez — Ginecóloga obstetra | SDE{% endblock %}
-{% block og_description %}Trayectoria y enfoque de consulta en Santo Domingo Este. Ginecología, obstetricia y salud femenina.{% endblock %}
+{% block og_title %}{{ _('Dra. Shirley Ramírez — Ginecóloga obstetra | SDE') }}{% endblock %}
+{% block og_description %}{{ _('Trayectoria y enfoque de consulta en Santo Domingo Este. Ginecología, obstetricia y salud femenina.') }}{% endblock %}
 
 {% block content %}
 <style>
@@ -381,25 +381,24 @@
                     <picture>
                         <source srcset="{{ url_for('static', filename='images/dra-shirley-sobre-mi.webp') }}?v=2" type="image/webp">
                         <img src="{{ url_for('static', filename='images/dra-shirley-sobre-mi.jpg') }}?v=2"
-                             alt="Dra. Shirley Ramírez, ginecóloga obstetra"
+                             alt="{{ _('Dra. Shirley Ramírez, ginecóloga obstetra') }}"
                              width="960"
                              height="1280"
                              loading="eager"
                              decoding="async">
                     </picture>
                 </div>
-                    <div class="about-image-badge">Ginecóloga-Obstetra</div>
+                    <div class="about-image-badge">{{ _('Ginecóloga-Obstetra') }}</div>
                 </div>
         </div>
         <div class="col-lg-7">
-                <div class="about-kicker">Conóceme</div>
-                <h1 class="about-title">Dra. Shirley Ramírez</h1>
+                <div class="about-kicker">{{ _('Conóceme') }}</div>
+                <h1 class="about-title">{{ 'Dr.' if ui_lang == 'en' else 'Dra.' }} Shirley Ramírez</h1>
                 <p class="about-lead mb-3">
-                    Médica egresada Cum Laude de la UASD y especialista en Obstetricia y Ginecología formada en la Maternidad Nuestra Señora de la Altagracia.
-                    Acompaño a mujeres en Santo Domingo Este desde su chequeo anual hasta el embarazo.
+                    {{ _('Médica egresada Cum Laude de la UASD y especialista en Obstetricia y Ginecología formada en la Maternidad Nuestra Señora de la Altagracia. Acompaño a mujeres en Santo Domingo Este desde su chequeo anual hasta el embarazo.') }}
                 </p>
                 <p class="about-lead mb-4">
-                    Si es tu primera vez conmigo, ven con tus preguntas. Aquí hay tiempo para todas.
+                    {{ _('Si es tu primera vez conmigo, ven con tus preguntas. Aquí hay tiempo para todas.') }}
                 </p>
                 {# botón removido por solicitud #}
             </div>
@@ -410,14 +409,14 @@
 <section class="about-section" id="about-formation">
     <div class="container">
         <div class="tray-head">
-            <span class="about-eyebrow">Trayectoria</span>
-            <h2 class="phil-title">Formación y experiencia</h2>
-            <p>Una preparación sólida para cuidar de ti en cada etapa de tu vida.</p>
+            <span class="about-eyebrow">{{ _('Trayectoria') }}</span>
+            <h2 class="phil-title">{{ _('Formación y experiencia') }}</h2>
+            <p>{{ _('Una preparación sólida para cuidar de ti en cada etapa de tu vida.') }}</p>
         </div>
         <ol class="tray-timeline">
                     <li class="tray-item">
                         <span class="tray-year">2005 – 2011</span>
-                        <h3>Doctora en Medicina</h3>
+                        <h3>{{ _('Doctora en Medicina') }}</h3>
                         <p class="tray-inst">Universidad Autónoma de Santo Domingo (UASD)</p>
                         <span class="tray-honor">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
@@ -426,27 +425,27 @@
                     </li>
                     <li class="tray-item">
                         <span class="tray-year">2013 – 2017</span>
-                        <h3>Especialidad en Obstetricia y Ginecología</h3>
+                        <h3>{{ _('Especialidad en Obstetricia y Ginecología') }}</h3>
                         <p class="tray-inst">Hospital Universitario Maternidad Nuestra Señora de la Altagracia</p>
                     </li>
                     <li class="tray-item">
                         <span class="tray-year">2021</span>
-                        <h3>Diplomado Superior en Ginecología Regenerativa, Funcional y Estética</h3>
+                        <h3>{{ _('Diplomado Superior en Ginecología Regenerativa, Funcional y Estética') }}</h3>
                         <p class="tray-inst">Universidad Nororiental Privada Gran Mariscal de Ayacucho</p>
                     </li>
                 </ol>
 
-        <h3 class="tray-members-title">Miembro de</h3>
+        <h3 class="tray-members-title">{{ _('Miembro de') }}</h3>
         <div class="row g-4 justify-content-center">
             <div class="col-md-4">
                 <div class="tray-member">
-                    <div class="tray-logo"><img src="{{ url_for('static', filename='images/logo-cmd.webp') }}?v=1" alt="Logo del Colegio Médico Dominicano (CMD)" width="111" height="110" loading="lazy" decoding="async"></div>
+                    <div class="tray-logo"><img src="{{ url_for('static', filename='images/logo-cmd.webp') }}?v=1" alt="{{ _('Logo del Colegio Médico Dominicano (CMD)') }}" width="111" height="110" loading="lazy" decoding="async"></div>
                     <p>Colegio Médico Dominicano</p>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="tray-member">
-                    <div class="tray-logo"><img src="{{ url_for('static', filename='images/logo-sodogo.webp') }}?v=1" alt="Logo de la Sociedad Dominicana de Obstetricia y Ginecología (SODOGO)" width="538" height="198" loading="lazy" decoding="async"></div>
+                    <div class="tray-logo"><img src="{{ url_for('static', filename='images/logo-sodogo.webp') }}?v=1" alt="{{ _('Logo de la Sociedad Dominicana de Obstetricia y Ginecología (SODOGO)') }}" width="538" height="198" loading="lazy" decoding="async"></div>
                     <p>Sociedad Dominicana de Obstetricia y Ginecología</p>
                 </div>
             </div>
@@ -458,14 +457,14 @@
     <div class="container">
         <div class="row g-5 align-items-center">
             <div class="col-lg-5">
-                <span class="about-eyebrow">Mi forma de trabajar</span>
-                <h2 class="phil-title">Así será tu consulta conmigo</h2>
+                <span class="about-eyebrow">{{ _('Mi forma de trabajar') }}</span>
+                <h2 class="phil-title">{{ _('Así será tu consulta conmigo') }}</h2>
                 <blockquote class="phil-quote">
-                    <p>Quiero que salgas de la consulta entendiendo lo que pasa en tu cuerpo y tranquila con cada decisión que tomemos juntas.</p>
-                    <footer>Dra. Shirley Ramírez</footer>
+                    <p>{{ _('Quiero que salgas de la consulta entendiendo lo que pasa en tu cuerpo y tranquila con cada decisión que tomemos juntas.') }}</p>
+                    <footer>{{ 'Dr.' if ui_lang == 'en' else 'Dra.' }} Shirley Ramírez</footer>
                 </blockquote>
                 <a class="phil-btn" href="{{ url_for('request_appointment') }}">
-                    Agendar mi cita
+                    {{ _('Agendar mi cita') }}
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                 </a>
             </div>
@@ -474,29 +473,29 @@
                     <li class="phil-step">
                         <span class="phil-num" aria-hidden="true">01</span>
                         <div>
-                            <h3>Te escucho sin prisa</h3>
-                            <p>Antes de examinarte conversamos. Quiero conocer tu historia, tus síntomas y lo que te preocupa.</p>
+                            <h3>{{ _('Te escucho sin prisa') }}</h3>
+                            <p>{{ _('Antes de examinarte conversamos. Quiero conocer tu historia, tus síntomas y lo que te preocupa.') }}</p>
                         </div>
                     </li>
                     <li class="phil-step">
                         <span class="phil-num" aria-hidden="true">02</span>
                         <div>
-                            <h3>Te examino con respeto</h3>
-                            <p>Te explico cada paso del examen y cuido tu privacidad y tu comodidad en todo momento.</p>
+                            <h3>{{ _('Te examino con respeto') }}</h3>
+                            <p>{{ _('Te explico cada paso del examen y cuido tu privacidad y tu comodidad en todo momento.') }}</p>
                         </div>
                     </li>
                     <li class="phil-step">
                         <span class="phil-num" aria-hidden="true">03</span>
                         <div>
-                            <h3>Te explico con claridad</h3>
-                            <p>Tu diagnóstico y tus opciones en palabras sencillas, para que decidas con seguridad.</p>
+                            <h3>{{ _('Te explico con claridad') }}</h3>
+                            <p>{{ _('Tu diagnóstico y tus opciones en palabras sencillas, para que decidas con seguridad.') }}</p>
                         </div>
                     </li>
                     <li class="phil-step">
                         <span class="phil-num" aria-hidden="true">04</span>
                         <div>
-                            <h3>Te acompaño en cada etapa</h3>
-                            <p>Desde tu chequeo anual hasta tu embarazo, damos seguimiento a tus resultados y a tu evolución.</p>
+                            <h3>{{ _('Te acompaño en cada etapa') }}</h3>
+                            <p>{{ _('Desde tu chequeo anual hasta tu embarazo, damos seguimiento a tus resultados y a tu evolución.') }}</p>
                         </div>
                     </li>
                 </ol>

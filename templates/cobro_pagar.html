@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}{% if cobro %}Pago {{ cobro.ref }} | Dra. Shirley Ramírez{% else %}Enlace de pago no encontrado | Dra. Shirley Ramírez{% endif %}{% endblock %}
-{% block description %}Pago seguro con PayPal o tarjeta para la Dra. Shirley Ramírez, ginecóloga en Santo Domingo.{% endblock %}
+{% block title %}{% if cobro %}{{ _('Pago {ref}', ref=cobro.ref) }} | Dra. Shirley Ramírez{% else %}{{ _('Enlace de pago no encontrado') }} | Dra. Shirley Ramírez{% endif %}{% endblock %}
+{% block description %}{{ _('Pago seguro con PayPal o tarjeta para la Dra. Shirley Ramírez, ginecóloga en Santo Domingo.') }}{% endblock %}
 {% block robots %}noindex, nofollow{% endblock %}
 
 {% block content %}
@@ -61,73 +61,73 @@
   {% if not cobro %}
     <div class="cobro-estado cobro-off">
       <div class="cobro-estado-ico"><i class="fas fa-unlink" aria-hidden="true"></i></div>
-      <h2>Enlace de pago no encontrado</h2>
-      <p>Revisa que el enlace esté completo o pídenos uno nuevo por WhatsApp.</p>
-      <a class="cobro-wa" href="{{ wa_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp</a>
+      <h2>{{ _('Enlace de pago no encontrado') }}</h2>
+      <p>{{ _('Revisa que el enlace esté completo o pídenos uno nuevo por WhatsApp.') }}</p>
+      <a class="cobro-wa" href="{{ wa_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> {{ _('Escribir por WhatsApp') }}</a>
     </div>
   {% else %}
-    <span class="cobro-kicker"><i class="fas fa-lock" aria-hidden="true"></i> Pago seguro</span>
-    <h1>Dra. Shirley Ramírez</h1>
-    <p style="color:#7A646C;margin:0;">Ginecóloga · Santo Domingo</p>
+    <span class="cobro-kicker"><i class="fas fa-lock" aria-hidden="true"></i> {{ _('Pago seguro') }}</span>
+    <h1>{{ 'Dr.' if ui_lang == 'en' else 'Dra.' }} Shirley Ramírez</h1>
+    <p style="color:#7A646C;margin:0;">{{ _('Ginecóloga · Santo Domingo') }}</p>
 
     <div class="cobro-monto">US${{ cobro.monto }}<small>USD</small></div>
     <ul class="cobro-resumen">
-      <li><span>Concepto</span><strong>{{ cobro.concepto }}</strong></li>
-      <li><span>Paciente</span><strong>{{ cobro.paciente }}</strong></li>
-      <li><span>Referencia</span><strong>{{ cobro.ref }}</strong></li>
-      {% if cobro.nota %}<li><span>Nota</span><strong>{{ cobro.nota }}</strong></li>{% endif %}
+      <li><span>{{ _('Concepto') }}</span><strong>{{ cobro.concepto }}</strong></li>
+      <li><span>{{ _('Paciente') }}</span><strong>{{ cobro.paciente }}</strong></li>
+      <li><span>{{ _('Referencia') }}</span><strong>{{ cobro.ref }}</strong></li>
+      {% if cobro.nota %}<li><span>{{ _('Nota') }}</span><strong>{{ cobro.nota }}</strong></li>{% endif %}
     </ul>
 
     {% if cobro.estado == 'pagado' %}
       <div class="cobro-estado cobro-ok">
         <div class="cobro-estado-ico"><i class="fas fa-check" aria-hidden="true"></i></div>
-        <h2>Este cobro ya fue pagado</h2>
-        <p>Gracias. No necesitas hacer nada más.</p>
+        <h2>{{ _('Este cobro ya fue pagado') }}</h2>
+        <p>{{ _('Gracias. No necesitas hacer nada más.') }}</p>
       </div>
     {% elif cobro.estado == 'pendiente_revision' %}
       <div class="cobro-estado cobro-off">
         <div class="cobro-estado-ico"><i class="fas fa-hourglass-half" aria-hidden="true"></i></div>
-        <h2>Pago en revisión</h2>
-        <p>PayPal recibió el pago y lo está revisando. El consultorio te lo confirmará.</p>
+        <h2>{{ _('Pago en revisión') }}</h2>
+        <p>{{ _('PayPal recibió el pago y lo está revisando. El consultorio te lo confirmará.') }}</p>
       </div>
     {% elif cobro.estado == 'anulado' %}
       <div class="cobro-estado cobro-off">
         <div class="cobro-estado-ico"><i class="fas fa-ban" aria-hidden="true"></i></div>
-        <h2>Este enlace ya no está activo</h2>
-        <p>Si necesitas pagar, pídenos un enlace nuevo por WhatsApp.</p>
-        <a class="cobro-wa" href="{{ wa_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp</a>
+        <h2>{{ _('Este enlace ya no está activo') }}</h2>
+        <p>{{ _('Si necesitas pagar, pídenos un enlace nuevo por WhatsApp.') }}</p>
+        <a class="cobro-wa" href="{{ wa_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> {{ _('Escribir por WhatsApp') }}</a>
       </div>
     {% elif not botones %}
       <div class="cobro-estado cobro-off">
         <div class="cobro-estado-ico"><i class="fas fa-tools" aria-hidden="true"></i></div>
-        <h2>Pago en línea no disponible ahora</h2>
-        <p>Escríbenos por WhatsApp y te ayudamos a completar el pago.</p>
-        <a class="cobro-wa" href="{{ wa_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp</a>
+        <h2>{{ _('Pago en línea no disponible ahora') }}</h2>
+        <p>{{ _('Escríbenos por WhatsApp y te ayudamos a completar el pago.') }}</p>
+        <a class="cobro-wa" href="{{ wa_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> {{ _('Escribir por WhatsApp') }}</a>
       </div>
     {% else %}
       {% if paypal_modo != 'live' %}
       <div class="pago-sandbox">MODO PRUEBA (sandbox): usa una cuenta de prueba de PayPal. No se cobra dinero real.</div>
       {% endif %}
       <div id="ppPagar">
-        <p style="color:#5A5A5A;margin:0 0 14px;">Paga con tu cuenta PayPal o con tarjeta de crédito/débito.</p>
+        <p style="color:#5A5A5A;margin:0 0 14px;">{{ _('Paga con tu cuenta PayPal o con tarjeta de crédito/débito.') }}</p>
         <div id="paypal-buttons" class="pago-pp-botones"></div>
-        <div id="ppCargando" class="pago-secure"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Cargando PayPal…</div>
+        <div id="ppCargando" class="pago-secure"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> {{ _('Cargando PayPal…') }}</div>
         <div id="ppError" class="pago-pp-error" role="alert" hidden></div>
-        <p class="pago-secure"><i class="fas fa-lock" aria-hidden="true"></i> El pago se procesa en PayPal; este sitio no recibe datos de tarjetas.</p>
+        <p class="pago-secure"><i class="fas fa-lock" aria-hidden="true"></i> {{ _('El pago se procesa en PayPal; este sitio no recibe datos de tarjetas.') }}</p>
       </div>
       <div id="ppListo" class="cobro-estado cobro-ok" hidden>
         <div class="cobro-estado-ico"><i class="fas fa-check" aria-hidden="true"></i></div>
-        <h2>¡Pago confirmado!</h2>
-        <p>Gracias. Recibimos el pago de la referencia <strong>{{ cobro.ref }}</strong>.</p>
+        <h2>{{ _('¡Pago confirmado!') }}</h2>
+        <p>{{ _('Gracias. Recibimos el pago de la referencia <strong>{ref}</strong>.', ref=cobro.ref|e)|safe }}</p>
         <p class="pago-secure" id="ppTransaccion"></p>
       </div>
     {% endif %}
   {% endif %}
   </div>
-  <p class="cobro-pie">¿Dudas? Escríbenos por <a href="{{ wa_url }}" target="_blank" rel="noopener" style="color:#6B3A4B;">WhatsApp</a> o llama al (829) 740-5073.</p>
+  <p class="cobro-pie">{{ _('¿Dudas? Escríbenos por {whatsapp} o llama al {tel}.', whatsapp='<a href="' ~ wa_url ~ '" target="_blank" rel="noopener" style="color:#6B3A4B;">WhatsApp</a>', tel=('(829) 740-5073' if ui_lang == 'es' else '+1 (829) 740-5073'))|safe }}</p>
 </section>
 
 {% if cobro and cobro.estado == 'pendiente' and botones %}
-{% with pp_client_id=client_id, pp_urls={"orden": url_for("cobro_paypal_orden", token=cobro.token), "capturar": url_for("cobro_paypal_capturar", token=cobro.token)}, pp_ht=False %}{% include "partials/paypal_botones_script.html" %}{% endwith %}
+{% with pp_client_id=client_id, pp_urls={"orden": url_for("cobro_paypal_orden", token=cobro.token), "capturar": url_for("cobro_paypal_capturar", token=cobro.token)} %}{% include "partials/paypal_botones_script.html" %}{% endwith %}
 {% endif %}
 {% endblock %}

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Tratamientos Estéticos Ginecológicos | Dra. Shirley Ramírez{% endblock %}
+{% block title %}{{ _('Tratamientos Estéticos Ginecológicos') }} | Dra. Shirley Ramírez{% endblock %}
 
-{% block description %}Tratamientos estéticos ginecológicos en Santo Domingo: Rejuvenecimiento íntimo, láser vaginal CO2, bioestimuladores, rellenos faciales y corporales, hilos tensores. Tecnología avanzada, resultados naturales. Dra. Shirley Ramírez - Especialista certificada.{% endblock %}
+{% block description %}{{ _('Tratamientos estéticos ginecológicos en Santo Domingo: Rejuvenecimiento íntimo, láser vaginal CO2, bioestimuladores, rellenos faciales y corporales, hilos tensores. Tecnología avanzada, resultados naturales. Dra. Shirley Ramírez - Especialista certificada.') }}{% endblock %}
 
-{% block og_title %}Tratamientos Estéticos Ginecológicos - Dra. Shirley Ramírez | Santo Domingo{% endblock %}
-{% block og_description %}Especialista en ginecología estética en Santo Domingo. Rejuvenecimiento íntimo, láser vaginal CO2, bioestimuladores, rellenos. Tecnología de vanguardia y resultados naturales.{% endblock %}
+{% block og_title %}{{ _('Tratamientos Estéticos Ginecológicos - Dra. Shirley Ramírez | Santo Domingo') }}{% endblock %}
+{% block og_description %}{{ _('Especialista en ginecología estética en Santo Domingo. Rejuvenecimiento íntimo, láser vaginal CO2, bioestimuladores, rellenos. Tecnología de vanguardia y resultados naturales.') }}{% endblock %}
 
 {% block content %}
 <style>
@@ -280,12 +280,12 @@
 
 <section class="te-hero">
     <div class="container">
-        <div class="te-kicker">Ginecología estética y funcional</div>
-        <h1 class="te-title">Tratamientos Estéticos Ginecológicos</h1>
-        <p class="te-subtitle">Tecnología láser de última generación para tu bienestar íntimo</p>
+        <div class="te-kicker">{{ _('Ginecología estética y funcional') }}</div>
+        <h1 class="te-title">{{ _('Tratamientos Estéticos Ginecológicos') }}</h1>
+        <p class="te-subtitle">{{ _('Tecnología láser de última generación para tu bienestar íntimo') }}</p>
         <a class="te-back" href="{{ url_for('services') }}">
             <i class="fas fa-arrow-left"></i>
-            Volver a Servicios
+            {{ _('Volver a Servicios') }}
         </a>
     </div>
 </section>
@@ -297,12 +297,12 @@
             <div class="te-card" style="--i: {{ loop.index0 }};">
                 <div class="te-num">{{ loop.index }}</div>
                 <div class="te-content">
-                    <h3>{{ treatment.name }}</h3>
+                    <h3>{{ _(treatment.name) }}</h3>
                     {% set benefits = treatment.description.split('\n') %}
                     <ul class="te-benefits">
                         {% for benefit in benefits %}
                         {% if benefit.strip() %}
-                        <li>{{ benefit }}</li>
+                        <li>{{ _(benefit.strip()) }}</li>
                         {% endif %}
                         {% endfor %}
                     </ul>

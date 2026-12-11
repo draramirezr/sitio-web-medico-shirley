@@ -1,27 +1,21 @@
 {% extends "base.html" %}
 
-{% block html_lang %}{{ 'ht' if lang == 'ht' else 'es' }}{% endblock %}
-{% block title %}{% if lang == 'ht' %}Peye konsiltasyon fanmi w depi aletranje | Dra. Shirley Ramírez{% else %}Paga la consulta de tu familiar desde el extranjero | Dra. Shirley Ramírez{% endif %}{% endblock %}
-{% block description %}{% if lang == 'ht' %}Si w ap viv andeyò Repiblik Dominikèn, peye ak PayPal konsiltasyon jinekoloji fanmi w ak Dra. Shirley Ramírez nan Santo Domingo Este. Ak asirans US$35, san asirans US$45.{% else %}Si vives fuera de República Dominicana, paga con PayPal la consulta ginecológica de tu familiar con la Dra. Shirley Ramírez en Santo Domingo Este. Con seguro US$35, sin seguro US$45.{% endif %}{% endblock %}
-{% block og_title %}{% if lang == 'ht' %}Peye konsiltasyon fanmi w depi aletranje | Dra. Shirley Ramírez{% else %}Paga la consulta de tu familiar desde el extranjero | Dra. Shirley Ramírez{% endif %}{% endblock %}
-{% block og_description %}{% if lang == 'ht' %}Peye ak PayPal konsiltasyon fanmi w nan Repiblik Dominikèn. Ak asirans US$35, san asirans US$45.{% else %}Paga con PayPal la consulta de tu familiar en República Dominicana. Con seguro US$35, sin seguro US$45.{% endif %}{% endblock %}
-{% block twitter_title %}{% if lang == 'ht' %}Peye konsiltasyon fanmi w depi aletranje{% else %}Paga la consulta de tu familiar desde el extranjero{% endif %}{% endblock %}
-{% block twitter_description %}{% if lang == 'ht' %}Peye ak PayPal konsiltasyon fanmi w nan Repiblik Dominikèn.{% else %}Paga con PayPal la consulta de tu familiar en República Dominicana.{% endif %}{% endblock %}
-{% block schema_page_name %}{% if lang == 'ht' %}Peye konsiltasyon depi aletranje | Dra. Shirley Ramírez{% else %}Pagar consulta desde el extranjero | Dra. Shirley Ramírez{% endif %}{% endblock %}
-{% block schema_page_description %}{% if lang == 'ht' %}Peman PayPal pou konsiltasyon fanmi nan Repiblik Dominikèn.{% else %}Pago con PayPal de consultas para familiares en República Dominicana.{% endif %}{% endblock %}
-{% block schema_page_in_language %}{{ 'ht' if lang == 'ht' else 'es' }}{% endblock %}
+{# Idioma: _() sigue a ui_lang. Español /pagar-consulta, inglés /en/pagar-consulta, kreyòl /peye-konsiltasyon.
+   Las etiquetas hreflang las pone base.html (ver _PAR_KREYOL en app_simple.py). #}
+{% block title %}{{ _('Paga la consulta de tu familiar desde el extranjero') }} | Dra. Shirley Ramírez{% endblock %}
+{% block description %}{{ _('Si vives fuera de República Dominicana, paga con PayPal la consulta ginecológica de tu familiar con la Dra. Shirley Ramírez en Santo Domingo Este. Con seguro US$35, sin seguro US$45.') }}{% endblock %}
+{% block og_title %}{{ _('Paga la consulta de tu familiar desde el extranjero') }} | Dra. Shirley Ramírez{% endblock %}
+{% block og_description %}{{ _('Paga con PayPal la consulta de tu familiar en República Dominicana. Con seguro US$35, sin seguro US$45.') }}{% endblock %}
+{% block twitter_title %}{{ _('Paga la consulta de tu familiar desde el extranjero') }}{% endblock %}
+{% block twitter_description %}{{ _('Paga con PayPal la consulta de tu familiar en República Dominicana.') }}{% endblock %}
+{% block schema_page_name %}{{ _('Pagar consulta desde el extranjero') }} | Dra. Shirley Ramírez{% endblock %}
+{% block schema_page_description %}{{ _('Pago con PayPal de consultas para familiares en República Dominicana.') }}{% endblock %}
 {% block robots %}{% if paso_paypal or errores %}noindex, nofollow{% else %}index, follow{% endif %}{% endblock %}
-{% block extra_meta %}
-<link rel="alternate" hreflang="es" href="https://www.draramirez.com/pagar-consulta">
-<link rel="alternate" hreflang="ht" href="https://www.draramirez.com/peye-konsiltasyon">
-<link rel="alternate" hreflang="x-default" href="https://www.draramirez.com/pagar-consulta">
-{% endblock %}
 
 {% block content %}
 {% set ht = lang == 'ht' %}
 {% set pago_url = url_for('pagar_consulta_ht' if ht else 'pagar_consulta') %}
-{% set titulos = {'con-seguro': 'Konsiltasyon ak asirans' if ht else 'Consulta con seguro',
-                  'sin-seguro': 'Konsiltasyon san asirans' if ht else 'Consulta sin seguro'} %}
+{% set titulos = {'con-seguro': _('Consulta con seguro'), 'sin-seguro': _('Consulta sin seguro')} %}
 <style>
   .pago-hero {
     background: #F6E8EC;
@@ -197,15 +191,12 @@
 
 <section class="pago-hero">
   <div class="container">
-    {% if ht %}
-    <span class="pago-kicker"><i class="fas fa-globe-americas" aria-hidden="true"></i> Pou ayisyen ki aletranje</span>
-    <h1>Bay moun ou renmen yo trankilite. <em>Peye konsiltasyon medikal yo depi nenpòt kote nan mond lan</em></h1>
-    <p>Se yon fanmi oswa yon reprezantan ki aletranje ki fè peman an pou kouvri konsiltasyon medikal pasyan an nan Repiblik Dominikèn.</p>
+    <span class="pago-kicker"><i class="fas fa-globe-americas" aria-hidden="true"></i> {{ _('Para dominicanos en el exterior') }}</span>
+    <h1>{{ _('Regala tranquilidad a tus seres queridos.') }} <em>{{ _('Paga su consulta médica desde cualquier lugar del mundo') }}</em></h1>
+    <p>{{ _('El pago es realizado por un familiar o representante desde el extranjero para cubrir la consulta médica del paciente en República Dominicana.') }}</p>
+    {% if ui_lang == 'ht' %}
     <a class="pago-lang" href="{{ url_for('pagar_consulta') }}" hreflang="es" lang="es">Ver en español</a>
-    {% else %}
-    <span class="pago-kicker"><i class="fas fa-globe-americas" aria-hidden="true"></i> Para dominicanos en el exterior</span>
-    <h1>Regala tranquilidad a tus seres queridos. <em>Paga su consulta médica desde cualquier lugar del mundo</em></h1>
-    <p>El pago es realizado por un familiar o representante desde el extranjero para cubrir la consulta médica del paciente en República Dominicana.</p>
+    {% elif ui_lang == 'es' %}
     <a class="pago-lang" href="{{ url_for('pagar_consulta_ht') }}" hreflang="ht" lang="ht">Li li an kreyòl ayisyen</a>
     {% endif %}
   </div>
@@ -217,14 +208,14 @@
   {% if paso_paypal %}
     {# ---------- Paso 2: llevar a PayPal (todavía NO hay pago) ---------- #}
     <div class="pago-paso">
-      <span class="pago-kicker">{{ 'Dènye etap: peye sou PayPal' if ht else 'Último paso: pagar en PayPal' }}</span>
-      <p style="margin:0;color:#5A5A5A;">{{ 'Referans ou se' if ht else 'Tu referencia es' }}</p>
+      <span class="pago-kicker">{{ _('Último paso: pagar en PayPal') }}</span>
+      <p style="margin:0;color:#5A5A5A;">{{ _('Tu referencia es') }}</p>
       <div class="pago-ref">{{ paso_paypal.ref }}</div>
       <ul class="pago-resumen">
-        <li><span>{{ 'Konsiltasyon' if ht else 'Consulta' }}</span><strong>{{ titulos[datos.opcion] }}</strong></li>
-        <li><span>{{ 'Montan' if ht else 'Importe' }}</span><strong>US${{ paso_paypal.monto }}</strong></li>
-        <li><span>{{ 'Pasyan' if ht else 'Paciente' }}</span><strong>{{ paso_paypal.paciente }}</strong></li>
-        <li><span>{{ 'Telefòn nan Dominikani' if ht else 'Teléfono en RD' }}</span><strong>{{ paso_paypal.telefono }}</strong></li>
+        <li><span>{{ _('Consulta') }}</span><strong>{{ titulos[datos.opcion] }}</strong></li>
+        <li><span>{{ _('Importe') }}</span><strong>US${{ paso_paypal.monto }}</strong></li>
+        <li><span>{{ _('Paciente') }}</span><strong>{{ paso_paypal.paciente }}</strong></li>
+        <li><span>{{ _('Teléfono en RD') }}</span><strong>{{ paso_paypal.telefono }}</strong></li>
       </ul>
       {% if paso_paypal.api %}
       {# ---------- Botones de PayPal (API): la referencia viaja como número de factura ---------- #}
@@ -232,52 +223,46 @@
       <div class="pago-sandbox">MODO PRUEBA (sandbox): usa una cuenta de prueba de PayPal. No se cobra dinero real.</div>
       {% endif %}
       <div id="ppPagar">
-        <p class="pago-pp-intro">{{ 'Chwazi kijan pou peye: PayPal oswa kat kredi/debi.' if ht else 'Elige cómo pagar: con tu cuenta PayPal o con tarjeta de crédito/débito.' }}</p>
+        <p class="pago-pp-intro">{{ _('Elige cómo pagar: con tu cuenta PayPal o con tarjeta de crédito/débito.') }}</p>
         <div id="paypal-buttons" class="pago-pp-botones"></div>
-        <div id="ppCargando" class="pago-secure"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> {{ 'N ap chaje PayPal…' if ht else 'Cargando PayPal…' }}</div>
+        <div id="ppCargando" class="pago-secure"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> {{ _('Cargando PayPal…') }}</div>
         <div id="ppError" class="pago-pp-error" role="alert" hidden></div>
-        <p class="pago-secure"><i class="fas fa-lock" aria-hidden="true"></i> {{ 'Peman an fèt sou PayPal; sit sa a pa resevwa enfòmasyon kat ou.' if ht else 'El pago se procesa en PayPal; este sitio no recibe datos de tarjetas.' }}</p>
-        <a class="pago-back" href="{{ pago_url }}">← {{ 'Chanje enfòmasyon yo' if ht else 'Cambiar los datos' }}</a>
+        <p class="pago-secure"><i class="fas fa-lock" aria-hidden="true"></i> {{ _('El pago se procesa en PayPal; este sitio no recibe datos de tarjetas.') }}</p>
+        <a class="pago-back" href="{{ pago_url }}">← {{ _('Cambiar los datos') }}</a>
       </div>
       <div id="ppListo" class="pago-pp-listo" hidden>
         <div class="pago-pp-check"><i class="fas fa-check" aria-hidden="true"></i></div>
-        <h2>{{ 'Peman an konfime!' if ht else '¡Pago confirmado!' }}</h2>
-        <p>{% if ht %}Mèsi. Nou resevwa peman pou referans <strong>{{ paso_paypal.ref }}</strong>. Klinik la ap kontakte <strong>{{ paso_paypal.paciente }}</strong> nan {{ paso_paypal.telefono }} pou fikse randevou a.{% else %}Gracias. Recibimos el pago de la referencia <strong>{{ paso_paypal.ref }}</strong>. El consultorio contactará a <strong>{{ paso_paypal.paciente }}</strong> al {{ paso_paypal.telefono }} para coordinar su cita.{% endif %}</p>
+        <h2>{{ _('¡Pago confirmado!') }}</h2>
+        <p>{{ _('Gracias. Recibimos el pago de la referencia <strong>{ref}</strong>. El consultorio contactará a <strong>{paciente}</strong> al {tel} para coordinar su cita.', ref=paso_paypal.ref|e, paciente=paso_paypal.paciente|e, tel=paso_paypal.telefono|e)|safe }}</p>
         <p class="pago-secure" id="ppTransaccion"></p>
       </div>
       {% else %}
       <ol class="pago-pasos-pp">
-        {% if ht %}
-        <li>Peze <strong>Kontinye sou PayPal</strong>. PayPal ap louvri ak montan <strong>US${{ paso_paypal.monto }}</strong>.</li>
-        <li>Nan nòt peman an, ekri referans <strong>{{ paso_paypal.ref }}</strong> ak non pasyan an.</li>
-        <li>Klinik la ap verifye peman an sou PayPal, epi l ap kontakte pasyan an pou fikse randevou a.</li>
-        {% else %}
-        <li>Toca <strong>Continuar a PayPal</strong>. Se abrirá PayPal con el importe de <strong>US${{ paso_paypal.monto }}</strong>.</li>
-        <li>En la nota del pago escribe la referencia <strong>{{ paso_paypal.ref }}</strong> y el nombre del paciente.</li>
-        <li>El consultorio verificará el pago manualmente en PayPal y contactará al paciente para coordinar la cita.</li>
-        {% endif %}
+        <li>{{ _('Toca <strong>Continuar a PayPal</strong>. Se abrirá PayPal con el importe de <strong>US${monto}</strong>.', monto=paso_paypal.monto|e)|safe }}</li>
+        <li>{{ _('En la nota del pago escribe la referencia <strong>{ref}</strong> y el nombre del paciente.', ref=paso_paypal.ref|e)|safe }}</li>
+        <li>{{ _('El consultorio verificará el pago manualmente en PayPal y contactará al paciente para coordinar la cita.') }}</li>
       </ol>
       <a class="pago-btn" href="{{ paso_paypal.link }}" target="_blank" rel="noopener noreferrer"
          data-gtm-event="paypal_click" data-gtm-location="{{ 'peye_konsiltasyon' if ht else 'pagar_consulta' }}">
-        <i class="fab fa-paypal" aria-hidden="true"></i> {{ 'Kontinye sou PayPal' if ht else 'Continuar a PayPal' }}
+        <i class="fab fa-paypal" aria-hidden="true"></i> {{ _('Continuar a PayPal') }}
       </a>
-      <p class="pago-secure">{{ 'Poko gen okenn peman ki fèt. Peman an fèt sèlman sou PayPal.' if ht else 'Aún no se ha realizado ningún pago. El pago solo se completa dentro de PayPal.' }}</p>
-      <a class="pago-back" href="{{ pago_url }}">← {{ 'Chanje enfòmasyon yo' if ht else 'Cambiar los datos' }}</a>
+      <p class="pago-secure">{{ _('Aún no se ha realizado ningún pago. El pago solo se completa dentro de PayPal.') }}</p>
+      <a class="pago-back" href="{{ pago_url }}">← {{ _('Cambiar los datos') }}</a>
       {% endif %}
     </div>
 
   {% else %}
     {# ---------- Paso 1: elegir consulta y datos del paciente ---------- #}
-    <ol class="pago-steps" aria-label="{{ 'Kijan sa mache' if ht else 'Cómo funciona' }}">
-      <li><b>1</b> {{ 'Chwazi konsiltasyon an' if ht else 'Elige la consulta' }}</li>
-      <li><b>2</b> {{ 'Enfòmasyon pasyan an' if ht else 'Datos del paciente' }}</li>
-      <li><b>3</b> {{ 'Peye sou PayPal' if ht else 'Paga en PayPal' }}</li>
+    <ol class="pago-steps" aria-label="{{ _('Cómo funciona') }}">
+      <li><b>1</b> {{ _('Elige la consulta') }}</li>
+      <li><b>2</b> {{ _('Datos del paciente') }}</li>
+      <li><b>3</b> {{ _('Paga en PayPal') }}</li>
     </ol>
 
     <form method="post" action="{{ pago_url }}" id="pagoForm" novalidate>
-      <div class="pago-cards" role="radiogroup" aria-label="{{ 'Tip konsiltasyon' if ht else 'Tipo de consulta' }}">
-        {% for clave, icono, nota in [('con-seguro', 'fa-id-card', 'Pasyan an prezante asirans medikal li (ARS).' if ht else 'El paciente presenta su seguro médico (ARS).'),
-                                      ('sin-seguro', 'fa-user-md', 'Konsiltasyon prive, san asirans medikal.' if ht else 'Consulta privada, sin seguro médico.')] %}
+      <div class="pago-cards" role="radiogroup" aria-label="{{ _('Tipo de consulta') }}">
+        {% for clave, icono, nota in [('con-seguro', 'fa-id-card', _('El paciente presenta su seguro médico (ARS).')),
+                                      ('sin-seguro', 'fa-user-md', _('Consulta privada, sin seguro médico.'))] %}
         {% set o = opciones[clave] %}
         <label class="pago-card">
           <input type="radio" name="opcion" value="{{ clave }}" required
@@ -288,10 +273,10 @@
             <div class="pago-precio">US${{ o.monto }}<small>USD</small></div>
             <p class="pago-card-note">{{ nota }}</p>
             <span class="pago-card-btn">
-              <span class="no-sel">{{ 'Peye konsiltasyon' if ht else 'Pagar consulta' }}</span>
-              <span class="is-sel"><i class="fas fa-check" aria-hidden="true"></i> {{ 'Chwazi' if ht else 'Seleccionada' }}</span>
+              <span class="no-sel">{{ _('Pagar consulta') }}</span>
+              <span class="is-sel"><i class="fas fa-check" aria-hidden="true"></i> {{ _('Seleccionada') }}</span>
             </span>
-            {% if not o.disponible %}<div class="pago-off">{{ 'Peman sou entènèt ap disponib byento.' if ht else 'Pago en línea disponible próximamente.' }}</div>{% endif %}
+            {% if not o.disponible %}<div class="pago-off">{{ _('Pago en línea disponible próximamente.') }}</div>{% endif %}
           </div>
         </label>
         {% endfor %}
@@ -299,35 +284,35 @@
       {% if errores.opcion %}<div class="pago-err" style="text-align:center;margin:-12px 0 18px;">{{ errores.opcion }}</div>{% endif %}
 
       <div class="pago-form" id="pagoDatos">
-        <h3>{{ 'Enfòmasyon pasyan an' if ht else 'Datos del paciente' }}</h3>
-        <p class="pago-form-sub">{{ 'Sèlman sa ki nesesè pou idantifye peman an. Nou pa mande okenn enfòmasyon medikal.' if ht else 'Solo lo necesario para identificar el pago. No pedimos información médica.' }}</p>
+        <h3>{{ _('Datos del paciente') }}</h3>
+        <p class="pago-form-sub">{{ _('Solo lo necesario para identificar el pago. No pedimos información médica.') }}</p>
         <div class="pago-grid">
           <div class="pago-field {% if errores.paciente %}has-error{% endif %}">
-            <label for="paciente">{{ 'Non konplè pasyan an' if ht else 'Nombre completo del paciente' }}</label>
+            <label for="paciente">{{ _('Nombre completo del paciente') }}</label>
             <input id="paciente" name="paciente" type="text" maxlength="80" autocomplete="off" required
-                   value="{{ datos.paciente or '' }}" placeholder="{{ 'Egz.: Marie Joseph' if ht else 'Ej.: María Pérez Gómez' }}">
+                   value="{{ datos.paciente or '' }}" placeholder="{{ _('Ej.: María Pérez Gómez') }}">
             {% if errores.paciente %}<div class="pago-err">{{ errores.paciente }}</div>{% endif %}
           </div>
           <div class="pago-field {% if errores.telefono %}has-error{% endif %}">
-            <label for="telefono">{{ 'Telefòn pasyan an nan Dominikani' if ht else 'Teléfono del paciente en RD' }}</label>
+            <label for="telefono">{{ _('Teléfono del paciente en RD') }}</label>
             <input id="telefono" name="telefono" type="tel" inputmode="tel" maxlength="25" required
-                   value="{{ datos.telefono or '' }}" placeholder="{{ 'Egz.: 809-555-1234' if ht else 'Ej.: 809-555-1234' }}">
+                   value="{{ datos.telefono or '' }}" placeholder="{{ _('Ej.: 809-555-1234') }}">
             {% if errores.telefono %}<div class="pago-err">{{ errores.telefono }}</div>{% endif %}
           </div>
         </div>
 
-        <h4 class="pago-sub">{{ 'Moun k ap peye a' if ht else 'Quien paga' }} <span>({{ 'opsyonèl' if ht else 'opcional' }})</span></h4>
+        <h4 class="pago-sub">{{ _('Quien paga') }} <span>({{ _('opcional') }})</span></h4>
         <div class="pago-grid">
           <div class="pago-field {% if errores.pagador %}has-error{% endif %}">
-            <label for="pagador">{{ 'Non w' if ht else 'Tu nombre' }}</label>
+            <label for="pagador">{{ _('Tu nombre') }}</label>
             <input id="pagador" name="pagador" type="text" maxlength="80" autocomplete="name"
-                   value="{{ datos.pagador or '' }}" placeholder="{{ 'Moun k ap fè peman an' if ht else 'Quien realiza el pago' }}">
+                   value="{{ datos.pagador or '' }}" placeholder="{{ _('Quien realiza el pago') }}">
             {% if errores.pagador %}<div class="pago-err">{{ errores.pagador }}</div>{% endif %}
           </div>
           <div class="pago-field {% if errores.pagador_telefono %}has-error{% endif %}">
-            <label for="pagador_telefono">{{ 'Telefòn ou' if ht else 'Tu teléfono' }}</label>
+            <label for="pagador_telefono">{{ _('Tu teléfono') }}</label>
             <input id="pagador_telefono" name="pagador_telefono" type="tel" inputmode="tel" maxlength="25"
-                   autocomplete="tel" value="{{ datos.pagador_telefono or '' }}" placeholder="{{ 'Ak kòd peyi a, egz.: +1 305 555 1234' if ht else 'Con código de país, ej.: +1 305 555 1234' }}">
+                   autocomplete="tel" value="{{ datos.pagador_telefono or '' }}" placeholder="{{ _('Con código de país, ej.: +1 305 555 1234') }}">
             {% if errores.pagador_telefono %}<div class="pago-err">{{ errores.pagador_telefono }}</div>{% endif %}
           </div>
         </div>
@@ -338,14 +323,14 @@
 
         <div class="pago-aviso">
           <i class="fas fa-info-circle" aria-hidden="true"></i>
-          <div>{% if ht %}Apre ou fin peye, klinik la ap verifye peman an sou PayPal epi l ap kontakte pasyan an pou fikse randevou a. Peman an pa konfime toutotan verifikasyon sa a pa fèt.{% else %}Después de pagar, el consultorio verifica el pago manualmente en PayPal y contacta al paciente para coordinar la cita. El pago no queda confirmado hasta esa verificación.{% endif %}</div>
+          <div>{{ _('Después de pagar, el consultorio verifica el pago manualmente en PayPal y contacta al paciente para coordinar la cita. El pago no queda confirmado hasta esa verificación.') }}</div>
         </div>
 
         <div class="pago-submit">
           <button type="submit" class="pago-btn" id="pagoSubmit">
-            <i class="fab fa-paypal" aria-hidden="true"></i> {{ 'Kontinye pou peye' if ht else 'Continuar al pago' }}
+            <i class="fab fa-paypal" aria-hidden="true"></i> {{ _('Continuar al pago') }}
           </button>
-          <div class="pago-secure"><i class="fas fa-lock" aria-hidden="true"></i> {{ 'Peman an fèt sou PayPal; sit sa a pa resevwa enfòmasyon kat ou.' if ht else 'El pago se hace en PayPal; este sitio no recibe datos de tarjetas.' }}</div>
+          <div class="pago-secure"><i class="fas fa-lock" aria-hidden="true"></i> {{ _('El pago se hace en PayPal; este sitio no recibe datos de tarjetas.') }}</div>
         </div>
       </div>
     </form>
@@ -354,7 +339,7 @@
 </section>
 
 {% if paso_paypal and paso_paypal.api %}
-{% with pp_client_id=paso_paypal.client_id, pp_urls={"orden": url_for("pago_paypal_crear_orden"), "capturar": url_for("pago_paypal_capturar")}, pp_ht=ht %}{% include "partials/paypal_botones_script.html" %}{% endwith %}
+{% with pp_client_id=paso_paypal.client_id, pp_urls={"orden": url_for("pago_paypal_crear_orden"), "capturar": url_for("pago_paypal_capturar")} %}{% include "partials/paypal_botones_script.html" %}{% endwith %}
 {% endif %}
 {% if not paso_paypal %}
 <script>
@@ -362,10 +347,10 @@
   var form = document.getElementById('pagoForm');
   if (!form) return;
   var T = {{ ({
-    'opcion': 'Chwazi tip konsiltasyon an anvan: ak asirans oswa san asirans.' if ht else 'Elige primero el tipo de consulta: con seguro o sin seguro.',
-    'paciente': 'Ekri non ak siyati pasyan an.' if ht else 'Escribe el nombre y apellido del paciente.',
-    'telefono': 'Ekri yon nimewo telefòn Dominikani ki valab (809, 829 oswa 849 + 7 chif).' if ht else 'Escribe un teléfono de RD válido (809, 829 u 849 + 7 dígitos).',
-    'ptel': 'Verifye telefòn ou (mete kòd peyi a).' if ht else 'Revisa tu teléfono (incluye el código de país).'
+    'opcion': _('Elige primero el tipo de consulta: con seguro o sin seguro.'),
+    'paciente': _('Escribe el nombre y apellido del paciente.'),
+    'telefono': _('Escribe un teléfono de RD válido (809, 829 u 849 + 7 dígitos).'),
+    'ptel': _('Revisa tu teléfono (incluye el código de país).')
   })|tojson }};
   var radios = form.querySelectorAll('input[name="opcion"]');
   var datos = document.getElementById('pagoDatos');

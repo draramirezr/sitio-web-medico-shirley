@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Servicios de Ginecología y Obstetricia | Dra. Shirley Ramírez{% endblock %}
+{% block title %}{{ _('Servicios de Ginecología y Obstetricia') }} | Dra. Shirley Ramírez{% endblock %}
 
-{% block description %}Servicios de ginecología y obstetricia en Santo Domingo: Control prenatal, ultrasonido 4D, ginecología general, medicina reproductiva, planificación familiar y más. Tecnología de vanguardia y atención personalizada.{% endblock %}
+{% block description %}{{ _('Servicios de ginecología y obstetricia en Santo Domingo: Control prenatal, ultrasonido 4D, ginecología general, medicina reproductiva, planificación familiar y más. Tecnología de vanguardia y atención personalizada.') }}{% endblock %}
 
-{% block og_title %}Servicios de Ginecología y Obstetricia en Santo Domingo - Dra. Shirley Ramírez{% endblock %}
-{% block og_description %}Servicios especializados: Control prenatal, ultrasonido 4D, medicina reproductiva, ginecología general. Tecnología avanzada y atención humanizada en Santo Domingo.{% endblock %}
+{% block og_title %}{{ _('Servicios de Ginecología y Obstetricia en Santo Domingo - Dra. Shirley Ramírez') }}{% endblock %}
+{% block og_description %}{{ _('Servicios especializados: Control prenatal, ultrasonido 4D, medicina reproductiva, ginecología general. Tecnología avanzada y atención humanizada en Santo Domingo.') }}{% endblock %}
 
 {% block content %}
 <style>
@@ -570,10 +570,10 @@
 
 <section class="svc-hero">
     <div class="container">
-        <p class="svc-kicker">Nuestros Servicios</p>
-        <h1 class="svc-title">Servicios Médicos Especializados</h1>
+        <p class="svc-kicker">{{ _('Nuestros Servicios') }}</p>
+        <h1 class="svc-title">{{ _('Servicios Médicos Especializados') }}</h1>
         <p class="svc-subtitle">
-            Ofrecemos atención integral en ginecología, obstetricia y tratamientos estéticos ginecológicos con la más alta calidad profesional.
+            {{ _('Ofrecemos atención integral en ginecología, obstetricia y tratamientos estéticos ginecológicos con la más alta calidad profesional.') }}
         </p>
     </div>
 </section>
@@ -586,17 +586,17 @@
                     <div class="svc-badge">
                         <i class="fas fa-stethoscope"></i>
                     </div>
-                    <h2 class="svc-h2">Ginecología General</h2>
+                    <h2 class="svc-h2">{{ _('Ginecología General') }}</h2>
                 </div>
                 <p class="svc-p">
-                    Brindamos atención ginecológica completa para el cuidado de la salud femenina en todas las etapas de la vida. Desde la adolescencia hasta la menopausia, estamos aquí para ti.
+                    {{ _('Brindamos atención ginecológica completa para el cuidado de la salud femenina en todas las etapas de la vida. Desde la adolescencia hasta la menopausia, estamos aquí para ti.') }}
                 </p>
         <div class="row">
                     {% for service in GYNECOLOGY_SERVICES %}
                     <div class="col-sm-6 col-lg-4">
                         <div class="svc-item">
                             <i class="fas fa-stethoscope"></i>
-                            <span>{{ service }}</span>
+                            <span>{{ _(service) }}</span>
                         </div>
                     </div>
                     {% endfor %}
@@ -614,17 +614,17 @@
                     <div class="svc-badge">
                         <i class="fas fa-shield-alt"></i>
                     </div>
-                    <h2 class="svc-h2">Obstetricia y Embarazo</h2>
+                    <h2 class="svc-h2">{{ _('Obstetricia y Embarazo') }}</h2>
                         </div>
                 <p class="svc-p">
-                    Te acompañamos durante todo tu embarazo con un seguimiento cercano y profesional. Desde la primera consulta hasta el momento del parto y el postparto.
+                    {{ _('Te acompañamos durante todo tu embarazo con un seguimiento cercano y profesional. Desde la primera consulta hasta el momento del parto y el postparto.') }}
                 </p>
                         <div class="row">
                     {% for service in OBSTETRICS_SERVICES %}
                     <div class="col-sm-6 col-lg-4">
                         <div class="svc-item">
                             <i class="fas fa-shield-alt"></i>
-                            <span>{{ service }}</span>
+                            <span>{{ _(service) }}</span>
                         </div>
                     </div>
                     {% endfor %}
@@ -642,21 +642,21 @@
                     <div class="svc-badge">
                         <i class="fas fa-star"></i>
                     </div>
-                    <h2 class="svc-h2">Tratamientos Estéticos</h2>
+                    <h2 class="svc-h2">{{ _('Tratamientos Estéticos') }}</h2>
                 </div>
                 <p class="svc-p">
-                    Contamos con tecnología láser de última generación para tratamientos estéticos ginecológicos. Procedimientos seguros, mínimamente invasivos y con resultados comprobados.
+                    {{ _('Contamos con tecnología láser de última generación para tratamientos estéticos ginecológicos. Procedimientos seguros, mínimamente invasivos y con resultados comprobados.') }}
                 </p>
                 <div class="mb-4">
                     {% for service in AESTHETIC_HIGHLIGHTS %}
                     <div class="svc-item">
                         <i class="fas fa-star"></i>
-                        <span>{{ service }}</span>
+                        <span>{{ _(service) }}</span>
                     </div>
                     {% endfor %}
                 </div>
                 <a class="svc-btn" href="{{ url_for('aesthetic_treatments') }}">
-                    Ver todos los tratamientos
+                    {{ _('Ver todos los tratamientos') }}
                     <i class="fas fa-arrow-right"></i>
                 </a>
             </div>
@@ -666,22 +666,22 @@
     
 <section class="svc-extras" id="svc-extras-section">
     <div class="container">
-        <h2 class="svc-extras-title">Atención Integral para la Salud de la Mujer</h2>
+        <h2 class="svc-extras-title">{{ _('Atención Integral para la Salud de la Mujer') }}</h2>
         <p class="svc-extras-subtitle">
-            Servicios especializados diseñados para acompañarte en cada etapa de tu salud femenina con profesionalismo, cercanía y confianza.
+            {{ _('Servicios especializados diseñados para acompañarte en cada etapa de tu salud femenina con profesionalismo, cercanía y confianza.') }}
         </p>
 
         <div class="row g-4">
             {% for s in services %}
                 {% if s['name'] != 'Consulta Ginecológica' and s['name'] != 'Consulta Obstétrica' and s['name'] != 'Tratamientos Estéticos Ginecológicos' %}
                 {% if s['name'] == 'Ecografías' %}
-                    {% set extra_desc = 'Estudios de imagen para el seguimiento del embarazo y la evaluación de la salud ginecológica con tecnología moderna.' %}
+                    {% set extra_desc = _('Estudios de imagen para el seguimiento del embarazo y la evaluación de la salud ginecológica con tecnología moderna.') %}
                 {% elif s['name'] == 'Cirugía Ginecológica' %}
-                    {% set extra_desc = 'Procedimientos ginecológicos realizados con enfoque seguro, preciso y adaptado a las necesidades de cada paciente.' %}
+                    {% set extra_desc = _('Procedimientos ginecológicos realizados con enfoque seguro, preciso y adaptado a las necesidades de cada paciente.') %}
                 {% elif s['name'] == 'Planificación Familiar' %}
-                    {% set extra_desc = 'Orientación personalizada para ayudarte a elegir el método anticonceptivo más adecuado según tus objetivos y estilo de vida.' %}
+                    {% set extra_desc = _('Orientación personalizada para ayudarte a elegir el método anticonceptivo más adecuado según tus objetivos y estilo de vida.') %}
                 {% else %}
-                    {% set extra_desc = (s['description'] or '').split('\n')[0] %}
+                    {% set extra_desc = _((s['description'] or '').split('\n')[0]) %}
                 {% endif %}
                 <div class="col-md-6 col-lg-4">
                     <div class="svc-extra-card">
@@ -711,7 +711,7 @@
                                 <i class="fas fa-info-circle"></i>
                             {% endif %}
                         </div>
-                        <div class="svc-extra-name">{{ s['name'] }}</div>
+                        <div class="svc-extra-name">{{ _(s['name']) }}</div>
                         <p class="svc-extra-desc">{{ extra_desc }}</p>
                     </div>
                 </div>

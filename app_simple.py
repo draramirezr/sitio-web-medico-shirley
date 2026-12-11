@@ -11,6 +11,7 @@ import hashlib
 import json
 import functools
 import contenido_sitio
+import i18n_sitio
 import articulos_ia
 from dotenv import load_dotenv
 import secrets
@@ -115,6 +116,7 @@ try:
         template_nueva_contrasena,
         template_recordatorio_anual,
         template_recordatorio_cita_24h,
+        ASUNTOS_CITA_PACIENTE,
     )
     EMAIL_TEMPLATES_AVAILABLE = True
 except ImportError as e:
@@ -130,7 +132,8 @@ except ImportError as e:
     def template_confirmacion_cita(*args, **kwargs): return "Email template no disponible"
     def template_nueva_contrasena(*args): return "Email template no disponible"
     def template_recordatorio_anual(*args): return "Email template no disponible"
-    def template_recordatorio_cita_24h(*args): return "Email template no disponible"
+    def template_recordatorio_cita_24h(*args, **kwargs): return "Email template no disponible"
+    ASUNTOS_CITA_PACIENTE = {'es': {}}
 
 # Importar Flask-Compress de forma opcional
 try:
@@ -359,6 +362,9 @@ try:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 except Exception as _e:
     print(f"⚠️ ProxyFix no disponible o falló: {_e}")
+
+# Idiomas: /en/... y /ht/... usan las mismas rutas (ver i18n_sitio.py)
+app.wsgi_app = i18n_sitio.PrefijoIdiomaMiddleware(app.wsgi_app)
 
 # ============================================
 # EQUIVALENTES FLASK A SETTINGS TIPO DJANGO
@@ -1052,11 +1058,11 @@ def hint_texto_desde_horario_rows(rows):
     """Texto corto de días habilitados a partir de filas de obtener_horario_semanal_citas()."""
     activos = [r for r in rows if r.get('enabled')]
     if not activos:
-        return 'Por ahora no hay días disponibles para agendar en línea.'
+        return _t('Por ahora no hay días disponibles para agendar en línea.')
     partes = []
     for r in activos:
-        partes.append(f"{r['nombre']} {r['start_time']}–{r['end_time']}")
-    return 'Disponible: ' + '; '.join(partes) + '.'
+        partes.append(f"{_t(r['nombre'])} {r['start_time']}–{r['end_time']}")
+    return _t('Disponible: {dias}.', dias='; '.join(partes))
 
 def opening_hours_spec_desde_horario_rows(rows):
     """OpeningHoursSpecification para JSON-LD (solo días habilitados)."""
@@ -1265,6 +1271,14 @@ def verificar_recaptcha(response_token):
         print(f"❌ Error al verificar reCAPTCHA: {e}")
         return False
 
+def _telefono_para_mostrar():
+    """(829) 740-5073 en español; con +1 en inglés y kreyòl (quien lo lee suele estar fuera del país)."""
+    try:
+        return SITE_PHONE_DISPLAY if _idioma_interfaz() == 'es' else '+1 ' + SITE_PHONE_DISPLAY
+    except RuntimeError:   # fuera de una petición
+        return SITE_PHONE_DISPLAY
+
+
 @app.context_processor
 def inject_recaptcha():
     """Variables globales para templates (reCAPTCHA, Google Ads, Search Console)."""
@@ -1278,7 +1292,7 @@ def inject_recaptcha():
         'google_review_url': GOOGLE_REVIEW_URL,
         'site_address': SITE_ADDRESS,
         'site_plus_code': SITE_PLUS_CODE,
-        'site_phone_display': SITE_PHONE_DISPLAY,
+        'site_phone_display': _telefono_para_mostrar(),
         'site_maps_url': SITE_MAPS_URL,
         'site_maps_embed_url': SITE_MAPS_EMBED_URL,
         'site_lat': SITE_LAT,
@@ -1286,6 +1300,123 @@ def inject_recaptcha():
         'chatbot_ia': chatbot_sofia.disponible(),
         'hay_articulos': _hay_articulos_publicados(),
         'ars_aceptadas': contenido_sitio.ARS_ACEPTADAS,
+    }
+
+
+# ==================== IDIOMAS (español / English / Kreyòl) ====================
+# Páginas que ya estaban escritas en kreyòl antes del selector de idioma: su menú y pie salen en kreyòl.
+_ENDPOINTS_SOLO_KREYOL = ('seo_jinekolojis_santo_domingo', 'pagar_consulta_ht')
+
+
+def idioma_actual():
+    """Idioma pedido en la dirección: 'es' (sin prefijo), 'en' (/en/...) o 'ht' (/ht/...)."""
+    try:
+        return request.environ.get('sitio.idioma') or i18n_sitio.IDIOMA_DEFECTO
+    except RuntimeError:
+        return i18n_sitio.IDIOMA_DEFECTO
+
+
+def _idioma_interfaz():
+    """Idioma del menú, pie y textos comunes."""
+    if request.endpoint in _ENDPOINTS_SOLO_KREYOL:
+        return 'ht'
+    return idioma_actual()
+
+
+def _t(texto, **valores):
+    """Traduce un texto escrito en Python (mensajes flash, avisos) al idioma de la visita."""
+    try:
+        idioma = _idioma_interfaz()
+    except RuntimeError:          # fuera de una visita (tareas, correos programados): español
+        idioma = i18n_sitio.IDIOMA_DEFECTO
+    return i18n_sitio.traducir(texto, idioma, **valores)
+
+
+def _N(texto):
+    """Marca un texto para el catálogo de traducciones; se traduce más tarde con _t(variable)."""
+    return texto
+
+
+# Nombres de los días (vienen de DIAS_SEMANA_ES y se traducen con _t al mostrarlos)
+_DIAS_PARA_TRADUCIR = (_N('Lunes'), _N('Martes'), _N('Miércoles'), _N('Jueves'), _N('Viernes'),
+                       _N('Sábado'), _N('Domingo'))
+
+
+def _fecha_corta(d):
+    """Fecha para el formulario: 15/12/2026 (español y kreyòl) o Dec 15, 2026 (inglés)."""
+    if idioma_actual() == 'en':
+        meses = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
+        return f'{meses[d.month - 1]} {d.day}, {d.year}'
+    return d.strftime('%d/%m/%Y')
+
+
+# Páginas en español que ya tenían su propia dirección en kreyòl (de antes del selector de idioma)
+_PAR_KREYOL = {'pagar_consulta': 'pagar_consulta_ht',
+               'seo_ginecologa_santo_domingo': 'seo_jinekolojis_santo_domingo'}
+_PAR_ESPANOL = {v: k for k, v in _PAR_KREYOL.items()}
+
+
+def _ruta_sin_idioma(endpoint, **values):
+    """Dirección de una página sin el prefijo /en o /ht de la visita actual
+    (enlaces de correos a la doctora, canónicas de páginas que solo existen en español)."""
+    url = _url_for_flask(endpoint, **values)
+    try:
+        raiz = request.script_root or ''
+    except RuntimeError:   # fuera de una petición no hay prefijo
+        return url
+    return url[len(raiz):] if raiz and url.startswith(raiz + '/') else url
+
+
+def _url_misma_pagina(idioma):
+    """La página actual en otro idioma (para el selector y las etiquetas hreflang)."""
+    ep = request.endpoint
+    if ep in _PAR_KREYOL or ep in _PAR_ESPANOL:
+        ep_es = _PAR_ESPANOL.get(ep, ep)
+        if idioma == 'ht':
+            return _ruta_sin_idioma(_PAR_KREYOL[ep_es])
+        ruta = _ruta_sin_idioma(ep_es)
+    else:
+        ruta = request.path or '/'
+    prefijo = '' if idioma == i18n_sitio.IDIOMA_DEFECTO else '/' + idioma
+    return prefijo + ruta
+
+
+_url_for_flask = url_for
+
+
+def _url_for_sitio(endpoint, **values):
+    """url_for de las plantillas: los archivos estáticos no llevan /en ni /ht (mismo caché para todos)."""
+    url = _url_for_flask(endpoint, **values)
+    if endpoint == 'static' and not values.get('_external'):
+        raiz = request.script_root or ''
+        if raiz and url.startswith(raiz + '/'):
+            url = url[len(raiz):]
+    return url
+
+
+app.jinja_env.globals['url_for'] = _url_for_sitio
+
+
+@app.context_processor
+def inject_idioma():
+    ui = _idioma_interfaz()
+    traducida = request.endpoint in i18n_sitio.PAGINAS_TRADUCIDAS
+
+    def _(texto, **valores):
+        return i18n_sitio.traducir(texto, ui, **valores)
+
+    return {
+        '_': _,
+        'idioma': idioma_actual(),
+        'ui_lang': ui,
+        'pagina_traducida': traducida,
+        'idiomas_sitio': [(c, i18n_sitio.NOMBRES[c]) for c in i18n_sitio.IDIOMAS],
+        'url_idioma': _url_misma_pagina,
+        'url_sin_idioma': _ruta_sin_idioma,   # páginas que solo existen en un idioma (p. ej. /peye-konsiltasyon)
+        'og_locale': i18n_sitio.OG_LOCALE.get(ui, 'es_DO'),
+        # Dirección canónica: en idiomas sin traducir apunta a la versión en español
+        'url_canonica': 'https://www.draramirez.com' + (
+            (request.script_root or '') if traducida else '') + (request.path or '/'),
     }
 
 # Filtro personalizado para formatear fechas a dd/mm/yyyy
@@ -1399,7 +1530,7 @@ def check_password_temporal():
     req_host = _request_host_no_port()
     if PRODUCTION:
         proto = _request_proto()
-        path = request.path or '/'
+        path = (request.script_root or '') + (request.path or '/')   # conserva /en o /ht
         qs = request.query_string.decode('utf-8', errors='ignore') if request.query_string else ''
         path_qs = f"{path}?{qs}" if qs else path
 
@@ -3423,9 +3554,10 @@ def enviar_email_cita(first_name, last_name, email, phone, appointment_date, app
         if appointment_id:
             base = _canonical_base_url()
             with app.app_context():
-                confirm_url = f"{base}{url_for('cita_accion_email', token=_cita_accion_token(appointment_id, 'confirmed'))}"
-                cancel_url = f"{base}{url_for('cita_accion_email', token=_cita_accion_token(appointment_id, 'cancelled'))}"
-        
+                # Sin /en ni /ht aunque la cita se haya pedido en otro idioma: la doctora usa el panel en español
+                confirm_url = f"{base}{_ruta_sin_idioma('cita_accion_email', token=_cita_accion_token(appointment_id, 'confirmed'))}"
+                cancel_url = f"{base}{_ruta_sin_idioma('cita_accion_email', token=_cita_accion_token(appointment_id, 'cancelled'))}"
+
         # Usar template estandarizado
         html = template_cita(
             first_name, last_name, email if email else "No proporcionado", 
@@ -3569,6 +3701,47 @@ def _formato_fecha_hora_cita(fecha, hora):
 
     return fecha_fmt, hora_fmt
 
+
+# Notas internas que se guardan en el motivo de la cita (para la doctora, no para la paciente)
+NOTAS_IDIOMA_CITA = {'en': 'IDIOMA: pidió la cita en INGLÉS.', 'ht': 'IDIOMA: pidió la cita en KREYÒL.'}
+NOTA_SIN_VERIFICAR_CITA = 'SIN VERIFICACIÓN ANTI-ROBOTS: confirmar por teléfono antes de darla por buena.'
+MOTIVO_CITA_CHAT = 'Solicitada por el chat (Sofía)'
+
+
+def _idioma_y_motivo_paciente(motivo):
+    """Del motivo guardado en la cita: (idioma de la paciente, motivo sin las notas internas)."""
+    texto = (motivo or '').strip()
+    idioma = 'es'
+    for codigo, nota in NOTAS_IDIOMA_CITA.items():
+        if nota in texto:
+            idioma = codigo
+            texto = texto.replace(nota, '')
+    for nota in (NOTA_SIN_VERIFICAR_CITA, MOTIVO_CITA_CHAT):
+        texto = texto.replace(nota, '')
+    texto = ' '.join(texto.split())
+    return idioma, (texto or None)
+
+
+def _fecha_hora_correo(fecha_fmt, hora_fmt, idioma):
+    """En inglés: 'Jan 10, 2027' y '3:00 PM'. En español y kreyòl se quedan como 10/01/2027 y 15:00."""
+    if idioma != 'en':
+        return fecha_fmt, hora_fmt
+    from datetime import datetime
+    if fecha_fmt:
+        try:
+            d = datetime.strptime(fecha_fmt, '%d/%m/%Y')
+            meses = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
+            fecha_fmt = f"{meses[d.month - 1]} {d.day}, {d.year}"
+        except ValueError:
+            pass
+    if hora_fmt:
+        try:
+            h = datetime.strptime(hora_fmt[:5], '%H:%M')
+            hora_fmt = f"{h.hour % 12 or 12}:{h.minute:02d} {'PM' if h.hour >= 12 else 'AM'}"
+        except ValueError:
+            pass
+    return fecha_fmt, hora_fmt
+
 def _es_paciente_nuevo_por_email(email, exclude_appointment_id=None, conn=None):
     """True si ese correo no tiene otras citas registradas (paciente nuevo)."""
     email_n = (email or '').strip().lower()
@@ -3638,13 +3811,17 @@ def _anotar_tipo_paciente(appointments, conn):
 def enviar_email_confirmacion_cita(
     paciente_email, nombre, apellido, fecha, hora, tipo, estatus,
     motivo=None, appointment_id=None, force=False,
-    fecha_anterior=None, hora_anterior=None,
+    fecha_anterior=None, hora_anterior=None, idioma=None,
 ):
     """Enviar email de confirmación de cambio de estatus de cita al paciente (Resend/SendGrid).
 
     Anti-duplicados: no reenvía el mismo estatus para la misma cita en 24 h (salvo force=True).
+    Idioma: el que se pase, o el de la nota "IDIOMA: ..." del motivo (citas pedidas en inglés o kreyòl).
+    Las notas internas del motivo no se le muestran a la paciente.
     """
     try:
+        idioma_motivo, motivo = _idioma_y_motivo_paciente(motivo)
+        idioma = idioma if idioma in ASUNTOS_CITA_PACIENTE else idioma_motivo
         paciente_email = (paciente_email or '').strip().lower()
         estatus = (estatus or '').strip().lower()
         tipo = tipo or 'Consulta'
@@ -3664,22 +3841,13 @@ def enviar_email_confirmacion_cita(
                                 'NO se envió: el sistema creyó que ya se había enviado antes (anti-duplicados).')
             return True  # tratado como éxito: ya se notificó
 
-        fecha_fmt, hora_fmt = _formato_fecha_hora_cita(fecha, hora)
-        fecha_ant_fmt, hora_ant_fmt = _formato_fecha_hora_cita(fecha_anterior, hora_anterior)
+        fecha_fmt, hora_fmt = _fecha_hora_correo(*_formato_fecha_hora_cita(fecha, hora), idioma)
+        fecha_ant_fmt, hora_ant_fmt = _fecha_hora_correo(*_formato_fecha_hora_cita(fecha_anterior, hora_anterior), idioma)
         tipo_fmt = (tipo or 'consulta').strip()
         es_nuevo = _es_paciente_nuevo_por_email(paciente_email, exclude_appointment_id=appointment_id)
 
-        asuntos = {
-            'pending': 'Recibimos tu solicitud de cita — Dra. Shirley Ramírez',
-            'confirmed': (
-                'Bienvenida · Tu cita está confirmada — Dra. Shirley Ramírez'
-                if es_nuevo else
-                'Tu cita está confirmada — Dra. Shirley Ramírez'
-            ),
-            'rescheduled': 'Tu cita fue reprogramada — Dra. Shirley Ramírez',
-            'cancelled': 'Tu cita fue cancelada — Dra. Shirley Ramírez',
-            'completed': 'Gracias por tu visita — Dra. Shirley Ramírez',
-        }
+        asuntos = ASUNTOS_CITA_PACIENTE.get(idioma) or ASUNTOS_CITA_PACIENTE['es']
+        clave_asunto = 'confirmed_nuevo' if (estatus == 'confirmed' and es_nuevo) else estatus
 
         html = template_confirmacion_cita(
             nombre, apellido, fecha_fmt, hora_fmt, tipo_fmt, estatus, motivo,
@@ -3687,8 +3855,9 @@ def enviar_email_confirmacion_cita(
             es_nuevo=bool(es_nuevo),
             fecha_anterior=fecha_ant_fmt if fecha_anterior else None,
             hora_anterior=hora_ant_fmt if hora_anterior else None,
+            idioma=idioma,
         )
-        subject = asuntos.get(estatus, 'Actualización de tu cita — Dra. Shirley Ramírez')
+        subject = asuntos.get(clave_asunto) or asuntos.get('otro') or 'Actualización de tu cita — Dra. Shirley Ramírez'
 
         success = send_email_api(
             to_email=paciente_email,
@@ -4252,7 +4421,7 @@ def listar_citas_recordatorio_24h(hoy=None):
     conn = get_db_connection()
     rows = conn.execute('''
         SELECT id, first_name, last_name, email, phone,
-               appointment_date, appointment_time, appointment_type, emergency_datetime
+               appointment_date, appointment_time, appointment_type, emergency_datetime, reason
         FROM appointments
         WHERE status = 'confirmed'
           AND email IS NOT NULL AND email != ''
@@ -4288,21 +4457,25 @@ def listar_citas_recordatorio_24h(hoy=None):
             'hora': hora_fmt or '',
             'tipo': row.get('appointment_type') or 'consulta',
             'fecha_cita': manana,
+            'idioma': _idioma_y_motivo_paciente(row.get('reason'))[0],
         })
     return candidatas
 
 def enviar_recordatorio_cita_24h(cita):
-    """Enviar recordatorio de cita para mañana y registrar en log."""
+    """Enviar recordatorio de cita para mañana (en el idioma de la paciente) y registrar en log."""
     email = cita['email']
-    nombre = (cita.get('first_name') or '').strip() or 'hola'
+    idioma = cita.get('idioma') or 'es'
+    nombre = (cita.get('first_name') or '').strip() or ('hola' if idioma == 'es' else '')
     apellido = (cita.get('last_name') or '').strip()
+    fecha, hora = _fecha_hora_correo(cita.get('fecha'), cita.get('hora'), idioma)
     html = template_recordatorio_cita_24h(
-        nombre, apellido, cita.get('fecha'), cita.get('hora'), cita.get('tipo'),
-        maps_url=SITE_MAPS_URL,
+        nombre, apellido, fecha, hora, cita.get('tipo'),
+        maps_url=SITE_MAPS_URL, idioma=idioma,
     )
+    asuntos = ASUNTOS_CITA_PACIENTE.get(idioma) or ASUNTOS_CITA_PACIENTE['es']
     ok = send_email_api(
         to_email=email,
-        subject='Recordatorio: tu cita es mañana — Dra. Shirley Ramírez',
+        subject=asuntos.get('manana') or 'Recordatorio: tu cita es mañana — Dra. Shirley Ramírez',
         html_content=html,
         reply_to=EMAIL_FROM,
     )
@@ -4490,7 +4663,7 @@ def horarios_disponibles():
 
         cfg = horario_del_dia(dia_semana)
         if not cfg or not cfg.get('enabled'):
-            return jsonify({'horarios': [], 'rango': None, 'dia': DIAS_SEMANA_ES.get(dia_semana)})
+            return jsonify({'horarios': [], 'rango': None, 'dia': _t(DIAS_SEMANA_ES.get(dia_semana) or '')})
 
         horarios_base = generar_slots_horario(
             cfg['start_time'], cfg['end_time'], cfg.get('slot_minutes') or 30
@@ -4499,7 +4672,7 @@ def horarios_disponibles():
             return jsonify({
                 'horarios': [],
                 'rango': f"{cfg['start_time']}–{cfg['end_time']}",
-                'dia': cfg['nombre'],
+                'dia': _t(cfg['nombre']),
             })
         
         def _norm_hora(val):
@@ -4560,7 +4733,7 @@ def horarios_disponibles():
         return jsonify({
             'horarios': horarios_libres,
             'rango': f"{cfg['start_time']}–{cfg['end_time']}",
-            'dia': cfg['nombre'],
+            'dia': _t(cfg['nombre']),
             'slot_minutes': cfg.get('slot_minutes') or 30,
         })
         
@@ -4657,7 +4830,11 @@ def _sofia_registrar_cita(args, client_ip):
     fecha_pedida = str(args.get('fecha') or '').strip()[:10]
     hora_pedida = str(args.get('hora') or '').strip()[:5]
     seguro = 'Con seguro' if args.get('con_seguro') else 'Privado'
-    motivo = 'Solicitada por el chat (Sofía)'
+    motivo = MOTIVO_CITA_CHAT
+    # Si la conversación fue en inglés o kreyòl: aviso para la doctora y correos en ese idioma
+    nota_idioma = NOTAS_IDIOMA_CITA.get(str(args.get('idioma') or '').strip().lower())
+    if nota_idioma:
+        motivo = f'{nota_idioma} {motivo}'
 
     # 1) ¿Es la MISMA cita ya registrada (el modelo repitió la herramienta)? Antes de validar,
     #    porque la validación la vería como "horario ocupado" por la propia paciente.
@@ -4749,10 +4926,10 @@ def _sofia_recordatorio_anual(args):
     try:
         cita = conn.execute(
             '''SELECT first_name, last_name, phone, appointment_date, appointment_time FROM appointments
-               WHERE LOWER(email) = %s AND reason = %s AND status != %s
+               WHERE LOWER(email) = %s AND reason LIKE %s AND status != %s
                  AND created_at >= NOW() - INTERVAL 3 HOUR
                ORDER BY id DESC LIMIT 1''',
-            (email, 'Solicitada por el chat (Sofía)', 'cancelled'),
+            (email, '%' + MOTIVO_CITA_CHAT, 'cancelled'),  # puede llevar delante la nota de idioma
         ).fetchone()
     finally:
         conn.close()
@@ -4901,7 +5078,7 @@ def _render_request_appointment(form_data=None):
         'request_appointment.html',
         fecha_hoy_rd=hoy_rd.strftime('%Y-%m-%d'),
         fecha_max_cita=max_cita.strftime('%Y-%m-%d'),
-        fecha_max_cita_es=max_cita.strftime('%d/%m/%Y'),
+        fecha_max_cita_es=_fecha_corta(max_cita),
         cita_fecha_max_dias=CITA_FECHA_MAX_DIAS,
         dias_habiles_js=dias_habiles_js(),
         hint_dias_habiles=texto_hint_dias_habiles(),
@@ -4937,7 +5114,7 @@ def request_appointment():
                 
                 # Verificar límite (3 envíos por 5 minutos)
                 if len(request_counts.get(f'{client_ip}_appointment', [])) >= 3:
-                    flash('⚠️ Has enviado demasiadas solicitudes. Por favor espera 5 minutos.', 'warning')
+                    flash(_t('⚠️ Has enviado demasiadas solicitudes. Por favor espera 5 minutos.'), 'warning')
                     return _render_request_appointment(draft)
                 
                 # Agregar request actual
@@ -4961,11 +5138,11 @@ def request_appointment():
             if full_name:
                 fn, ln = _split_full_name(full_name)
                 if not fn or not ln:
-                    flash('Por favor, ingresa tu nombre y apellido.', 'danger')
+                    flash(_t('Por favor, ingresa tu nombre y apellido.'), 'danger')
                     return _render_request_appointment(draft)
                 first_name, last_name = fn, ln
             elif not first_name or not last_name:
-                flash('Por favor, ingresa tu nombre y apellido.', 'danger')
+                flash(_t('Por favor, ingresa tu nombre y apellido.'), 'danger')
                 return _render_request_appointment(draft)
             
             # Validar Google reCAPTCHA
@@ -4977,7 +5154,7 @@ def request_appointment():
             # Campo trampa invisible: solo lo rellenan robots. Se finge éxito y no se guarda nada.
             if (request.form.get('hp_cita_zz') or '').strip():
                 print("🤖 Solicitud de cita descartada: campo trampa relleno")
-                flash('¡Cita solicitada correctamente!', 'success')
+                flash(_t('¡Cita solicitada correctamente!'), 'success')
                 return redirect(url_for('request_appointment'))
 
             # reCAPTCHA: NUNCA rechaza a la paciente (bloqueadores, Brave o celular con nota baja).
@@ -4993,27 +5170,27 @@ def request_appointment():
             
             # Validaciones críticas
             if not all([first_name, last_name, phone]):
-                flash('Por favor, completa todos los campos obligatorios.', 'danger')
+                flash(_t('Por favor, completa todos los campos obligatorios.'), 'danger')
                 return _render_request_appointment(draft)
 
             # Email opcional (igual que con Sofía): si lo escriben, debe ser válido
             if email and not validate_email(email):
-                flash('El email no parece válido. Corrígelo o déjalo en blanco (es opcional).', 'danger')
+                flash(_t('El email no parece válido. Corrígelo o déjalo en blanco (es opcional).'), 'danger')
                 return _render_request_appointment(draft)
-            
+
             if len(first_name) > 50 or len(last_name) > 50:
-                flash('Los nombres no pueden exceder 50 caracteres.', 'danger')
+                flash(_t('Los nombres no pueden exceder 50 caracteres.'), 'danger')
                 return _render_request_appointment(draft)
 
             nombre_completo_check = f'{first_name} {last_name}'.strip()
             if re.search(r'\d', nombre_completo_check):
-                flash('El nombre no puede contener números.', 'danger')
+                flash(_t('El nombre no puede contener números.'), 'danger')
                 return _render_request_appointment(draft)
             if re.search(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]', phone or ''):
-                flash('El teléfono solo puede contener números.', 'danger')
+                flash(_t('El teléfono solo puede contener números.'), 'danger')
                 return _render_request_appointment(draft)
             if not validate_phone(phone):
-                flash('Por favor, ingresa un teléfono válido (mínimo 10 dígitos).', 'danger')
+                flash(_t('Por favor, ingresa un teléfono válido (mínimo 10 dígitos).'), 'danger')
                 return _render_request_appointment(draft)
             
             emergency_datetime = sanitize_input(request.form.get('emergency_datetime', ''))
@@ -5023,7 +5200,7 @@ def request_appointment():
             # Requerir fecha y hora para servicios normales (no emergencia)
             if appointment_type != "emergencia":
                 if not appointment_date or not appointment_time:
-                    flash('Por favor, selecciona una fecha y hora para tu cita.', 'danger')
+                    flash(_t('Por favor, selecciona una fecha y hora para tu cita.'), 'danger')
                     return _render_request_appointment(draft)
                 try:
                     from datetime import date
@@ -5031,24 +5208,25 @@ def request_appointment():
                     hoy_rd = obtener_fecha_rd()
                     max_cita = fecha_maxima_cita_rd(hoy_rd)
                     if fecha_cita < hoy_rd:
-                        flash('La fecha preferida no puede ser anterior a hoy.', 'danger')
+                        flash(_t('La fecha preferida no puede ser anterior a hoy.'), 'danger')
                         return _render_request_appointment(draft)
                     if fecha_cita > max_cita:
-                        flash(f'La fecha preferida no puede ser más de {CITA_FECHA_MAX_DIAS} días desde hoy.', 'danger')
+                        flash(_t('La fecha preferida no puede ser más de {dias} días desde hoy.',
+                                 dias=CITA_FECHA_MAX_DIAS), 'danger')
                         return _render_request_appointment(draft)
                     cfg_dia = horario_del_dia(fecha_cita.weekday())
                     if not cfg_dia or not cfg_dia.get('enabled'):
-                        flash('Ese día no está disponible para citas. Elige otro día habilitado.', 'warning')
+                        flash(_t('Ese día no está disponible para citas. Elige otro día habilitado.'), 'warning')
                         return _render_request_appointment(draft)
                     slots_ok = generar_slots_horario(
                         cfg_dia['start_time'], cfg_dia['end_time'], cfg_dia.get('slot_minutes') or 30
                     )
                     hora_n = str(appointment_time or '')[:5]
                     if hora_n not in slots_ok:
-                        flash('Esa hora no está dentro del horario disponible para ese día.', 'warning')
+                        flash(_t('Esa hora no está dentro del horario disponible para ese día.'), 'warning')
                         return _render_request_appointment(draft)
                 except Exception:
-                    flash('Por favor, selecciona una fecha válida para tu cita.', 'danger')
+                    flash(_t('Por favor, selecciona una fecha válida para tu cita.'), 'danger')
                     return _render_request_appointment(draft)
             
             # Verificar disponibilidad de horario (solo para citas normales con fecha y hora)
@@ -5061,7 +5239,7 @@ def request_appointment():
                 
                 if cita_existente:
                     conn.close()
-                    flash('⚠️ Lo sentimos, ese horario ya está ocupado. Por favor selecciona otro horario.', 'warning')
+                    flash(_t('⚠️ Lo sentimos, ese horario ya está ocupado. Por favor selecciona otro horario.'), 'warning')
                     return _render_request_appointment(draft)
                 
                 conn.close()
@@ -5084,7 +5262,7 @@ def request_appointment():
                     # Verificar si hay conflicto de horario (dentro de 30 minutos)
                     if cita_existente and len(cita_existente) > 0:
                         conn.close()
-                        flash('⚠️ Lo sentimos, ya hay una cita de emergencia cerca de ese horario. Por favor selecciona otro horario.', 'warning')
+                        flash(_t('⚠️ Lo sentimos, ya hay una cita de emergencia cerca de ese horario. Por favor selecciona otro horario.'), 'warning')
                         return _render_request_appointment(draft)
                     
                     conn.close()
@@ -5100,8 +5278,13 @@ def request_appointment():
             reason_val = reason if reason else None
             email_val = email if email else None
             if sin_verificar:
-                aviso = 'SIN VERIFICACIÓN ANTI-ROBOTS: confirmar por teléfono antes de darla por buena.'
+                aviso = NOTA_SIN_VERIFICAR_CITA
                 reason_val = f'{aviso} {reason_val}' if reason_val else aviso
+            # Si la pidió en inglés o kreyòl, que la doctora sepa en qué idioma contactarla
+            # (y los correos posteriores, enviados desde el panel, salen en ese idioma)
+            nota_idioma = NOTAS_IDIOMA_CITA.get(_idioma_interfaz())
+            if nota_idioma:
+                reason_val = f'{nota_idioma} {reason_val}' if reason_val else nota_idioma
 
             conn.execute('''
                 INSERT INTO appointments (first_name, last_name, email, phone, appointment_date, appointment_time, appointment_type, medical_insurance, emergency_datetime, reason)
@@ -5130,6 +5313,7 @@ def request_appointment():
                     email, first_name, last_name,
                     fecha_paciente, hora_paciente, tipo_paciente, 'pending', reason or None,
                     appointment_id=appointment_id, force=True,  # cita recién creada: nunca es duplicado
+                    idioma=_idioma_interfaz(),
                 )
                 if not paciente_email_ok:
                     print(f"⚠️ Cita guardada pero confirmación NO enviada al paciente {email}")
@@ -5143,20 +5327,20 @@ def request_appointment():
                 print(f"⚠️ Cita guardada pero email NO enviado a {EMAIL_DESTINATARIO}")
 
             if sin_verificar or not email_val:
-                flash('¡Recibimos tu solicitud de cita! El consultorio te llamará o escribirá por WhatsApp '
-                      'para confirmarla.', 'success')
+                flash(_t('¡Recibimos tu solicitud de cita! El consultorio te llamará o escribirá por WhatsApp para confirmarla.'),
+                      'success')
             elif paciente_email_ok:
-                flash('¡Cita solicitada correctamente! Te enviamos un correo de confirmación.', 'success')
+                flash(_t('¡Cita solicitada correctamente! Te enviamos un correo de confirmación.'), 'success')
             else:
-                flash('¡Cita solicitada correctamente! Si no recibes el correo en unos minutos, revisa spam o contáctanos.', 'warning')
+                flash(_t('¡Cita solicitada correctamente! Si no recibes el correo en unos minutos, revisa spam o contáctanos.'), 'warning')
             return redirect(url_for('request_appointment'))
-            
+
         except Exception as e:
             # Capturar cualquier error y mostrar un mensaje amigable al usuario
             print(f"❌ ERROR EN SOLICITAR CITA: {e}")
             import traceback
             traceback.print_exc()
-            flash('⚠️ Ocurrió un error al procesar tu solicitud. Por favor intenta nuevamente o contáctanos directamente.', 'danger')
+            flash(_t('⚠️ Ocurrió un error al procesar tu solicitud. Por favor intenta nuevamente o contáctanos directamente.'), 'danger')
             return _render_request_appointment(draft)
     
     return _render_request_appointment()
@@ -5788,7 +5972,7 @@ def generar_resumen_diario():
         total_pend = conn.execute('''SELECT COUNT(*) AS n FROM appointments
             WHERE status = %s AND appointment_date >= %s''', ('pending', hoy.isoformat())).fetchone()
         citas_sofia = conn.execute('''SELECT COUNT(*) AS n FROM appointments
-            WHERE reason = %s AND created_at >= NOW() - INTERVAL 1 DAY''', ('Solicitada por el chat (Sofía)',)).fetchone()
+            WHERE reason LIKE %s AND created_at >= NOW() - INTERVAL 1 DAY''', ('%' + MOTIVO_CITA_CHAT,)).fetchone()
         try:
             convs = conn.execute('''SELECT COUNT(*) AS n FROM sofia_conversaciones
                 WHERE turnos_paciente > 0 AND updated_at >= NOW() - INTERVAL 1 DAY''').fetchone()
@@ -5807,7 +5991,7 @@ def generar_resumen_diario():
         extra = ''
         if not con_fecha:
             extra = f" · {estados.get(c.get('status'), c.get('status'))}"
-            if c.get('reason') == 'Solicitada por el chat (Sofía)':
+            if (c.get('reason') or '').endswith(MOTIVO_CITA_CHAT):
                 extra += ' · <em>vía Sofía</em>'
         return f"<li><strong>{escape(cuando)}</strong> — {nombre}{extra}</li>"
 
@@ -6386,7 +6570,8 @@ def _render_articulo(a, vista_previa=False):
         resumen_plano=articulos_ia.texto_plano_resumen(a.get('resumen') or a.get('meta_descripcion')),
         preguntas=[{'pregunta': articulos_ia.texto_plano_resumen(p.get('pregunta')),
                     'respuesta': articulos_ia.texto_plano_resumen(p.get('respuesta'))} for p in a.get('preguntas') or []],
-        url_canonica=f"{_canonical_base_url()}{url_for('articulo_detalle', slug=a['slug'])}",
+        # Los artículos solo existen en español: en /en/... o /ht/... la canónica apunta a la versión en español
+        url_canonica=f"{_canonical_base_url()}{_ruta_sin_idioma('articulo_detalle', slug=a['slug'])}",
         base_url=_canonical_base_url(),
     )
 
@@ -6467,7 +6652,7 @@ def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_tele
     """Aviso a la doctora: alguien va camino de PayPal. NO es una confirmación de pago."""
     from markupsafe import escape
     o = PAGO_CONSULTA_OPCIONES[opcion]
-    idioma = 'Kreyòl (página en creole haitiano)' if lang == 'ht' else 'Español'
+    idioma = {'ht': 'Kreyòl (página en creole haitiano)', 'en': 'Inglés'}.get(lang, 'Español')
     if con_api:
         nota = (f'<strong>Importante:</strong> esto NO confirma el pago. Si la persona completa el pago, te llegará '
                 f'otro correo <strong>"✅ Pago confirmado {ref}"</strong>. En PayPal la referencia aparece como '
@@ -6489,7 +6674,7 @@ def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_tele
         <tr><td style="padding:6px 0;color:#777">Idioma</td><td>{idioma}</td></tr>
       </table>
     </div>"""
-    etiqueta = ' [Kreyòl]' if lang == 'ht' else ''
+    etiqueta = {'ht': ' [Kreyòl]', 'en': ' [English]'}.get(lang, '')
     return send_email_api(to_email=EMAIL_DESTINATARIO,
                           subject=f'Pago de consulta iniciado {ref}{etiqueta} — {paciente} (verificar en PayPal)',
                           html_content=html)
@@ -7132,19 +7317,35 @@ _PAGO_ERRORES = {
         'pagador': 'Verifye non moun k ap peye a (lèt sèlman).',
         'pagador_telefono': 'Verifye telefòn ou (mete kòd peyi a).',
     },
+    'en': {
+        'opcion': 'Choose the type of appointment.',
+        'no_disponible': "Online payment isn't available for this option yet. Please message us on WhatsApp.",
+        'paciente': "Enter the patient's first and last name.",
+        'telefono': 'Enter a valid Dominican phone number (809, 829 or 849 + 7 digits).',
+        'pagador': 'Please check the payer name (letters only).',
+        'pagador_telefono': 'Please check your phone number (include the country code).',
+    },
 }
 
 
 @app.route('/pagar-consulta', methods=['GET', 'POST'])
 @rate_limit(max_requests=10, window=60)
 def pagar_consulta():
-    return _pagina_pago_consulta('es')
+    if request.method == 'GET' and idioma_actual() == 'ht':
+        # La versión en kreyòl tiene su propia dirección: /peye-konsiltasyon
+        return redirect(_ruta_sin_idioma('pagar_consulta_ht'), code=301)
+    return _pagina_pago_consulta(idioma_actual())
 
 
 @app.route('/peye-konsiltasyon', methods=['GET', 'POST'])
 @rate_limit(max_requests=10, window=60)
 def pagar_consulta_ht():
     """Misma página de pago, en kreyòl (familias haitianas en el exterior)."""
+    if request.method == 'GET' and idioma_actual() != 'es':
+        # /ht/peye-konsiltasyon -> /peye-konsiltasyon ; /en/peye-konsiltasyon -> /en/pagar-consulta
+        if idioma_actual() == 'ht':
+            return redirect(_ruta_sin_idioma('pagar_consulta_ht'), code=301)
+        return redirect('/' + idioma_actual() + _ruta_sin_idioma('pagar_consulta'), code=301)
     return _pagina_pago_consulta('ht')
 
 
@@ -14754,6 +14955,16 @@ def sitemap():
         {'path': url_for('pagar_consulta'), 'priority': '0.6', 'changefreq': 'monthly'},
         {'path': url_for('pagar_consulta_ht'), 'priority': '0.6', 'changefreq': 'monthly'},
     ]
+    # Versiones en inglés y kreyòl (solo las páginas ya traducidas; las demás llevan noindex)
+    for endpoint in sorted(i18n_sitio.PAGINAS_TRADUCIDAS):
+        if endpoint == 'cobro_pagar' or endpoint in _PAR_ESPANOL:
+            continue                      # enlace privado de cobro / página que ya es la versión kreyòl
+        ruta = url_for(endpoint)
+        for idioma in i18n_sitio.PREFIJOS:
+            if idioma == 'ht' and endpoint in _PAR_KREYOL:
+                continue                  # su versión kreyòl ya está en la lista (/peye-konsiltasyon)
+            urls.append({'path': '/' + idioma + ruta, 'priority': '0.7', 'changefreq': 'monthly',
+                         'exacta': True})
     try:
         publicados = _articulos_publicados()
     except Exception as e:
@@ -14776,7 +14987,8 @@ def sitemap():
     og_image = f"{base_url}{_canonicalize_path(url_for('static', filename='images/dra-shirley-share.jpg'))}?v=10"
     
     for url in urls:
-        loc = f"{base_url}{_canonicalize_path(url.get('path', '/'))}"
+        ruta = url.get('path', '/')
+        loc = f"{base_url}{ruta if url.get('exacta') else _canonicalize_path(ruta)}"
         sitemap_xml += '  <url>\n'
         sitemap_xml += f'    <loc>{loc}</loc>\n'
         if url.get('lastmod'):

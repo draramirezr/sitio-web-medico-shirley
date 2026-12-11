@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Solicitar Cita Ginecológica | Dra. Shirley Ramírez{% endblock %}
+{% block title %}{{ _('Solicitar Cita Ginecológica') }} | Dra. Shirley Ramírez{% endblock %}
 
-{% block description %}Agenda tu cita con la Dra. Shirley Ramírez - Ginecóloga en Santo Domingo. Reserva tu consulta en línea de forma rápida y segura. Atención inmediata, horarios flexibles. Primera consulta disponible. ☎️ 829-740-5073{% endblock %}
+{% block description %}{{ _('Agenda tu cita con la Dra. Shirley Ramírez - Ginecóloga en Santo Domingo. Reserva tu consulta en línea de forma rápida y segura. Atención inmediata, horarios flexibles. Primera consulta disponible. ☎️ 829-740-5073') }}{% endblock %}
 
-{% block og_title %}Agenda tu Cita con Dra. Shirley Ramírez | Ginecóloga en Santo Domingo{% endblock %}
-{% block og_description %}Reserva tu consulta ginecológica en Santo Domingo. Proceso rápido y seguro. Horarios flexibles y atención personalizada. ¡Agenda ahora!{% endblock %}
+{% block og_title %}{{ _('Agenda tu Cita con Dra. Shirley Ramírez | Ginecóloga en Santo Domingo') }}{% endblock %}
+{% block og_description %}{{ _('Reserva tu consulta ginecológica en Santo Domingo. Proceso rápido y seguro. Horarios flexibles y atención personalizada. ¡Agenda ahora!') }}{% endblock %}
 
 {% block extra_head %}
 <!-- Google reCAPTCHA v3 -->
@@ -203,10 +203,10 @@
 <section class="appointment-hero">
     <div class="container">
         <div class="text-center">
-            <div class="appointment-kicker">Agenda tu cita</div>
-            <h1 class="appointment-title">Solicitar Cita</h1>
-            <p class="appointment-subtitle">Completa el formulario y te contactaremos para confirmar tu cita.</p>
-            <p class="appointment-subtitle">¿Es tu primera vez? <a href="{{ url_for('seo_primera_consulta') }}">Lee qué esperar en tu primera consulta</a>.</p>
+            <div class="appointment-kicker">{{ _('Agenda tu cita') }}</div>
+            <h1 class="appointment-title">{{ _('Solicitar Cita') }}</h1>
+            <p class="appointment-subtitle">{{ _('Completa el formulario y te contactaremos para confirmar tu cita.') }}</p>
+            <p class="appointment-subtitle">{{ _('¿Es tu primera vez? {enlace}.', enlace='<a href="' ~ url_for('seo_primera_consulta') ~ '">' ~ _('Lee qué esperar en tu primera consulta') ~ '</a>')|safe }}</p>
         </div>
     </div>
 </section>
@@ -222,10 +222,10 @@
                             <div class="col-12">
                                 <label class="form-label" for="full_name">
                                     <i class="fas fa-user"></i>
-                                    <span>Nombre Completo</span>
+                                    <span>{{ _('Nombre Completo') }}</span>
                                     <span class="required-asterisk">*</span>
                                 </label>
-                                <input type="text" class="form-control" id="full_name" name="full_name" placeholder="Tu nombre completo" autocomplete="name" inputmode="text" pattern="[^0-9]+" title="Escribe tu nombre y apellido, sin números" value="{{ form_data.get('full_name', '') }}" required>
+                                <input type="text" class="form-control" id="full_name" name="full_name" placeholder="{{ _('Tu nombre completo') }}" autocomplete="name" inputmode="text" pattern="[^0-9]+" title="{{ _('Escribe tu nombre y apellido, sin números') }}" value="{{ form_data.get('full_name', '') }}" required>
                                 <!-- Mantener compatibilidad con backend -->
                                 <input type="hidden" name="first_name" id="first_name">
                                 <input type="hidden" name="last_name" id="last_name">
@@ -234,19 +234,19 @@
                             <div class="col-md-6">
                                 <label class="form-label" for="phone">
                                     <i class="fas fa-phone"></i>
-                                    <span>Teléfono</span>
+                                    <span>{{ _('Teléfono') }}</span>
                                     <span class="required-asterisk">*</span>
                                 </label>
-                                <input type="tel" class="form-control" id="phone" name="phone" placeholder="(809) 000-0000" autocomplete="tel" inputmode="numeric" pattern="[0-9+\-\s()]+" title="Solo números" value="{{ form_data.get('phone', '') }}" required>
+                                <input type="tel" class="form-control" id="phone" name="phone" placeholder="(809) 000-0000" autocomplete="tel" inputmode="numeric" pattern="[0-9+\-\s()]+" title="{{ _('Solo números') }}" value="{{ form_data.get('phone', '') }}" required>
                             </div>
 
                             <div class="col-md-6">
                                 <label class="form-label" for="email">
                                     <i class="fas fa-envelope"></i>
                                     <span>Email</span>
-                                    <small class="text-muted fw-normal">(opcional)</small>
+                                    <small class="text-muted fw-normal">({{ _('opcional') }})</small>
                                 </label>
-                                <input type="email" class="form-control" id="email" name="email" placeholder="tu@email.com (opcional)" autocomplete="email" value="{{ form_data.get('email', '') }}">
+                                <input type="email" class="form-control" id="email" name="email" placeholder="{{ _('Tu correo electrónico') }}" autocomplete="email" value="{{ form_data.get('email', '') }}">
                             </div>
 
                             <!-- Servicio y Seguro Médico eliminados del formulario (se guardan como NULL) -->
@@ -256,26 +256,26 @@
                             <div class="col-md-6" id="appointment_date_group">
                                 <label class="form-label" for="appointment_date">
                                     <i class="fas fa-calendar-alt"></i>
-                                    <span>Fecha Preferida</span>
+                                    <span>{{ _('Fecha Preferida') }}</span>
                                     <span class="required-asterisk">*</span>
                                 </label>
                                 <div class="input-icon-right">
-                                    <input type="text" class="form-control" name="appointment_date" id="appointment_date" placeholder="dd/mm/yyyy" value="{{ form_data.get('appointment_date', '') }}" data-prefill-time="{{ form_data.get('appointment_time', '') }}" required>
+                                    <input type="text" class="form-control" name="appointment_date" id="appointment_date" placeholder="{{ _('dd/mm/yyyy') }}" value="{{ form_data.get('appointment_date', '') }}" data-prefill-time="{{ form_data.get('appointment_time', '') }}" required>
                                     <i class="fas fa-calendar-alt icon-right"></i>
                                 </div>
                                 <small class="text-muted d-block mt-1" id="appointment_date_hint">
-                                    {{ hint_dias_habiles }} Máximo hasta el {{ fecha_max_cita_es }} ({{ cita_fecha_max_dias }} días desde hoy).
+                                    {{ hint_dias_habiles }} {{ _('Máximo hasta el {fecha} ({dias} días desde hoy).', fecha=fecha_max_cita_es, dias=cita_fecha_max_dias) }}
                                 </small>
                             </div>
 
                             <div class="col-md-6" id="appointment_time_group">
                                 <label class="form-label" for="appointment_time">
                                     <i class="fas fa-clock"></i>
-                                    <span>Hora Preferida</span>
+                                    <span>{{ _('Hora Preferida') }}</span>
                                     <span class="required-asterisk">*</span>
                                 </label>
                                 <select class="form-select" name="appointment_time" id="appointment_time" disabled required>
-                                    <option value="">Seleccionar hora</option>
+                                    <option value="">{{ _('Seleccionar hora') }}</option>
                                 </select>
                                 <small class="text-muted d-block mt-1" id="schedule_info"></small>
                             </div>
@@ -284,29 +284,29 @@
                                 <div class="emergency-box">
                                     <label class="form-label" for="emergency_datetime">
                                         <i class="fas fa-triangle-exclamation"></i>
-                                        <span>Fecha y hora (emergencia)</span>
+                                        <span>{{ _('Fecha y hora (emergencia)') }}</span>
                                         <span class="required-asterisk">*</span>
                                     </label>
                                     <input type="datetime-local" class="form-control" name="emergency_datetime" id="emergency_datetime" value="{{ form_data.get('emergency_datetime', '') }}">
-                                    <small class="text-muted d-block mt-2">Emergencias: Lunes a Viernes, 8:00 AM – 6:00 PM.</small>
+                                    <small class="text-muted d-block mt-2">{{ _('Emergencias: Lunes a Viernes, 8:00 AM – 6:00 PM.') }}</small>
                                 </div>
                             </div>
 
                             <div class="col-12">
                                 <label class="form-label" for="reason">
                                     <i class="fas fa-comment"></i>
-                                    <span>Notas Adicionales</span>
+                                    <span>{{ _('Notas Adicionales') }}</span>
                                 </label>
-                                <textarea class="form-control" id="reason" name="reason" placeholder="¿Hay algo que debamos saber antes de tu cita?">{{ form_data.get('reason', '') }}</textarea>
+                                <textarea class="form-control" id="reason" name="reason" placeholder="{{ _('¿Hay algo que debamos saber antes de tu cita?') }}">{{ form_data.get('reason', '') }}</textarea>
                             </div>
 
                             <div class="col-12">
                                 <div class="form-check" style="padding: 14px 16px; background: #F8F4F5; border-radius: 10px; border: 1px solid #E8D5DA;">
                                     <input class="form-check-input" type="checkbox" value="1" id="annual_reminder_opt_in" name="annual_reminder_opt_in" {% if form_data.get('annual_reminder_opt_in') %}checked{% endif %}>
                                     <label class="form-check-label" for="annual_reminder_opt_in" style="color: #4a3f44; font-size: 0.95rem; line-height: 1.45;">
-                                        Deseo recibir un <strong>recordatorio anual por email</strong> para mi chequeo rutinario.
+                                        {{ _('Deseo recibir un <strong>recordatorio anual por email</strong> para mi chequeo rutinario.')|safe }}
                                         <span class="d-block text-muted mt-1" style="font-size: 0.85rem; font-weight: 400;">
-                                            Opcional. Requiere escribir tu email. Puedes cancelarlo en cualquier momento desde el correo.
+                                            {{ _('Opcional. Requiere escribir tu email. Puedes cancelarlo en cualquier momento desde el correo.') }}
                                         </span>
                                     </label>
                                 </div>
@@ -324,10 +324,10 @@
                         <div class="mt-4">
                             <button type="submit" class="appointment-submit-btn" id="submit-btn">
                                 <i class="fas fa-calendar-check me-2"></i>
-                                Enviar Solicitud de Cita
+                                {{ _('Enviar Solicitud de Cita') }}
                             </button>
                             <p class="appointment-note text-center mt-3 mb-0">
-                                Al enviar este formulario, estaremos contactando a WhatsApp para confirmar tu cita.
+                                {{ _('Al enviar este formulario, estaremos contactando a WhatsApp para confirmar tu cita.') }}
                             </p>
                         </div>
                     </form>
@@ -350,6 +350,35 @@ document.addEventListener('DOMContentLoaded', function() {
     const CITA_FECHA_MAX_DIAS = {{ cita_fecha_max_dias|default(30) }};
     const DIAS_HABILES_JS = {{ dias_habiles_js|tojson }};
     const HINT_DIAS_HABILES = {{ hint_dias_habiles|tojson }};
+    const UI_LANG = {{ ui_lang|tojson }};
+    const T = {{ ({
+        'diaNo': _('Día no disponible.'),
+        'elija': _('Elija una fecha entre hoy y {fecha} (máximo {dias} días).'),
+        'selHora': _('Seleccionar hora'),
+        'cargandoHorarios': _('Cargando horarios...'),
+        'cargandoHorario': _('Cargando horario…'),
+        'sinHorario': _('sin horario configurado'),
+        'noHay': _('No hay horarios disponibles'),
+        'errorHorarios': _('Error al cargar horarios'),
+        'soloLetras': _('Solo letras (sin números)'),
+        'soloNumeros': _('Solo números')
+    })|tojson }};
+    // Calendario en kreyòl (Flatpickr no lo trae)
+    const LOCALE_HT = {
+        weekdays: {
+            shorthand: ['Dim', 'Len', 'Mad', 'Mèk', 'Jed', 'Van', 'Sam'],
+            longhand: ['Dimanch', 'Lendi', 'Madi', 'Mèkredi', 'Jedi', 'Vandredi', 'Samdi']
+        },
+        months: {
+            shorthand: ['Jan', 'Fev', 'Mas', 'Avr', 'Me', 'Jen', 'Jiy', 'Out', 'Sep', 'Okt', 'Nov', 'Des'],
+            longhand: ['Janvye', 'Fevriye', 'Mas', 'Avril', 'Me', 'Jen', 'Jiyè', 'Out', 'Septanm', 'Oktòb', 'Novanm', 'Desanm']
+        },
+        firstDayOfWeek: 1,
+        rangeSeparator: ' rive ',
+        weekAbbreviation: 'Sem',
+        scrollTitle: 'Woule pou chanje',
+        toggleTitle: 'Klike pou chanje'
+    };
 
     function parseLocalIsoDate(iso) {
         if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
@@ -420,10 +449,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Inicializar Flatpickr: días del horario admin, hoy .. hoy+N días (zona RD)
     const datePicker = flatpickr(appointmentDateInput, {
-        locale: "es",
+        locale: UI_LANG === 'es' ? 'es' : (UI_LANG === 'ht' ? LOCALE_HT : 'default'),
         dateFormat: "Y-m-d",
         altInput: true,
-        altFormat: "d/m/Y",
+        altFormat: UI_LANG === 'en' ? 'M j, Y' : 'd/m/Y',
         altInputClass: "form-control",
         minDate: minCitaDate,
         maxDate: maxCitaDate,
@@ -447,19 +476,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 const selectedDate = selectedDates[0];
                 if (!isDateSelectable(selectedDate)) {
                     instance.clear();
-                    alert((HINT_DIAS_HABILES || 'Día no disponible.') + ' Elija una fecha entre hoy y ' + (FECHA_MAX_CITA_ES || maxCitaDateIso()) + ' (máximo ' + CITA_FECHA_MAX_DIAS + ' días).');
+                    alert((HINT_DIAS_HABILES || T.diaNo) + ' ' + T.elija.replace('{fecha}', FECHA_MAX_CITA_ES || maxCitaDateIso()).replace('{dias}', CITA_FECHA_MAX_DIAS));
                     appointmentTime.disabled = true;
-                    appointmentTime.innerHTML = '<option value="">Seleccionar hora</option>';
+                    appointmentTime.innerHTML = '<option value="">' + T.selHora + '</option>';
                     scheduleInfo.textContent = '';
                     return;
                 }
                 const dayOfWeek = selectedDate.getDay();
                 appointmentTime.disabled = true;
-                appointmentTime.innerHTML = '<option value="">Cargando horarios...</option>';
+                appointmentTime.innerHTML = '<option value="">' + T.cargandoHorarios + '</option>';
                 loadAvailableTimeSlots(dateStr, dayOfWeek);
             } else {
                 appointmentTime.disabled = true;
-                appointmentTime.innerHTML = '<option value="">Seleccionar hora</option>';
+                appointmentTime.innerHTML = '<option value="">' + T.selHora + '</option>';
                 scheduleInfo.textContent = '';
             }
         }
@@ -558,13 +587,13 @@ document.addEventListener('DOMContentLoaded', function() {
     if (fullName) {
         fullName.setAttribute('inputmode', 'text');
         fullName.setAttribute('pattern', '[^0-9]+');
-        fullName.setAttribute('title', 'Solo letras (sin números)');
+        fullName.setAttribute('title', T.soloLetras);
     }
     const phoneEl = document.getElementById('phone');
     if (phoneEl) {
         phoneEl.setAttribute('inputmode', 'tel');
         phoneEl.setAttribute('pattern', '[0-9+\\-\\s()]+');
-        phoneEl.setAttribute('title', 'Solo números');
+        phoneEl.setAttribute('title', T.soloNumeros);
     }
 
     function setNormalScheduleVisible(visible) {
@@ -575,7 +604,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!visible) {
             datePicker && datePicker.clear();
             appointmentTime.disabled = true;
-            appointmentTime.innerHTML = '<option value="">Seleccionar hora</option>';
+            appointmentTime.innerHTML = '<option value="">' + T.selHora + '</option>';
             scheduleInfo.textContent = '';
         }
     }
@@ -622,18 +651,18 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Cargar horarios disponibles desde el servidor (solo muestra horarios libres)
     function loadAvailableTimeSlots(fecha, dayOfWeek, selectedTime) {
-        scheduleInfo.textContent = 'Cargando horario…';
+        scheduleInfo.textContent = T.cargandoHorario;
         scheduleInfo.style.color = '';
         const keepTime = (selectedTime || '').slice(0, 5);
         
-        fetch(`/api/horarios-disponibles?fecha=${fecha}`)
+        fetch(`{{ url_for('horarios_disponibles') }}?fecha=${fecha}`)
             .then(response => response.json())
             .then(data => {
-                appointmentTime.innerHTML = '<option value="">Seleccionar hora</option>';
+                appointmentTime.innerHTML = '<option value="">' + T.selHora + '</option>';
                 if (data.dia && data.rango) {
                     scheduleInfo.textContent = data.dia + ': ' + data.rango;
                 } else if (data.dia) {
-                    scheduleInfo.textContent = data.dia + ': sin horario configurado';
+                    scheduleInfo.textContent = data.dia + ': ' + T.sinHorario;
                 } else {
                     scheduleInfo.textContent = HINT_DIAS_HABILES || '';
                 }
@@ -654,13 +683,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     });
                     appointmentTime.disabled = false;
                 } else {
-                    appointmentTime.innerHTML = '<option value="">No hay horarios disponibles</option>';
+                    appointmentTime.innerHTML = '<option value="">' + T.noHay + '</option>';
                     appointmentTime.disabled = true;
                 }
             })
             .catch(error => {
                 console.error('Error al cargar horarios:', error);
-                appointmentTime.innerHTML = '<option value="">Error al cargar horarios</option>';
+                appointmentTime.innerHTML = '<option value="">' + T.errorHorarios + '</option>';
                 appointmentTime.disabled = true;
                 scheduleInfo.textContent = HINT_DIAS_HABILES || '';
             });
@@ -684,7 +713,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 window.mapServiceToAppointmentType();
             }
             if (typeof window.hasValidFullName === 'function' && !window.hasValidFullName()) {
-                alert('Por favor, ingresa tu nombre y apellido.');
+                alert({{ _('Por favor, ingresa tu nombre y apellido.')|tojson }});
                 const nameEl = document.getElementById('full_name');
                 if (nameEl) nameEl.focus();
                 return;
@@ -692,7 +721,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (tipo !== 'emergencia') {
                 if (typeof window.validarFechaCitaAppt === 'function' && !window.validarFechaCitaAppt(fechaIso)) {
-                    alert('Seleccione una fecha válida según el horario publicado, entre hoy y ' + (window.fechaMaxCitaEsAppt || '') + ' (máximo ' + (window.citaFechaMaxDiasAppt || 30) + ' días).');
+                    alert({{ _('Seleccione una fecha válida según el horario publicado, entre hoy y {fecha} (máximo {dias} días).')|tojson }}.replace('{fecha}', window.fechaMaxCitaEsAppt || '').replace('{dias}', window.citaFechaMaxDiasAppt || 30));
                     return;
                 }
             }
@@ -700,7 +729,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // Deshabilitar botón mientras se procesa
             if (submitBtn) {
                 submitBtn.disabled = true;
-                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Procesando...';
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>' + {{ _('Procesando...')|tojson }};
             }
             
             // Ejecutar reCAPTCHA v3. Si Google no carga (bloqueador de anuncios, Brave, internet
@@ -736,7 +765,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (window.mapServiceToAppointmentType) window.mapServiceToAppointmentType();
             if (window.hasValidFullName && !window.hasValidFullName()) {
                 e.preventDefault();
-                alert('Por favor, ingresa tu nombre y apellido.');
+                alert({{ _('Por favor, ingresa tu nombre y apellido.')|tojson }});
                 const nameEl = document.getElementById('full_name');
                 if (nameEl) nameEl.focus();
             }

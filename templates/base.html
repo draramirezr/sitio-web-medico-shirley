@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{% block html_lang %}es{% endblock %}">
+<html lang="{% block html_lang %}{{ ui_lang }}{% endblock %}">
 <head>
     {# GTM/gtag diferidos: no deben competir con LCP del hero en móvil #}
     <script>
@@ -49,14 +49,21 @@
     <title>{% block title %}Ginecóloga en Santo Domingo Este | Dra. Shirley Ramírez{% endblock %}</title>
     
     <!-- Meta Tags SEO -->
-    <meta name="description" content="{% block description %}Médica ginecóloga y obstetra en Santo Domingo Este (Zona Oriental). Chequeo ginecológico, control de embarazo y anticonceptivos. Agenda tu cita.{% endblock %}">
-    <meta name="keywords" content="{% block keywords %}médico ginecólogo, medico ginecologo, médica ginecóloga, medica ginecologa, ginecóloga en Santo Domingo Este, ginecologa en santo domingo este, ginecóloga en Santo Domingo, ginecólogo zona oriental, ginecologo zona oriental, obstetra en Santo Domingo, control de embarazo, chequeo ginecológico, salud femenina, consulta ginecológica, control prenatal, anticonceptivos{% endblock %}">
+    <meta name="description" content="{% block description %}{{ _('Médica ginecóloga y obstetra en Santo Domingo Este (Zona Oriental). Chequeo ginecológico, control de embarazo y anticonceptivos. Agenda tu cita.') }}{% endblock %}">
+    <meta name="keywords" content="{% block keywords %}{{ _('médico ginecólogo, medico ginecologo, médica ginecóloga, medica ginecologa, ginecóloga en Santo Domingo Este, ginecologa en santo domingo este, ginecóloga en Santo Domingo, ginecólogo zona oriental, ginecologo zona oriental, obstetra en Santo Domingo, control de embarazo, chequeo ginecológico, salud femenina, consulta ginecológica, control prenatal, anticonceptivos') }}{% endblock %}">
     <meta name="author" content="Dra. Shirley Ramírez">
     {% if google_site_verification %}
     <meta name="google-site-verification" content="{{ google_site_verification }}">
     {% endif %}
-    <meta name="robots" content="{% block robots %}index, follow, max-image-preview:large{% endblock %}">
-    <link rel="canonical" href="https://www.draramirez.com{{ request.path }}">
+    {# En inglés/kreyòl solo se indexan las páginas ya traducidas (ver i18n_sitio.PAGINAS_TRADUCIDAS) #}
+    <meta name="robots" content="{% if idioma != 'es' and not pagina_traducida %}noindex, follow{% else %}{% block robots %}index, follow, max-image-preview:large{% endblock %}{% endif %}">
+    <link rel="canonical" href="{{ url_canonica }}">
+    {% if pagina_traducida %}
+    {% for codigo, _nombre in idiomas_sitio %}
+    <link rel="alternate" hreflang="{{ codigo }}" href="https://www.draramirez.com{{ url_idioma(codigo) }}">
+    {% endfor %}
+    <link rel="alternate" hreflang="x-default" href="https://www.draramirez.com{{ url_idioma('es') }}">
+    {% endif %}
     {% block extra_meta %}{% endblock %}
     <meta name="geo.placename" content="Santo Domingo Este, República Dominicana">
     <meta name="geo.region" content="DO-32">
@@ -65,26 +72,26 @@
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://www.draramirez.com{{ request.path }}">
-    <meta property="og:title" content="{% block og_title %}Dra. Shirley Ramírez - Ginecóloga y Obstetra en Santo Domingo Este{% endblock %}">
-    <meta property="og:description" content="{% block og_description %}Médica ginecóloga y obstetra en Santo Domingo Este. Consulta ginecológica, control prenatal y salud femenina. Agenda tu cita.{% endblock %}">
+    <meta property="og:url" content="{{ url_canonica }}">
+    <meta property="og:title" content="{% block og_title %}{{ _('Dra. Shirley Ramírez - Ginecóloga y Obstetra en Santo Domingo Este') }}{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}{{ _('Médica ginecóloga y obstetra en Santo Domingo Este. Consulta ginecológica, control prenatal y salud femenina. Agenda tu cita.') }}{% endblock %}">
     <meta property="og:image" content="https://www.draramirez.com{{ url_for('static', filename='images/dra-shirley-share.jpg') }}?v=10">
     <meta property="og:image:secure_url" content="https://www.draramirez.com{{ url_for('static', filename='images/dra-shirley-share.jpg') }}?v=10">
     <meta property="og:image:type" content="image/jpeg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Dra. Shirley Ramírez - Médica ginecóloga y obstetra en Santo Domingo Este">
+    <meta property="og:image:alt" content="{{ _('Dra. Shirley Ramírez - Médica ginecóloga y obstetra en Santo Domingo Este') }}">
     <link rel="image_src" href="https://www.draramirez.com{{ url_for('static', filename='images/dra-shirley-share.jpg') }}?v=10">
-    <meta property="og:locale" content="es_DO">
+    <meta property="og:locale" content="{{ og_locale }}">
     <meta property="og:site_name" content="Dra. Shirley Ramírez">
     
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://www.draramirez.com{{ request.path }}">
-    <meta property="twitter:title" content="{% block twitter_title %}Dra. Shirley Ramírez - Ginecóloga y Obstetra en Santo Domingo Este{% endblock %}">
-    <meta property="twitter:description" content="{% block twitter_description %}Médica ginecóloga y obstetra en Santo Domingo Este. Control prenatal y salud femenina.{% endblock %}">
+    <meta property="twitter:url" content="{{ url_canonica }}">
+    <meta property="twitter:title" content="{% block twitter_title %}{{ _('Dra. Shirley Ramírez - Ginecóloga y Obstetra en Santo Domingo Este') }}{% endblock %}">
+    <meta property="twitter:description" content="{% block twitter_description %}{{ _('Médica ginecóloga y obstetra en Santo Domingo Este. Control prenatal y salud femenina.') }}{% endblock %}">
     <meta property="twitter:image" content="https://www.draramirez.com{{ url_for('static', filename='images/dra-shirley-share.jpg') }}?v=10">
-    <meta property="twitter:image:alt" content="Dra. Shirley Ramírez - Médica ginecóloga y obstetra en Santo Domingo Este">
+    <meta property="twitter:image:alt" content="{{ _('Dra. Shirley Ramírez - Médica ginecóloga y obstetra en Santo Domingo Este') }}">
     <meta property="twitter:domain" content="draramirez.com">
     
     <!-- Schema.org: médico + señal de imagen preferida para Google -->
@@ -92,11 +99,11 @@
     {
       "@context": "https://schema.org",
       "@type": "WebPage",
-      "@id": "https://www.draramirez.com{{ request.path }}#webpage",
-      "url": "https://www.draramirez.com{{ request.path }}",
-      "name": "{% block schema_page_name %}Dra. Shirley Ramírez - Ginecóloga y Obstetra{% endblock %}",
-      "description": "{% block schema_page_description %}Médica ginecóloga y obstetra en Santo Domingo Este (Zona Oriental).{% endblock %}",
-      "inLanguage": "{% block schema_page_in_language %}es-DO{% endblock %}",
+      "@id": "{{ url_canonica }}#webpage",
+      "url": "{{ url_canonica }}",
+      "name": "{% block schema_page_name %}{{ _('Dra. Shirley Ramírez - Ginecóloga y Obstetra') }}{% endblock %}",
+      "description": "{% block schema_page_description %}{{ _('Médica ginecóloga y obstetra en Santo Domingo Este (Zona Oriental).') }}{% endblock %}",
+      "inLanguage": "{% block schema_page_in_language %}{{ {'es': 'es-DO', 'en': 'en', 'ht': 'ht'}.get(ui_lang, 'es-DO') }}{% endblock %}",
       "isPartOf": { "@type": "WebSite", "name": "Dra. Shirley Ramírez", "url": "https://www.draramirez.com" },
       "primaryImageOfPage": {
         "@type": "ImageObject",
@@ -1919,8 +1926,26 @@
             .chatbot-float { bottom: 10px; }
             .chatbot-teaser { right: 64px; bottom: 12px; max-width: calc(100vw - 76px); }
         }
+
+        /* Selector de idioma */
+        .lang-switch-btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            border: 1.5px solid rgba(139, 90, 107, .35); background: #fff; color: #6B3A4B;
+            border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: .85rem; line-height: 1;
+            transition: border-color .15s ease, background .15s ease;
+        }
+        .lang-switch-btn:hover, .lang-switch-btn[aria-expanded="true"] { border-color: #6B3A4B; background: #FBF3F6; }
+        .lang-switch-menu { min-width: 9rem; border-radius: 12px; border: 1px solid rgba(139, 90, 107, .18);
+            box-shadow: 0 12px 30px rgba(107, 58, 75, .14); padding: 6px; }
+        .lang-switch-menu .dropdown-item { border-radius: 8px; font-weight: 600; color: #4A2C36 !important; padding: 8px 12px; }
+        .lang-switch-menu .dropdown-item:hover { background: #F6E8EC; }
+        .lang-switch-menu .dropdown-item.active { background: #6B3A4B; color: #fff !important; }
+        @media (max-width: 991.98px) {
+            .lang-switch { margin-right: 8px; }
+            .lang-switch-btn { padding: 6px 10px; }
+        }
     </style>
-    
+
     <!-- Bloque para scripts adicionales de páginas específicas -->
     {% block extra_head %}{% endblock %}
 </head>
@@ -1934,33 +1959,52 @@
     <nav class="navbar navbar-expand-lg navbar-light shadow-sm" style="background-color: rgba(255, 255, 255, 0.9); backdrop-filter: blur(15px);">
         <div class="container">
             <a class="navbar-brand d-flex flex-column" href="{{ url_for('index') }}" style="line-height: 1.2;">
-                <span style="font-size: 1.5rem; font-weight: 700; color: #8B5A6B;">Dra. Shirley Ramírez</span>
-                <span style="font-size: 0.85rem; font-weight: 400; color: var(--title-color);">Ginecóloga-Obstetra</span>
+                <span style="font-size: 1.5rem; font-weight: 700; color: #8B5A6B;">{{ 'Dr.' if ui_lang == 'en' else 'Dra.' }} Shirley Ramírez</span>
+                <span style="font-size: 0.85rem; font-weight: 400; color: var(--title-color);">{{ _('Ginecóloga-Obstetra') }}</span>
             </a>
-            
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-label="Toggle navigation" aria-controls="navbarNav" aria-expanded="false">
+
+            {# Selector de idioma: a la derecha del menú en computadora; junto al botón del menú en celular #}
+            <div class="dropdown lang-switch order-lg-last ms-auto ms-lg-3">
+                <button class="lang-switch-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                        aria-label="{{ _('Cambiar idioma') }}">
+                    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
+                    <span>{{ ui_lang|upper }}</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end lang-switch-menu">
+                    {% for codigo, nombre in idiomas_sitio %}
+                    <li>
+                        <a class="dropdown-item {% if codigo == ui_lang %}active{% endif %}" href="{{ url_idioma(codigo) }}"
+                           hreflang="{{ codigo }}" lang="{{ codigo }}" {% if codigo == ui_lang %}aria-current="true"{% endif %}>
+                            {{ nombre }}
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-label="{{ _('Abrir menú') }}" aria-controls="navbarNav" aria-expanded="false">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            
+
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">Inicio</a>
+                        <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">{{ _('Inicio') }}</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'about' %}active{% endif %}" href="{{ url_for('about') }}">Sobre Mí</a>
+                        <a class="nav-link {% if request.endpoint == 'about' %}active{% endif %}" href="{{ url_for('about') }}">{{ _('Sobre Mí') }}</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint in ('services', 'aesthetic_treatments') %}active{% endif %}" href="{{ url_for('services') }}">Servicios</a>
+                        <a class="nav-link {% if request.endpoint in ('services', 'aesthetic_treatments') %}active{% endif %}" href="{{ url_for('services') }}">{{ _('Servicios') }}</a>
                     </li>
                     <!-- Testimonios oculto del menú - solo accesible desde la página de inicio -->
                     <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'contact' %}active{% endif %}" href="{{ url_for('contact') }}">Contacto</a>
+                        <a class="nav-link {% if request.endpoint == 'contact' %}active{% endif %}" href="{{ url_for('contact') }}">{{ _('Contacto') }}</a>
                     </li>
                     <li class="nav-item">
                         <a class="btn btn-primary btn-cita-animated ms-2" href="{{ url_for('request_appointment') }}" style="font-size: 1.5rem; padding: 0.5rem 1.5rem;">
                             <i class="fas fa-calendar-plus me-2"></i>
-                            Solicitar Cita
+                            {{ _('Solicitar Cita') }}
                         </a>
                     </li>
                 </ul>
@@ -1989,9 +2033,9 @@
 
     {# Pie de página estilo /servicios (solo en páginas públicas) #}
     {% macro site_footer_copyright() %}
-        &copy; 2026 Dra. Shirley Ramírez. Todos los derechos reservados.
+        &copy; 2026 {{ 'Dr.' if ui_lang == 'en' else 'Dra.' }} Shirley Ramírez. {{ _('Todos los derechos reservados.') }}
         <span aria-hidden="true"> | </span>
-        Desarrollado por <a href="https://www.clinicrd.com/" target="_blank" rel="noopener noreferrer">ClinicRD</a>
+        {{ _('Desarrollado por') }} <a href="https://www.clinicrd.com/" target="_blank" rel="noopener noreferrer">ClinicRD</a>
     {% endmacro %}
 
     {% set SHOW_SITE_FOOTER = request.endpoint in [
@@ -2002,25 +2046,25 @@
     ] %}
     {% if SHOW_SITE_FOOTER %}
     <footer class="site-footer-cta" role="contentinfo">
-        {% set fkr = request.endpoint == 'seo_jinekolojis_santo_domingo' %}
-        {% set wa_footer = 'https://wa.me/18297405073?text=Bonjou%20Dokt%C3%A8%2C%20mwen%20ta%20renmen%20pran%20yon%20randevou%20(jinekol%C3%B2g).' if fkr else 'https://wa.me/18297405073?text=Hola,%20me%20gustar%C3%ADa%20agendar%20una%20consulta' %}
+        {% set fkr = ui_lang == 'ht' %}
+        {% set wa_footer = {'ht': 'https://wa.me/18297405073?text=Bonjou%20Dokt%C3%A8%2C%20mwen%20ta%20renmen%20pran%20yon%20randevou%20(jinekol%C3%B2g).', 'en': 'https://wa.me/18297405073?text=Hello%2C%20I%20would%20like%20to%20schedule%20an%20appointment'}.get(ui_lang, 'https://wa.me/18297405073?text=Hola,%20me%20gustar%C3%ADa%20agendar%20una%20consulta') %}
         <div class="container">
             {# 1) Invitación + las dos acciones principales #}
             <div class="site-footer-top">
-                <h2>{{ 'Ou pare pou pran swen sante w?' if fkr else '¿Lista para cuidar tu salud?' }}</h2>
+                <h2>{{ _('¿Lista para cuidar tu salud?') }}</h2>
                 <div class="site-footer-actions">
-                    {% if not fkr %}
+                    {% if request.endpoint != 'seo_jinekolojis_santo_domingo' %}
                     <a class="site-footer-btn" href="{{ url_for('request_appointment') }}">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path fill="currentColor" d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1.5A2.5 2.5 0 0 1 22 6.5v13A2.5 2.5 0 0 1 19.5 22h-15A2.5 2.5 0 0 1 2 19.5v-13A2.5 2.5 0 0 1 4.5 4H6V3a1 1 0 0 1 1-1zm0 5H4v12.5c0 .28.22.5.5.5h15c.28 0 .5-.22.5-.5V7h-3v1a1 1 0 1 1-2 0V7H8v1a1 1 0 1 1-2 0V7z"/>
                             <path fill="currentColor" d="M6.5 10.5h3v3h-3v-3zm4.5 0h3v3h-3v-3zm4.5 0h3v3h-3v-3zM6.5 15h3v3h-3v-3zm4.5 0h3v3h-3v-3z"/>
                         </svg>
-                        Agendar cita
+                        {{ _('Agendar cita') }}
                     </a>
                     {% endif %}
                     <a class="site-footer-btn site-footer-btn--wa" href="{{ wa_footer }}" target="_blank" rel="noopener noreferrer"
                        data-gtm-event="whatsapp_click" data-gtm-location="footer"
-                       aria-label="{{ 'Pran randevou sou WhatsApp' if fkr else 'Agendar por WhatsApp' }}">
+                       aria-label="{{ _('Agendar por WhatsApp') }}">
                         <svg viewBox="0 0 32 32" aria-hidden="true">
                             <path fill="currentColor" d="M19.11 17.2c-.26-.13-1.54-.76-1.78-.85-.24-.09-.42-.13-.6.13-.18.26-.69.85-.85 1.03-.15.18-.31.2-.57.07-.26-.13-1.11-.41-2.12-1.3-.78-.7-1.31-1.56-1.46-1.82-.15-.26-.02-.4.11-.53.11-.11.26-.31.39-.46.13-.15.18-.26.26-.44.09-.18.04-.33-.02-.46-.07-.13-.6-1.45-.82-1.99-.22-.53-.44-.46-.6-.46h-.52c-.18 0-.46.07-.7.33-.24.26-.93.91-.93 2.23 0 1.32.95 2.59 1.09 2.77.13.18 1.87 2.86 4.54 4.01.64.28 1.14.44 1.52.56.64.2 1.22.17 1.68.1.51-.08 1.54-.63 1.76-1.24.22-.61.22-1.13.15-1.24-.06-.11-.24-.18-.5-.31z"/>
                             <path fill="currentColor" d="M16.02 3.2c-7.05 0-12.8 5.75-12.8 12.8 0 2.26.6 4.47 1.73 6.41L3.2 28.8l6.56-1.72a12.75 12.75 0 0 0 6.26 1.64h.01c7.05 0 12.8-5.75 12.8-12.8s-5.75-12.8-12.81-12.8zm0 22.2h-.01c-1.94 0-3.84-.52-5.5-1.51l-.39-.23-3.89 1.02 1.04-3.79-.25-.39a9.98 9.98 0 0 1-1.55-5.4c0-5.52 4.49-10.01 10.01-10.01 5.52 0 10.01 4.49 10.01 10.01s-4.49 10.01-10.01 10.01z"/>
@@ -2029,7 +2073,7 @@
                     </a>
                     <a class="site-footer-btn site-footer-btn--ig" href="https://www.instagram.com/dra.ramirezr/" target="_blank" rel="noopener noreferrer"
                        data-gtm-event="instagram_click" data-gtm-location="footer"
-                       aria-label="{{ 'Swiv nou sou Instagram' if fkr else 'Síguenos en Instagram' }}">
+                       aria-label="{{ _('Síguenos en Instagram') }}">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H7zm5 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5zm5.25-3.75a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1z"/></svg>
                         Instagram
                     </a>
@@ -2041,7 +2085,7 @@
                     <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
                     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                 </svg>
-                        {{ 'Kite yon kòmantè' if fkr else 'Déjanos tu comentario' }}
+                        {{ _('Déjanos tu comentario') }}
                     </a>
                 </div>
             </div>
@@ -2049,7 +2093,7 @@
             {# 2) Dos columnas: contacto · páginas #}
             <div class="site-footer-grid">
                 <div class="site-footer-col">
-                    <h3 class="site-footer-h">{{ 'Kontak' if fkr else 'Contacto' }}</h3>
+                    <h3 class="site-footer-h">{{ _('Contacto') }}</h3>
                     <ul class="site-footer-list">
                         <li>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
@@ -2061,29 +2105,29 @@
                         </li>
                     </ul>
                     {% if site_maps_url %}
-                    <a class="site-footer-more" href="{{ site_maps_url }}" target="_blank" rel="noopener noreferrer">{{ 'Kijan pou rive' if fkr else 'Cómo llegar' }} <span aria-hidden="true">→</span></a>
+                    <a class="site-footer-more" href="{{ site_maps_url }}" target="_blank" rel="noopener noreferrer">{{ _('Cómo llegar') }} <span aria-hidden="true">→</span></a>
                     {% endif %}
                 </div>
 
-                <nav class="site-footer-col" aria-label="Atención ginecológica por zona y servicio">
-                    <h3 class="site-footer-h">{{ 'Nan zòn ou' if fkr else 'Atención en tu zona' }}</h3>
+                <nav class="site-footer-col" aria-label="{{ _('Atención ginecológica por zona y servicio') }}">
+                    <h3 class="site-footer-h">{{ _('Atención en tu zona') }}</h3>
                     <ul class="site-footer-links">
-                        <li><a href="{{ url_for('seo_ginecologa_santo_domingo') }}">Ginecóloga en Santo Domingo Este</a></li>
-                        <li><a href="{{ url_for('seo_control_embarazo') }}">Control de embarazo</a></li>
-                        <li><a href="{{ url_for('seo_chequeo_ginecologico') }}">Chequeo ginecológico</a></li>
-                        <li><a href="{{ url_for('seo_ginecologa_ars') }}">Ginecóloga que acepta ARS</a></li>
-                        <li><a href="{{ url_for('seo_primera_consulta') }}">Primera consulta ginecológica</a></li>
-                        <li><a href="{{ url_for('seo_jinekolojis_santo_domingo') }}">Jinekològ (Kreyòl)</a></li>
-                        {% if hay_articulos %}<li><a href="{{ url_for('articulos_lista') }}">Artículos de salud</a></li>{% endif %}
-                        {% if fkr %}<li><a href="{{ url_for('pagar_consulta_ht') }}" lang="ht">Peye konsiltasyon depi aletranje</a></li>{% else %}<li><a href="{{ url_for('pagar_consulta') }}">Pagar consulta desde el extranjero</a></li>{% endif %}
+                        <li><a href="{{ url_for('seo_ginecologa_santo_domingo') }}">{{ _('Ginecóloga en Santo Domingo Este') }}</a></li>
+                        <li><a href="{{ url_for('seo_control_embarazo') }}">{{ _('Control de embarazo') }}</a></li>
+                        <li><a href="{{ url_for('seo_chequeo_ginecologico') }}">{{ _('Chequeo ginecológico') }}</a></li>
+                        <li><a href="{{ url_for('seo_ginecologa_ars') }}">{{ _('Ginecóloga que acepta ARS') }}</a></li>
+                        <li><a href="{{ url_for('seo_primera_consulta') }}">{{ _('Primera consulta ginecológica') }}</a></li>
+                        <li><a href="{{ url_sin_idioma('seo_jinekolojis_santo_domingo') }}" lang="ht">Jinekològ (Kreyòl)</a></li>
+                        {% if hay_articulos %}<li><a href="{{ url_for('articulos_lista') }}">{{ _('Artículos de salud') }}</a></li>{% endif %}
+                        {% if fkr %}<li><a href="{{ url_sin_idioma('pagar_consulta_ht') }}" lang="ht">Peye konsiltasyon depi aletranje</a></li>{% else %}<li><a href="{{ url_for('pagar_consulta') }}">{{ _('Pagar consulta desde el extranjero') }}</a></li>{% endif %}
                     </ul>
                 </nav>
             </div>
 
             {# 3) Seguros (misma lista que usa Sofía) + copyright #}
             <div class="site-footer-bottom">
-                <p class="site-footer-ars" aria-label="Seguros médicos aceptados">
-                    <strong>{{ 'Asirans nou aksepte:' if fkr else 'Seguros aceptados:' }}</strong>
+                <p class="site-footer-ars" aria-label="{{ _('Seguros médicos aceptados') }}">
+                    <strong>{{ _('Seguros aceptados:') }}</strong>
                     {{ ars_aceptadas|join(' · ')|replace('SENASA', 'Senasa') }}
                 </p>
                 <div class="site-footer-copy" data-nosnippet>
@@ -2108,40 +2152,39 @@
     {# Instagram y "Agendar cita" ya no flotan: Instagram está en el pie de página y la cita en el menú y en Sofía #}
 
     <!-- Chat (Sofía) -->
-    {% set chat_kr = request.endpoint in ('seo_jinekolojis_santo_domingo', 'pagar_consulta_ht') %}
     <button type="button" id="chatbotToggle" class="float-button chatbot-float"
-            aria-controls="chatbotPanel" aria-expanded="false" title="{{ 'Pale ak Sofía' if chat_kr else 'Chatea con Sofía' }}">
+            aria-controls="chatbotPanel" aria-expanded="false" title="{{ _('Chatea con Sofía') }}">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2zm3 6v2h2V9H7zm4 0v2h2V9h-2zm4 0v2h2V9h-2z"/></svg>
-        <span class="visually-hidden">{{ 'Louvri chat la' if chat_kr else 'Abrir chat' }}</span>
+        <span class="visually-hidden">{{ _('Abrir chat') }}</span>
     </button>
 
-    <div id="chatbotPanel" class="chatbot-panel" role="dialog" aria-label="{{ 'Chat ak Sofía, asistan vityèl' if chat_kr else 'Chat con Sofía, asistente virtual' }}">
+    <div id="chatbotPanel" class="chatbot-panel" role="dialog" aria-label="{{ _('Chat con Sofía, asistente virtual') }}">
         <div class="chatbot-header">
             <div class="chatbot-title">
                 <span class="chatbot-avatar" aria-hidden="true">S</span>
                 <div class="chatbot-title-text">
-                    <span class="chatbot-title-name">{{ 'Sofía · Asistan vityèl' if chat_kr else 'Sofía · Asistente virtual' }}</span>
-                    <span class="chatbot-title-sub"><span class="chatbot-status"><span class="chatbot-status-dot"></span>{{ 'Disponib' if chat_kr else 'En línea' }}</span></span>
+                    <span class="chatbot-title-name">{{ _('Sofía · Asistente virtual') }}</span>
+                    <span class="chatbot-title-sub"><span class="chatbot-status"><span class="chatbot-status-dot"></span>{{ _('En línea') }}</span></span>
                 </div>
             </div>
             <div class="chatbot-header-actions">
-                <button type="button" id="chatbotWhatsApp" class="chatbot-header-btn" {% if chat_kr %}title="Ekri sou WhatsApp" aria-label="Ekri sou WhatsApp"{% else %}title="Escribir por WhatsApp" aria-label="Escribir por WhatsApp"{% endif %}>
+                <button type="button" id="chatbotWhatsApp" class="chatbot-header-btn" title="{{ _('Escribir por WhatsApp') }}" aria-label="{{ _('Escribir por WhatsApp') }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.1 2C6.6 2 2.1 6.5 2.1 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.8 1.2 5.5 0 10-4.5 10-10S17.6 2 12.1 2zm0 18.2c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-3.1.8.8-3-.2-.3c-.8-1.3-1.2-2.7-1.2-4.3 0-4.5 3.7-8.2 8.2-8.2s8.2 3.7 8.2 8.2-3.7 8.1-8.3 8.1z"/></svg>
                 </button>
-                <button type="button" id="chatbotClear" class="chatbot-header-btn" {% if chat_kr %}title="Nouvo konvèsasyon" aria-label="Nouvo konvèsasyon"{% else %}title="Nueva conversación" aria-label="Nueva conversación"{% endif %}>
+                <button type="button" id="chatbotClear" class="chatbot-header-btn" title="{{ _('Nueva conversación') }}" aria-label="{{ _('Nueva conversación') }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
                 </button>
-                <button type="button" id="chatbotClose" class="chatbot-close" {% if chat_kr %}title="Fèmen" aria-label="Fèmen chat la"{% else %}title="Cerrar" aria-label="Cerrar chat"{% endif %}>
+                <button type="button" id="chatbotClose" class="chatbot-close" title="{{ _('Cerrar') }}" aria-label="{{ _('Cerrar chat') }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg>
                 </button>
             </div>
         </div>
-        <div class="chatbot-disclaimer">{% if chat_kr %}Sofía se yon asistan vityèl: li pa bay dyagnostik. Si gen yon ijans, rele 911. Nou kenbe konvèsasyon yo san done kontak pou nou ka bay pi bon swen.{% else %}Sofía es una asistente virtual: no da diagnósticos. Ante una emergencia, llama al 911. Guardamos las conversaciones sin datos de contacto para mejorar la atención.{% endif %}</div>
+        <div class="chatbot-disclaimer">{{ _('Sofía es una asistente virtual: no da diagnósticos. Ante una emergencia, llama al 911. Guardamos las conversaciones sin datos de contacto para mejorar la atención.') }}</div>
         <div id="chatbotMessages" class="chatbot-messages" aria-live="polite"></div>
         <div id="chatbotChips" class="chatbot-chips"></div>
         <form id="chatbotForm" class="chatbot-input" autocomplete="off">
-            <input id="chatbotInput" type="text" maxlength="1000" {% if chat_kr %}placeholder="Ekri mesaj ou…" aria-label="Ekri mesaj ou"{% else %}placeholder="Escribe tu mensaje…" aria-label="Escribe tu mensaje"{% endif %}>
-            <button type="submit" class="chatbot-send" aria-label="{{ 'Voye' if chat_kr else 'Enviar' }}">
+            <input id="chatbotInput" type="text" maxlength="1000" placeholder="{{ _('Escribe tu mensaje…') }}" aria-label="{{ _('Escribe tu mensaje') }}">
+            <button type="submit" class="chatbot-send" aria-label="{{ _('Enviar') }}">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg>
             </button>
         </form>
@@ -2249,7 +2292,8 @@
             // Link público solicitado (conversión). En local, el link interno también funciona.
             const APPT_URL_PUBLIC = 'https://www.draramirez.com/solicitar-cita';
             const APPT_URL_INTERNAL = '{{ url_for('request_appointment') }}';
-            const APPT_URL = APPT_URL_PUBLIC || APPT_URL_INTERNAL;
+            // En inglés/kreyòl: el formulario en el idioma de la página (/en/..., /ht/...)
+            const APPT_URL = {{ 'APPT_URL_PUBLIC || APPT_URL_INTERNAL' if ui_lang == 'es' else 'APPT_URL_INTERNAL' }};
             const FAQ_URL = "{{ url_for('static', filename='data/chatbot_faq_dataset.json') }}?v=5";
 
             const toggleBtn = document.getElementById('chatbotToggle');
@@ -2320,20 +2364,43 @@
             const setAiHistory = (h) => {
                 try { localStorage.setItem(AI_HISTORY_KEY, JSON.stringify((h || []).slice(-30))); } catch (_) {}
             };
-            const PAGE_KREYOL = {{ 'true' if request.endpoint in ('seo_jinekolojis_santo_domingo', 'pagar_consulta_ht') else 'false' }};
+            // Textos de la ventana de Sofía en el idioma de la página (las respuestas las da el servidor)
+            const SOFIA_T = {
+                manana: {{ _('Buenos días')|tojson }},
+                tarde: {{ _('Buenas tardes')|tojson }},
+                noche: {{ _('Buenas noches')|tojson }},
+                saludo: {{ _('{saludo} 😊 Soy Sofía, la asistente virtual del consultorio de la Dra. Shirley. ¿En qué puedo ayudarte?')|tojson }},
+                botonCita: {{ _('📅 Agendar cita')|tojson }},
+                enviarCita: {{ _('Quiero agendar una cita')|tojson }},
+                escribiendo: {{ _('Escribiendo')|tojson }},
+                hoy: {{ _('Hoy')|tojson }},
+                ayer: {{ _('Ayer')|tojson }},
+                verMapa: {{ _('📍 Ver ubicación en Google Maps')|tojson }},
+                escribirWa: {{ _('Escribir por WhatsApp')|tojson }},
+                leerArticulo: {{ _('📖 Leer el artículo')|tojson }},
+                ocupada: {{ _('Dame un momento, estoy recibiendo muchos mensajes. Inténtalo de nuevo en un minuto, por favor.')|tojson }},
+                cerrar: {{ _('Cerrar')|tojson }},
+                sinIa: {{ _('Ahora mismo no puedo responder por aquí. Puedes pedir tu cita con el formulario en línea o escribirnos por WhatsApp.')|tojson }},
+                botonFormulario: {{ _('Pedir cita en línea')|tojson }},
+                waDesdeWeb: {{ _('Hola, les escribo desde la página web.')|tojson }}
+            };
+            // El bot de respuestas fijas (respaldo si la IA no responde) solo existe en español:
+            // en inglés y kreyòl se ofrece el formulario y WhatsApp en el idioma de la página.
+            const RESPALDO_EN_ESPANOL = {{ 'true' if ui_lang == 'es' else 'false' }};
+            const mostrarSinIa = () => {
+                renderBotCard(null, [SOFIA_T.sinIa], [
+                    { type: 'book', label: SOFIA_T.botonFormulario, href: APPT_URL },
+                    { type: 'wa', label: 'WhatsApp', message: SOFIA_T.waDesdeWeb }
+                ]);
+            };
             const sofiaGreeting = () => {
                 const h = new Date().getHours();
-                if (PAGE_KREYOL) {
-                    const bonjou = h < 12 ? 'Bonjou' : 'Bonswa';
-                    return `${bonjou} 😊 Mwen se Sofía, asistan vityèl kabinè Dr. Shirley. Kijan mwen ka ede w?`;
-                }
-                const saludo = h < 12 ? 'Buenos días' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
-                return `${saludo} 😊 Soy Sofía, la asistente virtual del consultorio de la Dra. Shirley. ¿En qué puedo ayudarte?`;
+                // En kreyòl solo se usan dos saludos: Bonjou (mañana) y Bonswa (tarde y noche)
+                const saludo = h < 12 ? SOFIA_T.manana : (h < 19 ? SOFIA_T.tarde : SOFIA_T.noche);
+                return SOFIA_T.saludo.replace('{saludo}', saludo);
             };
             // Botones de inicio bajo el saludo: guían a quien escribe poco o no sabe por dónde empezar
-            const sofiaStartButtons = () => PAGE_KREYOL
-                ? [{ texto: '📅 Pran randevou', enviar: 'Mwen vle pran yon randevou' }]
-                : [{ texto: '📅 Agendar cita', enviar: 'Quiero agendar una cita' }];
+            const sofiaStartButtons = () => [{ texto: SOFIA_T.botonCita, enviar: SOFIA_T.enviarCita }];
             const showSofiaStart = () => {
                 try {
                     if (!AI_ON || getAiHistory().length !== 1) return;
@@ -2605,7 +2672,7 @@
                 const el = document.createElement('div');
                 el.className = 'chatbot-msg bot';
                 el.dataset.typing = '1';
-                el.innerHTML = `<div class="chatbot-typing" aria-label="${PAGE_KREYOL ? 'Ap ekri' : 'Escribiendo'}"><span></span><span></span><span></span></div>`;
+                el.innerHTML = `<div class="chatbot-typing" aria-label="${SOFIA_T.escribiendo}"><span></span><span></span><span></span></div>`;
                 messagesEl.appendChild(el);
                 messagesEl.scrollTop = messagesEl.scrollHeight;
                 return el;
@@ -2631,9 +2698,13 @@
                 messagesEl.prepend(sep);
             };
 
+            // Hora y fecha de los mensajes según el idioma (kreyòl: 24 h y meses escritos a mano,
+            // porque los navegadores no traen el formato de fecha en kreyòl)
+            const CHAT_LOCALE = {{ {'en': 'en-US', 'ht': 'fr-HT'}.get(ui_lang, 'es-DO')|tojson }};
+            const MESES_HT = ['jan', 'fev', 'mas', 'avr', 'me', 'jen', 'jiy', 'out', 'sep', 'okt', 'nov', 'des'];
             const formatTime = (ms) => {
                 try {
-                    return new Intl.DateTimeFormat('es-DO', { hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
+                    return new Intl.DateTimeFormat(CHAT_LOCALE, { hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
                 } catch (_) {
                     const d = new Date(ms);
                     const hh = String(d.getHours()).padStart(2, '0');
@@ -2649,10 +2720,14 @@
                 const today = startOfDay(now);
                 const that = startOfDay(new Date(ms));
                 const diffDays = Math.round((today - that) / 86400000);
-                if (diffDays === 0) return PAGE_KREYOL ? 'Jodi a' : 'Hoy';
-                if (diffDays === 1) return PAGE_KREYOL ? 'Yè' : 'Ayer';
+                if (diffDays === 0) return SOFIA_T.hoy;
+                if (diffDays === 1) return SOFIA_T.ayer;
+                if (CHAT_LOCALE === 'fr-HT') {
+                    const d = new Date(ms);
+                    return `${d.getDate()} ${MESES_HT[d.getMonth()]}`;
+                }
                 try {
-                    return new Intl.DateTimeFormat('es-DO', { day: 'numeric', month: 'short' }).format(new Date(ms));
+                    return new Intl.DateTimeFormat(CHAT_LOCALE, { day: 'numeric', month: 'short' }).format(new Date(ms));
                 } catch (_) {
                     const d = new Date(ms);
                     const day = d.getDate();
@@ -2691,6 +2766,10 @@
                     addMessage('bot', greet);
                     showSofiaStart();
                     setLastActivity();
+                    return;
+                }
+                if (!RESPALDO_EN_ESPANOL) {
+                    mostrarSinIa();
                     return;
                 }
                 const ctx = getContext();
@@ -3521,7 +3600,7 @@
 
             if (waBtn) {
                 waBtn.addEventListener('click', () => {
-                    const waText = `Hola Dra. Shirley, escribo desde ${pageName}.`;
+                    const waText = RESPALDO_EN_ESPANOL ? `Hola Dra. Shirley, escribo desde ${pageName}.` : SOFIA_T.waDesdeWeb;
                     window.open(makeWaLink(waText), '_blank', 'noopener,noreferrer');
                     setLastActivity();
                 });
@@ -4069,9 +4148,9 @@
                     const isMaps = /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(url);
                     const isWa = /wa\.me\//i.test(url);
                     const isArt = /\/articulos\/[a-z0-9-]+\/?$/i.test(url);
-                    const label = isMaps ? '📍 Ver ubicación en Google Maps'
-                        : (isWa ? 'Escribir por WhatsApp'
-                        : (isArt ? (PAGE_KREYOL ? '📖 Li atik la' : '📖 Leer el artículo') : url));
+                    const label = isMaps ? SOFIA_T.verMapa
+                        : (isWa ? SOFIA_T.escribirWa
+                        : (isArt ? SOFIA_T.leerArticulo : url));
                     const cls = isMaps || isWa || isArt ? ` class="chatbot-action-btn${isWa ? ' chatbot-action-btn--wa' : ' chatbot-action-btn--book'}"` : '';
                     return `<a href="${url}" target="_blank" rel="noopener noreferrer"${cls}>${label}</a>`;
                 });
@@ -4125,7 +4204,7 @@
                     const data = await res.json().catch(() => ({}));
                     removeTyping();
                     if (res.status === 429) {
-                        addMessage('bot', 'Dame un momento, estoy recibiendo muchos mensajes. Inténtalo de nuevo en un minuto, por favor.');
+                        addMessage('bot', SOFIA_T.ocupada);
                     } else if (!res.ok || !data.reply) {
                         throw new Error('sofia_' + res.status);
                     } else {
@@ -4140,6 +4219,10 @@
                     // IA no disponible: seguir con el bot de respuestas fijas sin perder el mensaje
                     removeTyping();
                     AI_ON = false;
+                    if (!RESPALDO_EN_ESPANOL) {
+                        mostrarSinIa();
+                        return;
+                    }
                     messagesEl.lastElementChild && messagesEl.lastElementChild.classList.contains('user') && messagesEl.lastElementChild.remove();
                     send(trimmed);
                 } finally {
@@ -4153,6 +4236,13 @@
                 input.value = '';
                 if (AI_ON) {
                     sendToSofia(value);
+                    return;
+                }
+                if (!RESPALDO_EN_ESPANOL) {
+                    const v = (value || '').trim();
+                    if (!v) return;
+                    addMessage('user', v);
+                    mostrarSinIa();
                     return;
                 }
                 const flow = getFlow();
@@ -4269,7 +4359,7 @@
                 bubble.textContent = sofiaGreeting();
                 const closeX = document.createElement('span');
                 closeX.className = 'chatbot-teaser-x';
-                closeX.setAttribute('aria-label', PAGE_KREYOL ? 'Fèmen' : 'Cerrar');
+                closeX.setAttribute('aria-label', SOFIA_T.cerrar);
                 closeX.textContent = '×';
                 bubble.appendChild(closeX);
                 bubble.addEventListener('click', (e) => {
