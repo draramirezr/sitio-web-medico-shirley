@@ -314,6 +314,17 @@ def _paypal_link_env(nombre):
 
 PAYPAL_LINK_INSURANCE = _paypal_link_env('PAYPAL_LINK_INSURANCE')
 PAYPAL_LINK_NO_INSURANCE = _paypal_link_env('PAYPAL_LINK_NO_INSURANCE')
+
+# Botones de PayPal con API (Orders v2): la referencia PC-XXXXX viaja como número de factura
+# y el sitio confirma el pago al capturarlo. Variables en Railway (nunca en el código):
+#   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_MODE = sandbox | live
+# En modo sandbox los botones solo se muestran a usuarios del panel (para no cobrar "de mentira"
+# a pacientes reales); el resto sigue viendo los enlaces de PayPal de siempre.
+PAYPAL_CLIENT_ID = (os.getenv('PAYPAL_CLIENT_ID') or '').strip()
+PAYPAL_CLIENT_SECRET = (os.getenv('PAYPAL_CLIENT_SECRET') or '').strip()
+PAYPAL_MODE = 'live' if (os.getenv('PAYPAL_MODE') or '').strip().lower() == 'live' else 'sandbox'
+PAYPAL_API_BASE = 'https://api-m.paypal.com' if PAYPAL_MODE == 'live' else 'https://api-m.sandbox.paypal.com'
+PAYPAL_API_OK = bool(PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET)
 PAGO_CONSULTA_OPCIONES = {
     'con-seguro': {'titulo': 'Consulta con seguro', 'monto': '35.00', 'link': PAYPAL_LINK_INSURANCE},
     'sin-seguro': {'titulo': 'Consulta sin seguro', 'monto': '45.00', 'link': PAYPAL_LINK_NO_INSURANCE},
@@ -431,6 +442,7 @@ def security_and_performance_headers(response):
             "form-action 'self' https://wa.me https://www.draramirez.com; "
             "script-src 'self' 'unsafe-inline' "
             "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com "
+            "https://*.paypal.com https://*.paypalobjects.com "
             "https://*.googletagmanager.com https://www.google.com https://www.gstatic.com "
             "https://www.googleadservices.com https://googleads.g.doubleclick.net; "
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
@@ -443,8 +455,10 @@ def security_and_performance_headers(response):
             "https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com "
             "https://*.googletagmanager.com "
             "https://*.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://*.google.com "
-            "https://googleads.g.doubleclick.net https://www.googleadservices.com https://pagead2.googlesyndication.com; "
-            "frame-src https://*.googletagmanager.com https://www.google.com https://www.google.com/maps "
+            "https://googleads.g.doubleclick.net https://www.googleadservices.com https://pagead2.googlesyndication.com "
+            "https://*.paypal.com https://*.paypalobjects.com; "
+            "frame-src https://*.paypal.com https://*.paypalobjects.com "
+            "https://*.googletagmanager.com https://www.google.com https://www.google.com/maps "
             "https://www.google.com/maps/embed https://td.doubleclick.net;"
         )
     return response
@@ -6449,16 +6463,22 @@ def _guardar_pago_consulta(opcion, paciente, telefono, pagador, pagador_telefono
         conn.close()
 
 
-def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_telefono='', lang='es'):
+def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_telefono='', lang='es', con_api=False):
     """Aviso a la doctora: alguien va camino de PayPal. NO es una confirmación de pago."""
     from markupsafe import escape
     o = PAGO_CONSULTA_OPCIONES[opcion]
     idioma = 'Kreyòl (página en creole haitiano)' if lang == 'ht' else 'Español'
+    if con_api:
+        nota = (f'<strong>Importante:</strong> esto NO confirma el pago. Si la persona completa el pago, te llegará '
+                f'otro correo <strong>"✅ Pago confirmado {ref}"</strong>. En PayPal la referencia aparece como '
+                f'<strong>número de factura</strong>.')
+    else:
+        nota = (f'<strong>Importante:</strong> esto NO confirma el pago. Revisa en PayPal que llegó un pago de '
+                f'<strong>US${o["monto"]}</strong> con la referencia <strong>{ref}</strong> antes de darlo por pagado.')
     html = f"""
     <div style="font-family:Arial,sans-serif;max-width:560px;color:#333">
       <h2 style="color:#6B3A4B;margin:0 0 6px">Pago de consulta iniciado (sin confirmar)</h2>
-      <p style="margin:0 0 16px;color:#8a2c2c"><strong>Importante:</strong> esto NO confirma el pago. Revisa en PayPal
-         que llegó un pago de <strong>US${o['monto']}</strong> con la referencia <strong>{ref}</strong> antes de darlo por pagado.</p>
+      <p style="margin:0 0 16px;color:#8a2c2c">{nota}</p>
       <table style="border-collapse:collapse;width:100%">
         <tr><td style="padding:6px 0;color:#777">Referencia</td><td><strong>{ref}</strong></td></tr>
         <tr><td style="padding:6px 0;color:#777">Tipo</td><td>{escape(o['titulo'])} — US${o['monto']}</td></tr>
@@ -6473,6 +6493,247 @@ def _avisar_pago_consulta(ref, opcion, paciente, telefono, pagador, pagador_tele
     return send_email_api(to_email=EMAIL_DESTINATARIO,
                           subject=f'Pago de consulta iniciado {ref}{etiqueta} — {paciente} (verificar en PayPal)',
                           html_content=html)
+
+
+# ---------- PayPal Orders v2 (botones con referencia y confirmación automática) ----------
+
+_paypal_token_cache = {'token': None, 'expira': 0.0}
+
+
+def _paypal_botones_activos():
+    """Botones con API: en live para todos; en sandbox solo para usuarios del panel (pruebas)."""
+    if not PAYPAL_API_OK:
+        return False
+    if PAYPAL_MODE == 'live':
+        return True
+    try:
+        return bool(current_user.is_authenticated)
+    except Exception:
+        return False
+
+
+def _paypal_access_token():
+    """Token OAuth de PayPal, guardado en memoria hasta poco antes de vencer."""
+    import requests
+    ahora = time.time()
+    if _paypal_token_cache['token'] and ahora < _paypal_token_cache['expira']:
+        return _paypal_token_cache['token']
+    r = requests.post(f'{PAYPAL_API_BASE}/v1/oauth2/token', data={'grant_type': 'client_credentials'},
+                      auth=(PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET), timeout=15)
+    r.raise_for_status()
+    data = r.json()
+    _paypal_token_cache['token'] = data['access_token']
+    _paypal_token_cache['expira'] = ahora + max(60, int(data.get('expires_in') or 0) - 120)
+    return _paypal_token_cache['token']
+
+
+def _paypal_api(method, path, payload=None, request_id=None):
+    """Llama a la API REST de PayPal. Devuelve (status_code, json)."""
+    import requests
+    headers = {'Authorization': f'Bearer {_paypal_access_token()}', 'Content-Type': 'application/json'}
+    if request_id:
+        headers['PayPal-Request-Id'] = request_id  # evita órdenes/capturas duplicadas si se reintenta
+    r = requests.request(method, f'{PAYPAL_API_BASE}{path}', json=payload, headers=headers, timeout=20)
+    try:
+        cuerpo = r.json()
+    except ValueError:
+        cuerpo = {}
+    return r.status_code, cuerpo
+
+
+def _pagos_consulta_columnas_paypal(conn):
+    """Columnas para guardar la confirmación de PayPal (la tabla pudo crearse antes)."""
+    nuevas = {
+        'paypal_order_id': 'VARCHAR(40) NULL',
+        'paypal_capture_id': 'VARCHAR(40) NULL',
+        'paypal_email': 'VARCHAR(120) NULL',
+        'paypal_nombre': 'VARCHAR(120) NULL',
+        'paypal_modo': 'VARCHAR(10) NULL',
+        'pagado_at': 'TIMESTAMP NULL',
+    }
+    for col, tipo in nuevas.items():
+        if not conn.execute(f"SHOW COLUMNS FROM pagos_consulta LIKE '{col}'").fetchone():
+            conn.execute(f'ALTER TABLE pagos_consulta ADD COLUMN {col} {tipo}')
+
+
+def _avisar_pago_confirmado(ref, pago, captura_id, monto, payer_nombre, payer_email, estado='pagado'):
+    """Aviso a la doctora: PayPal confirmó el cobro (o lo dejó en revisión)."""
+    from markupsafe import escape
+    o = PAGO_CONSULTA_OPCIONES.get(pago.get('tipo')) or {'titulo': pago.get('tipo') or 'Consulta'}
+    prueba = PAYPAL_MODE != 'live'
+    aviso_prueba = ('<p style="margin:0 0 14px;padding:8px 12px;background:#fff3cd;border-radius:8px;color:#7a5b00">'
+                    '<strong>PRUEBA (sandbox):</strong> este pago no es dinero real.</p>') if prueba else ''
+    if estado == 'pagado':
+        titulo = '✅ Pago confirmado por PayPal'
+        texto = (f'PayPal confirmó el cobro de <strong>US${escape(monto)}</strong> para la referencia '
+                 f'<strong>{ref}</strong>. Ya puedes contactar al paciente para coordinar la cita.')
+    else:
+        titulo = '⏳ Pago en revisión en PayPal'
+        texto = (f'PayPal recibió el pago de <strong>US${escape(monto)}</strong> para la referencia <strong>{ref}</strong>, '
+                 f'pero lo dejó en revisión o el monto no coincide. Revísalo en PayPal antes de darlo por pagado.')
+    html = f"""
+    <div style="font-family:Arial,sans-serif;max-width:560px;color:#333">
+      {aviso_prueba}
+      <h2 style="color:#1e7a46;margin:0 0 6px">{titulo}</h2>
+      <p style="margin:0 0 16px">{texto}</p>
+      <table style="border-collapse:collapse;width:100%">
+        <tr><td style="padding:6px 0;color:#777">Referencia (n.º de factura en PayPal)</td><td><strong>{ref}</strong></td></tr>
+        <tr><td style="padding:6px 0;color:#777">ID de transacción PayPal</td><td><strong>{escape(captura_id)}</strong></td></tr>
+        <tr><td style="padding:6px 0;color:#777">Tipo</td><td>{escape(o['titulo'])}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Paciente</td><td>{escape(pago.get('paciente') or '')}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Teléfono (RD)</td><td>{escape(pago.get('telefono') or '')}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Pagó en PayPal</td><td>{escape(payer_nombre or 'No indicado')}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Correo PayPal de quien pagó</td><td>{escape(payer_email or 'No indicado')}</td></tr>
+        <tr><td style="padding:6px 0;color:#777">Teléfono de quien paga</td><td>{escape(pago.get('pagador_telefono') or 'No indicado')}</td></tr>
+      </table>
+    </div>"""
+    etiqueta = ' [PRUEBA]' if prueba else ''
+    asunto = '✅ Pago confirmado' if estado == 'pagado' else '⏳ Pago en revisión'
+    return send_email_api(to_email=EMAIL_DESTINATARIO,
+                          subject=f"{asunto} {ref}{etiqueta} — {pago.get('paciente') or ''} (US${monto})",
+                          html_content=html)
+
+
+@app.route('/pagar-consulta/paypal/orden', methods=['POST'])
+@rate_limit(max_requests=10, window=60)
+def pago_paypal_crear_orden():
+    """Crea la orden en PayPal con el monto y la referencia guardados en la sesión (nunca del navegador)."""
+    if not _paypal_botones_activos():
+        return jsonify({'error': 'no_disponible'}), 403
+    pend = session.get('pago_paypal') or {}
+    opcion = pend.get('opcion')
+    if opcion not in PAGO_CONSULTA_OPCIONES or not pend.get('ref'):
+        return jsonify({'error': 'sin_pago'}), 400
+    o = PAGO_CONSULTA_OPCIONES[opcion]
+    ref = pend['ref']
+    paciente = (pend.get('paciente') or '')[:60]
+    payload = {
+        'intent': 'CAPTURE',
+        'purchase_units': [{
+            'reference_id': ref,
+            'invoice_id': ref,
+            'custom_id': str(pend.get('id') or ''),
+            'description': f"{o['titulo']} - Paciente: {paciente}"[:127],
+            'soft_descriptor': 'DRA RAMIREZ',
+            'amount': {
+                'currency_code': 'USD',
+                'value': o['monto'],
+                'breakdown': {'item_total': {'currency_code': 'USD', 'value': o['monto']}},
+            },
+            'items': [{
+                'name': f"{o['titulo']} ({ref})"[:127],
+                'sku': ref,
+                'quantity': '1',
+                'category': 'DIGITAL_GOODS',
+                'unit_amount': {'currency_code': 'USD', 'value': o['monto']},
+            }],
+        }],
+        # application_context (y no payment_source.paypal) para que funcione igual con el botón de tarjeta
+        'application_context': {
+            'brand_name': 'Dra. Shirley Ramirez',
+            'shipping_preference': 'NO_SHIPPING',
+            'user_action': 'PAY_NOW',
+        },
+    }
+    try:
+        status, data = _paypal_api('POST', '/v2/checkout/orders', payload)
+    except Exception as e:
+        print(f"⚠️ PayPal crear orden {ref}: {type(e).__name__}: {e}")
+        return jsonify({'error': 'paypal'}), 502
+    if status not in (200, 201) or not data.get('id'):
+        print(f"⚠️ PayPal crear orden {ref}: HTTP {status} {str(data)[:400]}")
+        return jsonify({'error': 'paypal'}), 502
+    pend['order_id'] = data['id']
+    session['pago_paypal'] = pend
+    if pend.get('id'):
+        try:
+            conn = get_db_connection()
+            try:
+                _pagos_consulta_columnas_paypal(conn)
+                conn.execute('UPDATE pagos_consulta SET paypal_order_id = %s, paypal_modo = %s WHERE id = %s',
+                             (data['id'], PAYPAL_MODE, pend['id']))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception as e:
+            print(f"⚠️ PayPal {ref}: no se guardó la orden: {e}")
+    return jsonify({'id': data['id']})
+
+
+@app.route('/pagar-consulta/paypal/capturar', methods=['POST'])
+@rate_limit(max_requests=10, window=60)
+def pago_paypal_capturar():
+    """Captura la orden aprobada. Solo aquí el pago queda confirmado."""
+    if not _paypal_botones_activos():
+        return jsonify({'error': 'no_disponible'}), 403
+    pend = session.get('pago_paypal') or {}
+    order_id = ((request.get_json(silent=True) or {}).get('orderID') or '').strip()
+    if not order_id or order_id != pend.get('order_id'):
+        return jsonify({'error': 'orden_invalida'}), 400
+    ref = pend.get('ref') or ''
+    try:
+        status, data = _paypal_api('POST', f'/v2/checkout/orders/{order_id}/capture', {},
+                                   request_id=f'cap-{order_id}')
+    except Exception as e:
+        print(f"⚠️ PayPal capturar {ref}: {type(e).__name__}: {e}")
+        return jsonify({'error': 'paypal'}), 502
+
+    detalle = ((data.get('details') or [{}])[0] or {}).get('issue') if isinstance(data, dict) else None
+    if detalle == 'INSTRUMENT_DECLINED':
+        # La tarjeta o el método fue rechazado: el comprador puede intentar con otro
+        return jsonify({'error': 'rechazado', 'reintentar': True}), 422
+    if status not in (200, 201):
+        print(f"⚠️ PayPal capturar {ref}: HTTP {status} {str(data)[:400]}")
+        return jsonify({'error': 'paypal'}), 502
+
+    try:
+        captura = data['purchase_units'][0]['payments']['captures'][0]
+    except (KeyError, IndexError, TypeError):
+        captura = {}
+    estado_captura = (captura.get('status') or '').upper()
+    monto = (captura.get('amount') or {}).get('value') or ''
+    esperado = (PAGO_CONSULTA_OPCIONES.get(pend.get('opcion')) or {}).get('monto')
+    payer = data.get('payer') or {}
+    payer_nombre = ' '.join(x for x in [(payer.get('name') or {}).get('given_name'),
+                                        (payer.get('name') or {}).get('surname')] if x)
+    payer_email = payer.get('email_address') or ''
+
+    if estado_captura == 'COMPLETED' and monto == esperado:
+        nuevo_estado = 'pagado'
+    elif estado_captura in ('COMPLETED', 'PENDING'):
+        nuevo_estado = 'pendiente_revision'   # monto distinto o PayPal lo dejó en revisión
+    else:
+        nuevo_estado = 'fallido'
+
+    pago = {'tipo': pend.get('opcion'), 'paciente': pend.get('paciente'), 'telefono': pend.get('telefono'),
+            'pagador_telefono': pend.get('pagador_telefono')}
+    if pend.get('id'):
+        try:
+            conn = get_db_connection()
+            try:
+                _pagos_consulta_columnas_paypal(conn)
+                conn.execute('''UPDATE pagos_consulta
+                                SET estado = %s, paypal_capture_id = %s, paypal_email = %s, paypal_nombre = %s,
+                                    paypal_modo = %s, pagado_at = CASE WHEN %s = 'pagado' THEN NOW() ELSE pagado_at END
+                                WHERE id = %s''',
+                             (nuevo_estado, captura.get('id'), payer_email[:120] or None, payer_nombre[:120] or None,
+                              PAYPAL_MODE, nuevo_estado, pend['id']))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception as e:
+            print(f"⚠️ PayPal {ref}: pago capturado pero no se guardó en la base de datos: {e}")
+
+    if nuevo_estado in ('pagado', 'pendiente_revision'):
+        try:
+            _avisar_pago_confirmado(ref, pago, captura.get('id') or '', monto, payer_nombre, payer_email,
+                                    estado=nuevo_estado)
+        except Exception as e:
+            print(f"⚠️ PayPal {ref}: no se pudo enviar el aviso de pago confirmado: {e}")
+        session.pop('pago_paypal', None)
+        return jsonify({'ok': True, 'estado': nuevo_estado, 'ref': ref, 'transaccion': captura.get('id')})
+    print(f"⚠️ PayPal capturar {ref}: estado {estado_captura}")
+    return jsonify({'error': 'no_completado'}), 422
 
 
 # Mensajes de error del formulario de pago (español / kreyòl)
@@ -6512,7 +6773,8 @@ def pagar_consulta_ht():
 def _pagina_pago_consulta(lang):
     msg = _PAGO_ERRORES[lang]
     endpoint = 'pagar_consulta_ht' if lang == 'ht' else 'pagar_consulta'
-    opciones = {k: dict(v, disponible=bool(v['link'])) for k, v in PAGO_CONSULTA_OPCIONES.items()}
+    botones_api = _paypal_botones_activos()
+    opciones = {k: dict(v, disponible=bool(v['link']) or botones_api) for k, v in PAGO_CONSULTA_OPCIONES.items()}
     if request.method == 'GET':
         return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos={}, lang=lang)
 
@@ -6555,13 +6817,20 @@ def _pagina_pago_consulta(lang):
     ref = f"PC-{pago_id:05d}" if pago_id else f"PC-{secrets.token_hex(3).upper()}"
     try:
         _avisar_pago_consulta(ref, datos['opcion'], datos['paciente'], telefono, datos['pagador'],
-                              pagador_telefono, lang=lang)
+                              pagador_telefono, lang=lang, con_api=botones_api)
     except Exception as e:
         print(f"⚠️ pagar-consulta {ref}: no se pudo avisar a la doctora: {e}")
     o = opciones[datos['opcion']]
+    if botones_api:
+        # Lo que la orden de PayPal necesita queda en la sesión: el navegador no puede cambiar monto ni referencia
+        session['pago_paypal'] = {'id': pago_id, 'ref': ref, 'opcion': datos['opcion'],
+                                  'paciente': datos['paciente'], 'telefono': telefono,
+                                  'pagador_telefono': pagador_telefono}
     return render_template('pagar_consulta.html', opciones=opciones, errores={}, datos=datos, lang=lang,
                            paso_paypal={'ref': ref, 'titulo': o['titulo'], 'monto': o['monto'],
-                                        'link': o['link'], 'paciente': datos['paciente'], 'telefono': telefono})
+                                        'link': o['link'], 'paciente': datos['paciente'], 'telefono': telefono,
+                                        'api': botones_api, 'client_id': PAYPAL_CLIENT_ID if botones_api else '',
+                                        'modo': PAYPAL_MODE})
 
 
 @app.route('/articulos')

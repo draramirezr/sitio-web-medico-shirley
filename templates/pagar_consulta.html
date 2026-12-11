@@ -164,6 +164,26 @@
   .pago-resumen li strong { color: #4A2C36; text-align: right; }
   .pago-pasos-pp { text-align: left; max-width: 460px; margin: 0 auto 22px; color: #5A5A5A; line-height: 1.6; padding-left: 20px; }
   .pago-back { display: inline-block; margin-top: 14px; color: #8B5A6B !important; font-weight: 600; }
+  .pago-sandbox {
+    background: #fff3cd; color: #7a5b00; border-radius: 10px; padding: 8px 12px;
+    font-size: .85rem; font-weight: 700; margin: 0 auto 16px; max-width: 460px;
+  }
+  .pago-pp-intro { color: #5A5A5A; margin: 0 0 14px; }
+  .pago-pp-botones { max-width: 420px; margin: 0 auto; min-height: 50px; }
+  .pago-pp-error {
+    max-width: 420px; margin: 12px auto 0; padding: 10px 14px; border-radius: 10px;
+    background: #fdecee; color: #8a2c2c; font-size: .92rem;
+  }
+  .pago-pp-listo h2 {
+    font-family: "Playfair Display", "Playfair Display Fallback", serif;
+    color: #1e7a46 !important; font-size: 1.6rem; margin: 6px 0 10px;
+  }
+  .pago-pp-listo p { color: #5A5A5A; max-width: 460px; margin: 0 auto 10px; line-height: 1.6; }
+  .pago-pp-check {
+    width: 64px; height: 64px; border-radius: 50%; margin: 0 auto;
+    background: #e3f4ea; color: #1e7a46; font-size: 1.8rem;
+    display: flex; align-items: center; justify-content: center;
+  }
 
   @media (max-width: 680px) {
     .pago-hero { padding: 40px 0 34px; }
@@ -206,6 +226,26 @@
         <li><span>{{ 'Pasyan' if ht else 'Paciente' }}</span><strong>{{ paso_paypal.paciente }}</strong></li>
         <li><span>{{ 'Telefòn nan Dominikani' if ht else 'Teléfono en RD' }}</span><strong>{{ paso_paypal.telefono }}</strong></li>
       </ul>
+      {% if paso_paypal.api %}
+      {# ---------- Botones de PayPal (API): la referencia viaja como número de factura ---------- #}
+      {% if paso_paypal.modo != 'live' %}
+      <div class="pago-sandbox">MODO PRUEBA (sandbox): usa una cuenta de prueba de PayPal. No se cobra dinero real.</div>
+      {% endif %}
+      <div id="ppPagar">
+        <p class="pago-pp-intro">{{ 'Chwazi kijan pou peye: PayPal oswa kat kredi/debi.' if ht else 'Elige cómo pagar: con tu cuenta PayPal o con tarjeta de crédito/débito.' }}</p>
+        <div id="paypal-buttons" class="pago-pp-botones"></div>
+        <div id="ppCargando" class="pago-secure"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> {{ 'N ap chaje PayPal…' if ht else 'Cargando PayPal…' }}</div>
+        <div id="ppError" class="pago-pp-error" role="alert" hidden></div>
+        <p class="pago-secure"><i class="fas fa-lock" aria-hidden="true"></i> {{ 'Peman an fèt sou PayPal; sit sa a pa resevwa enfòmasyon kat ou.' if ht else 'El pago se procesa en PayPal; este sitio no recibe datos de tarjetas.' }}</p>
+        <a class="pago-back" href="{{ pago_url }}">← {{ 'Chanje enfòmasyon yo' if ht else 'Cambiar los datos' }}</a>
+      </div>
+      <div id="ppListo" class="pago-pp-listo" hidden>
+        <div class="pago-pp-check"><i class="fas fa-check" aria-hidden="true"></i></div>
+        <h2>{{ 'Peman an konfime!' if ht else '¡Pago confirmado!' }}</h2>
+        <p>{% if ht %}Mèsi. Nou resevwa peman pou referans <strong>{{ paso_paypal.ref }}</strong>. Klinik la ap kontakte <strong>{{ paso_paypal.paciente }}</strong> nan {{ paso_paypal.telefono }} pou fikse randevou a.{% else %}Gracias. Recibimos el pago de la referencia <strong>{{ paso_paypal.ref }}</strong>. El consultorio contactará a <strong>{{ paso_paypal.paciente }}</strong> al {{ paso_paypal.telefono }} para coordinar su cita.{% endif %}</p>
+        <p class="pago-secure" id="ppTransaccion"></p>
+      </div>
+      {% else %}
       <ol class="pago-pasos-pp">
         {% if ht %}
         <li>Peze <strong>Kontinye sou PayPal</strong>. PayPal ap louvri ak montan <strong>US${{ paso_paypal.monto }}</strong>.</li>
@@ -223,6 +263,7 @@
       </a>
       <p class="pago-secure">{{ 'Poko gen okenn peman ki fèt. Peman an fèt sèlman sou PayPal.' if ht else 'Aún no se ha realizado ningún pago. El pago solo se completa dentro de PayPal.' }}</p>
       <a class="pago-back" href="{{ pago_url }}">← {{ 'Chanje enfòmasyon yo' if ht else 'Cambiar los datos' }}</a>
+      {% endif %}
     </div>
 
   {% else %}
@@ -312,6 +353,67 @@
   </div>
 </section>
 
+{% if paso_paypal and paso_paypal.api %}
+<script>
+(function () {
+  var T = {{ ({
+    'error': 'Pa t kapab konekte ak PayPal. Eseye ankò oswa ekri nou sou WhatsApp.' if ht else 'No se pudo conectar con PayPal. Inténtalo de nuevo o escríbenos por WhatsApp.',
+    'rechazado': 'PayPal refize metòd peman sa a. Eseye ak yon lòt kat oswa kont.' if ht else 'PayPal rechazó ese método de pago. Prueba con otra tarjeta o cuenta.',
+    'cancelado': 'Ou anile peman an. Ou ka eseye ankò lè ou vle.' if ht else 'Cancelaste el pago. Puedes intentarlo de nuevo cuando quieras.',
+    'transaccion': 'ID tranzaksyon PayPal:' if ht else 'ID de transacción PayPal:',
+    'revision': 'PayPal resevwa peman an epi l ap revize l. Klinik la ap konfime w sa.' if ht else 'PayPal recibió el pago y lo está revisando. El consultorio te lo confirmará.'
+  })|tojson }};
+  var urls = {{ ({'orden': url_for('pago_paypal_crear_orden'), 'capturar': url_for('pago_paypal_capturar')})|tojson }};
+  var errBox = document.getElementById('ppError');
+  var cargando = document.getElementById('ppCargando');
+
+  function muestraError(msg) { errBox.textContent = msg; errBox.hidden = false; }
+  function limpiaError() { errBox.hidden = true; }
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    }).then(function (r) { return r.json().then(function (d) { d._status = r.status; return d; }); });
+  }
+
+  var s = document.createElement('script');
+  s.src = 'https://www.paypal.com/sdk/js?client-id={{ paso_paypal.client_id|urlencode }}'
+        + '&currency=USD&intent=capture&components=buttons&disable-funding=paylater,venmo'
+        {% if not ht %}+ '&locale=es_US'{% endif %};
+  s.onerror = function () { cargando.hidden = true; muestraError(T.error); };
+  s.onload = function () {
+    cargando.hidden = true;
+    paypal.Buttons({
+      style: { layout: 'vertical', shape: 'pill', label: 'pay', height: 48 },
+      createOrder: function () {
+        limpiaError();
+        return post(urls.orden).then(function (d) {
+          if (!d.id) throw new Error(d.error || 'orden');
+          return d.id;
+        });
+      },
+      onApprove: function (data, actions) {
+        return post(urls.capturar, { orderID: data.orderID }).then(function (d) {
+          if (d.reintentar) { muestraError(T.rechazado); return actions.restart(); }
+          if (!d.ok) { muestraError(T.error); return; }
+          document.getElementById('ppPagar').hidden = true;
+          var listo = document.getElementById('ppListo');
+          listo.hidden = false;
+          document.getElementById('ppTransaccion').textContent =
+            d.estado === 'pagado' ? (T.transaccion + ' ' + (d.transaccion || '')) : T.revision;
+          listo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (window.dataLayer) window.dataLayer.push({ event: 'paypal_pago_confirmado', pago_ref: d.ref });
+        });
+      },
+      onCancel: function () { muestraError(T.cancelado); },
+      onError: function () { muestraError(T.error); }
+    }).render('#paypal-buttons');
+  };
+  document.head.appendChild(s);
+})();
+</script>
+{% endif %}
 {% if not paso_paypal %}
 <script>
 (function () {
