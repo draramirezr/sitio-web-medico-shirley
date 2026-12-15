@@ -20,6 +20,13 @@
     color: #4A2C36 !important; -webkit-text-fill-color: currentColor !important; background: none !important;
     text-transform: none !important; letter-spacing: normal !important; margin: 0 0 .35rem !important; padding: 0 !important;
   }
+  .seo-sd-page .art-lista-h1 {
+    font-family: "Be Vietnam Pro", system-ui, sans-serif !important; font-weight: 800 !important;
+    font-size: clamp(1.7rem, 4vw, 2.4rem) !important; line-height: 1.2 !important; color: #4A2C36 !important;
+    -webkit-text-fill-color: currentColor !important; background: none !important; text-transform: none !important;
+  }
+  .seo-sd-page a.art-lista-doctora { color: #6B3A4B !important; -webkit-text-fill-color: currentColor !important; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .seo-sd-page a.art-lista-doctora:hover { color: #4A2C36 !important; }
   .seo-sd-page .list-group-item-action:hover .art-lista-titulo { color: #8B5A6B !important; text-decoration: underline; }
 </style>
 <section class="seo-sd-section seo-sd-page" style="padding-top: 2.5rem;">
@@ -27,10 +34,10 @@
     {% if no_encontrado %}
     <div class="alert alert-light border mb-4">Ese artículo ya no está disponible. Aquí tienes los demás.</div>
     {% endif %}
-    <h1 style="color:#4A2C36;font-weight:800;font-size:clamp(1.7rem, 4vw, 2.4rem);">Artículos de salud femenina</h1>
+    <h1 class="art-lista-h1">Artículos de salud femenina</h1>
     <p class="seo-sd-copy">
       Respuestas claras a las dudas que más nos hacen las pacientes, revisadas por la
-      <a href="{{ url_for('about') }}" style="color:#8B5A6B;">Dra. Shirley Ramírez</a>, ginecóloga y obstetra.
+      <a href="{{ url_for('about') }}" class="art-lista-doctora">Dra. Shirley Ramírez</a>, ginecóloga y obstetra.
     </p>
 
     {% if articulos %}

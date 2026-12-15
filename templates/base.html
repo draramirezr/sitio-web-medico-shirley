@@ -1378,6 +1378,10 @@
             color: var(--chat-muted);
             padding: 2px 4px;
         }
+        /* Avatar ilustrado de Sofía (static/images/sofia-avatar.svg) */
+        img.chatbot-avatar--sofia { width: 38px; height: 38px; border: 2px solid rgba(255, 255, 255, 0.85); background: #F6E4E9; }
+        .chatbot-teaser.con-avatar { display: flex; align-items: center; gap: 10px; padding-left: 10px; }
+        .chatbot-teaser-avatar { width: 40px; height: 40px; border-radius: 50%; flex: 0 0 auto; border: 2px solid #F2E2E6; background: #F6E4E9; }
         @keyframes chatbotTeaserIn {
             from { opacity: 0; transform: translateY(8px); }
             to { opacity: 1; transform: translateY(0); }
@@ -2167,7 +2171,7 @@
     <div id="chatbotPanel" class="chatbot-panel" role="dialog" aria-label="{{ _('Chat con Sofía, asistente virtual') }}">
         <div class="chatbot-header">
             <div class="chatbot-title">
-                <span class="chatbot-avatar" aria-hidden="true">S</span>
+                <img class="chatbot-avatar chatbot-avatar--sofia" src="{{ url_for('static', filename='images/sofia-avatar.svg') }}?v=1" alt="" width="34" height="34" loading="lazy" decoding="async">
                 <div class="chatbot-title-text">
                     <span class="chatbot-title-name">{{ _('Sofía · Asistente virtual') }}</span>
                     <span class="chatbot-title-sub"><span class="chatbot-status"><span class="chatbot-status-dot"></span>{{ _('En línea') }}</span></span>
@@ -2401,8 +2405,9 @@
             };
             const sofiaGreeting = () => {
                 const h = new Date().getHours();
-                // En kreyòl solo se usan dos saludos: Bonjou (mañana) y Bonswa (tarde y noche)
-                const saludo = h < 12 ? SOFIA_T.manana : (h < 19 ? SOFIA_T.tarde : SOFIA_T.noche);
+                // En kreyòl solo se usan dos saludos: Bonjou (mañana) y Bonswa (tarde y noche).
+                // De madrugada (antes de las 5:00 a. m.) se sigue diciendo "Buenas noches".
+                const saludo = h < 5 ? SOFIA_T.noche : (h < 12 ? SOFIA_T.manana : (h < 19 ? SOFIA_T.tarde : SOFIA_T.noche));
                 return SOFIA_T.saludo.replace('{saludo}', saludo);
             };
             // Botones de inicio bajo el saludo: guían a quien escribe poco o no sabe por dónde empezar
@@ -4361,8 +4366,16 @@
             const showTeaser = () => {
                 const bubble = document.createElement('button');
                 bubble.type = 'button';
-                bubble.className = 'chatbot-teaser';
-                bubble.textContent = sofiaGreeting();
+                bubble.className = 'chatbot-teaser con-avatar';
+                const avatar = document.createElement('img');
+                avatar.className = 'chatbot-teaser-avatar';
+                avatar.src = "{{ url_for('static', filename='images/sofia-avatar.svg') }}?v=1";
+                avatar.alt = '';
+                avatar.width = 40; avatar.height = 40;
+                const texto = document.createElement('span');
+                texto.textContent = sofiaGreeting();
+                bubble.appendChild(avatar);
+                bubble.appendChild(texto);
                 const closeX = document.createElement('span');
                 closeX.className = 'chatbot-teaser-x';
                 closeX.setAttribute('aria-label', SOFIA_T.cerrar);
