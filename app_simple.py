@@ -1050,6 +1050,108 @@ def dias_habiles_js():
     """Días habilitados en índice JS (getDay)."""
     return [r['js_day'] for r in obtener_horario_semanal_citas() if r['enabled']]
 
+
+# ---------------------------------------------------------------------------
+# Días bloqueados: fechas concretas en que la doctora no atiende (congreso,
+# viaje, feriado…). Mandan sobre el horario semanal en el formulario, Sofía,
+# la API de horarios y el reagendar del panel.
+# ---------------------------------------------------------------------------
+_TABLA_BLOQUEOS_LISTA = {'ok': False}
+BLOQUEO_MAX_DIAS = 90
+
+
+def _ensure_appointment_blocked_dates():
+    if _TABLA_BLOQUEOS_LISTA['ok']:
+        return
+    conn = get_db_connection()
+    try:
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS appointment_blocked_dates (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                fecha_inicio DATE NOT NULL,
+                fecha_fin DATE NOT NULL,
+                motivo VARCHAR(150) NULL,
+                creado_por VARCHAR(255) NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_bloqueo_fin (fecha_fin)
+            )
+        ''')
+        conn.commit()
+        _TABLA_BLOQUEOS_LISTA['ok'] = True
+    except Exception as e:
+        print(f"⚠️ No se pudo preparar appointment_blocked_dates: {e}")
+    finally:
+        conn.close()
+
+
+def _a_fecha(val):
+    """DATE/datetime/str de MySQL → date (o None)."""
+    from datetime import date as _date, datetime as _dt
+    if isinstance(val, _dt):
+        return val.date()
+    if isinstance(val, _date):
+        return val
+    try:
+        return _date.fromisoformat(str(val)[:10])
+    except Exception:
+        return None
+
+
+def obtener_bloqueos(desde=None, hasta=None):
+    """Bloqueos que tocan [desde, hasta] (por defecto: de hoy en adelante), ordenados por fecha."""
+    _ensure_appointment_blocked_dates()
+    desde = desde or obtener_fecha_rd()
+    conn = get_db_connection()
+    try:
+        if hasta:
+            rows = conn.execute(
+                'SELECT id, fecha_inicio, fecha_fin, motivo FROM appointment_blocked_dates '
+                'WHERE fecha_fin >= %s AND fecha_inicio <= %s ORDER BY fecha_inicio ASC',
+                (desde.isoformat(), hasta.isoformat()),
+            ).fetchall() or []
+        else:
+            rows = conn.execute(
+                'SELECT id, fecha_inicio, fecha_fin, motivo FROM appointment_blocked_dates '
+                'WHERE fecha_fin >= %s ORDER BY fecha_inicio ASC',
+                (desde.isoformat(),),
+            ).fetchall() or []
+    except Exception as e:
+        print(f"⚠️ obtener_bloqueos: {e}")
+        rows = []
+    finally:
+        conn.close()
+    out = []
+    for r in rows:
+        ini, fin = _a_fecha(r.get('fecha_inicio')), _a_fecha(r.get('fecha_fin'))
+        if ini and fin:
+            out.append({'id': int(r['id']), 'inicio': ini, 'fin': fin, 'motivo': (r.get('motivo') or '').strip()})
+    return out
+
+
+def fechas_bloqueadas(desde, hasta):
+    """Conjunto de date bloqueadas entre desde y hasta (inclusive)."""
+    from datetime import timedelta as _td
+    dias = set()
+    for b in obtener_bloqueos(desde, hasta):
+        d = max(b['inicio'], desde)
+        fin = min(b['fin'], hasta)
+        while d <= fin:
+            dias.add(d)
+            d += _td(days=1)
+    return dias
+
+
+def fecha_bloqueada(d):
+    d = _a_fecha(d)
+    return bool(d) and d in fechas_bloqueadas(d, d)
+
+
+def _fecha_larga_es(d):
+    """'martes 22 de diciembre' (para Sofía y el panel)."""
+    meses = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+             'septiembre', 'octubre', 'noviembre', 'diciembre')
+    return f"{DIAS_SEMANA_ES.get(d.weekday(), '').lower()} {d.day} de {meses[d.month - 1]}".strip()
+
 _SCHEMA_DAY_OF_WEEK = (
     'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
 )
@@ -4667,6 +4769,10 @@ def horarios_disponibles():
         fecha_obj = datetime.strptime(fecha, '%Y-%m-%d')
         dia_semana = fecha_obj.weekday()  # 0=Lunes … 6=Domingo
 
+        if fecha_bloqueada(fecha_obj.date()):
+            return jsonify({'horarios': [], 'rango': None, 'bloqueado': True,
+                            'dia': _t(DIAS_SEMANA_ES.get(dia_semana) or '')})
+
         cfg = horario_del_dia(dia_semana)
         if not cfg or not cfg.get('enabled'):
             return jsonify({'horarios': [], 'rango': None, 'dia': _t(DIAS_SEMANA_ES.get(dia_semana) or '')})
@@ -4774,11 +4880,12 @@ def _sofia_consultar_horarios(desde, dias_habiles=3):
     ahora_hm = _ahora_rd().strftime('%H:%M')
     resultado = []
     d = inicio
+    bloqueadas = fechas_bloqueadas(inicio, max_cita)
     conn = get_db_connection()
     try:
         while d <= max_cita and len(resultado) < dias_habiles:
             cfg = horario_del_dia(d.weekday())
-            if cfg and cfg.get('enabled'):
+            if cfg and cfg.get('enabled') and d not in bloqueadas:
                 slots = generar_slots_horario(cfg['start_time'], cfg['end_time'], cfg.get('slot_minutes') or 30)
                 ocupadas = conn.execute(
                     'SELECT appointment_time FROM appointments WHERE appointment_date = %s AND status != %s',
@@ -4854,10 +4961,7 @@ def _sofia_consultar_cita(args, client_ip):
         fecha_iso = fecha.isoformat() if hasattr(fecha, 'isoformat') else str(fecha or '')[:10]
         try:
             from datetime import date as _date
-            f = _date.fromisoformat(fecha_iso)
-            meses = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
-                     'septiembre', 'octubre', 'noviembre', 'diciembre')
-            dia_txt = f"{DIAS_SEMANA_ES.get(f.weekday(), '').lower()} {f.day} de {meses[f.month - 1]}".strip()
+            dia_txt = _fecha_larga_es(_date.fromisoformat(fecha_iso))
         except Exception:
             dia_txt = fecha_iso
         estado = (r.get('status') or 'pending').strip().lower()
@@ -5034,6 +5138,15 @@ def _sofia_horario_semanal():
                           f"a {chatbot_sofia.hora_12(cfg['end_time'])}")
         else:
             lineas.append(f"- {nombre}: no hay consulta")
+    try:
+        hoy = obtener_fecha_rd()
+        dias = sorted(fechas_bloqueadas(hoy, fecha_maxima_cita_rd(hoy)))
+    except Exception:
+        dias = []
+    if dias:
+        lineas.append('Fechas concretas en que la doctora NO atiende (no ofrezcas ni agendes esos días; '
+                      'si preguntan por qué, solo di que ese día no hay consulta): '
+                      + ', '.join(_fecha_larga_es(d) for d in dias[:20]))
     return '\n'.join(lineas)
 
 
@@ -5156,6 +5269,7 @@ def _render_request_appointment(form_data=None):
         fecha_max_cita_es=_fecha_corta(max_cita),
         cita_fecha_max_dias=CITA_FECHA_MAX_DIAS,
         dias_habiles_js=dias_habiles_js(),
+        fechas_bloqueadas_js=sorted(d.isoformat() for d in fechas_bloqueadas(hoy_rd, max_cita)),
         hint_dias_habiles=texto_hint_dias_habiles(),
         form_data=form_data or {},
     )
@@ -5290,7 +5404,7 @@ def request_appointment():
                                  dias=CITA_FECHA_MAX_DIAS), 'danger')
                         return _render_request_appointment(draft)
                     cfg_dia = horario_del_dia(fecha_cita.weekday())
-                    if not cfg_dia or not cfg_dia.get('enabled'):
+                    if not cfg_dia or not cfg_dia.get('enabled') or fecha_bloqueada(fecha_cita):
                         flash(_t('Ese día no está disponible para citas. Elige otro día habilitado.'), 'warning')
                         return _render_request_appointment(draft)
                     slots_ok = generar_slots_horario(
@@ -5840,11 +5954,123 @@ def admin_horario_citas():
             conn.close()
         return redirect(url_for('admin_horario_citas'))
 
+    hoy = obtener_fecha_rd()
     return render_template(
         'admin_horario_citas.html',
         schedule=obtener_horario_semanal_citas(),
         hint=texto_hint_dias_habiles(),
+        bloqueos=_bloqueos_con_citas(obtener_bloqueos(hoy)),
+        fecha_hoy_rd=hoy.isoformat(),
     )
+
+
+def _bloqueos_con_citas(bloqueos):
+    """Añade a cada bloqueo su texto de fechas y las citas activas que caen dentro (para reprogramarlas)."""
+    if not bloqueos:
+        return []
+    conn = get_db_connection()
+    try:
+        for b in bloqueos:
+            if b['inicio'] == b['fin']:
+                b['texto'] = _fecha_larga_es(b['inicio']).capitalize()
+            else:
+                b['texto'] = f"Del {_fecha_larga_es(b['inicio'])} al {_fecha_larga_es(b['fin'])}"
+            b['dias'] = (b['fin'] - b['inicio']).days + 1
+            try:
+                rows = conn.execute(
+                    '''SELECT id, first_name, last_name, appointment_date, appointment_time, status
+                       FROM appointments
+                       WHERE appointment_date BETWEEN %s AND %s
+                         AND status IN ('pending', 'confirmed')
+                       ORDER BY appointment_date ASC, appointment_time ASC''',
+                    (b['inicio'].isoformat(), b['fin'].isoformat()),
+                ).fetchall() or []
+            except Exception as e:
+                print(f"⚠️ _bloqueos_con_citas: {e}")
+                rows = []
+            citas = []
+            for r in rows:
+                raw = r.get('appointment_time')
+                if isinstance(raw, timedelta):
+                    s = int(raw.total_seconds())
+                    hhmm = f'{s // 3600:02d}:{(s % 3600) // 60:02d}'
+                else:
+                    hhmm = str(raw or '')[:5]
+                f = _a_fecha(r.get('appointment_date'))
+                citas.append({
+                    'id': r['id'],
+                    'nombre': f"{(r.get('first_name') or '').strip()} {(r.get('last_name') or '').strip()}".strip(),
+                    'fecha': _fecha_larga_es(f) if f else '',
+                    'hora': chatbot_sofia.hora_12(hhmm) if hhmm else '',
+                    'estado': 'confirmada' if r.get('status') == 'confirmed' else 'pendiente',
+                })
+            b['citas'] = citas
+    finally:
+        conn.close()
+    return bloqueos
+
+
+@app.route('/admin/horario-citas/bloquear', methods=['POST'])
+@login_required
+def admin_bloquear_fecha():
+    """Bloquea un día o un rango de días: nadie puede agendar ahí (formulario, Sofía, reagendar)."""
+    from datetime import date as _date
+    hoy = obtener_fecha_rd()
+    try:
+        inicio = _date.fromisoformat((request.form.get('fecha_inicio') or '').strip()[:10])
+    except ValueError:
+        flash('Elige la fecha que quieres bloquear.', 'warning')
+        return redirect(url_for('admin_horario_citas') + '#dias-bloqueados')
+    fin_raw = (request.form.get('fecha_fin') or '').strip()[:10]
+    try:
+        fin = _date.fromisoformat(fin_raw) if fin_raw else inicio
+    except ValueError:
+        fin = inicio
+    motivo = (request.form.get('motivo') or '').strip()[:150]
+    if inicio < hoy:
+        flash('No se puede bloquear una fecha que ya pasó.', 'warning')
+    elif fin < inicio:
+        flash('La fecha "hasta" debe ser igual o posterior a la fecha "desde".', 'warning')
+    elif (fin - inicio).days + 1 > BLOQUEO_MAX_DIAS:
+        flash(f'Puedes bloquear como máximo {BLOQUEO_MAX_DIAS} días seguidos.', 'warning')
+    else:
+        _ensure_appointment_blocked_dates()
+        conn = get_db_connection()
+        try:
+            conn.execute(
+                'INSERT INTO appointment_blocked_dates (fecha_inicio, fecha_fin, motivo, creado_por) '
+                'VALUES (%s, %s, %s, %s)',
+                (inicio.isoformat(), fin.isoformat(), motivo or None, (getattr(current_user, 'email', '') or '')[:255] or None),
+            )
+            conn.commit()
+            if inicio == fin:
+                flash(f'Listo: el {_fecha_larga_es(inicio)} ya no aparece disponible para citas.', 'success')
+            else:
+                flash(f'Listo: del {_fecha_larga_es(inicio)} al {_fecha_larga_es(fin)} '
+                      f'ya no aparecen disponibles para citas.', 'success')
+        except Exception as e:
+            print(f"❌ Error bloqueando fecha: {e}")
+            flash('No se pudo bloquear la fecha. Intenta de nuevo.', 'danger')
+        finally:
+            conn.close()
+    return redirect(url_for('admin_horario_citas') + '#dias-bloqueados')
+
+
+@app.route('/admin/horario-citas/desbloquear/<int:bloqueo_id>', methods=['POST'])
+@login_required
+def admin_desbloquear_fecha(bloqueo_id):
+    _ensure_appointment_blocked_dates()
+    conn = get_db_connection()
+    try:
+        conn.execute('DELETE FROM appointment_blocked_dates WHERE id = %s', (bloqueo_id,))
+        conn.commit()
+        flash('Bloqueo quitado: esas fechas vuelven a estar disponibles según el horario semanal.', 'success')
+    except Exception as e:
+        print(f"❌ Error quitando bloqueo: {e}")
+        flash('No se pudo quitar el bloqueo. Intenta de nuevo.', 'danger')
+    finally:
+        conn.close()
+    return redirect(url_for('admin_horario_citas') + '#dias-bloqueados')
 
 @app.route('/admin/recordatorios-anuales', methods=['GET', 'POST'])
 @login_required
@@ -7723,6 +7949,8 @@ def _validar_fecha_hora_cita_admin(appointment_date, appointment_time, exclude_a
     cfg_dia = horario_del_dia(fecha_cita.weekday())
     if not cfg_dia or not cfg_dia.get('enabled'):
         return False, 'Ese día no está disponible para citas.'
+    if fecha_bloqueada(fecha_cita):
+        return False, 'Ese día la doctora no atiende (día bloqueado en Horario de citas).'
 
     slots_ok = generar_slots_horario(
         cfg_dia['start_time'], cfg_dia['end_time'], cfg_dia.get('slot_minutes') or 30

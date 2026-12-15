@@ -27,6 +27,10 @@
                     if (h === selected) opt.selected = true;
                     horaSelect.appendChild(opt);
                 });
+                if (!(data.horarios && data.horarios.length)) {
+                    horaSelect.innerHTML = '<option value="">' +
+                        (data.bloqueado ? 'Día bloqueado: no hay consulta' : 'Sin horas libres ese día') + '</option>';
+                }
                 horaSelect.disabled = !(data.horarios && data.horarios.length);
                 horaSelect.removeAttribute('data-pending');
             })

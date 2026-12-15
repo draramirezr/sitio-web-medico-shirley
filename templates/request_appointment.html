@@ -349,6 +349,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const FECHA_MAX_CITA_ES = "{{ fecha_max_cita_es }}";
     const CITA_FECHA_MAX_DIAS = {{ cita_fecha_max_dias|default(30) }};
     const DIAS_HABILES_JS = {{ dias_habiles_js|tojson }};
+    const FECHAS_BLOQUEADAS = {{ (fechas_bloqueadas_js or [])|tojson }};
     const HINT_DIAS_HABILES = {{ hint_dias_habiles|tojson }};
     const UI_LANG = {{ ui_lang|tojson }};
     const T = {{ ({
@@ -418,6 +419,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (d.getTime() < minCitaDate.getTime() || d.getTime() > maxCitaDate.getTime()) return false;
         const enabled = Array.isArray(DIAS_HABILES_JS) ? DIAS_HABILES_JS : [];
         if (!enabled.length) return false;
+        const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        if (FECHAS_BLOQUEADAS.indexOf(iso) !== -1) return false;
         return enabled.indexOf(d.getDay()) !== -1;
     }
 

@@ -11,7 +11,8 @@
                 <h1 class="h3 mb-1" style="color: #6B5C62;">Horario de citas</h1>
                 <p class="text-muted mb-0">
                     Define qué días de la semana y en qué rango de horas se pueden agendar citas.
-                    No son fechas del calendario: es el horario semanal recurrente.
+                    Es el horario semanal recurrente. Para un día concreto sin consulta,
+                    usa <a href="#dias-bloqueados">Días sin consulta</a> más abajo.
                 </p>
             </div>
             <a href="{{ url_for('admin_appointments') }}" class="btn btn-outline-secondary btn-sm">Volver a citas</a>
@@ -83,6 +84,104 @@
                 Guardar horario
             </button>
         </form>
+
+        <div id="dias-bloqueados" class="bloq-card mt-5">
+            <h2 class="bloq-titulo"><i class="fas fa-calendar-xmark me-2"></i>Días sin consulta</h2>
+            <p class="text-muted mb-3">
+                Para un día concreto en que la doctora no puede atender (viaje, congreso, feriado…).
+                Ese día desaparece del formulario de citas, Sofía no lo ofrece y no se puede reagendar ahí.
+                El horario semanal de arriba no cambia.
+            </p>
+
+            <form method="POST" action="{{ url_for('admin_bloquear_fecha') }}" class="bloq-form">
+                <div>
+                    <label class="form-label" for="bloq_inicio">Fecha</label>
+                    <input type="date" id="bloq_inicio" name="fecha_inicio" class="form-control bloq-campo"
+                           min="{{ fecha_hoy_rd }}" required>
+                </div>
+                <div>
+                    <label class="form-label" for="bloq_fin">Hasta <span class="text-muted fw-normal">(opcional)</span></label>
+                    <input type="date" id="bloq_fin" name="fecha_fin" class="form-control bloq-campo"
+                           min="{{ fecha_hoy_rd }}">
+                </div>
+                <div class="bloq-motivo">
+                    <label class="form-label" for="bloq_motivo">Motivo <span class="text-muted fw-normal">(solo lo ve el panel)</span></label>
+                    <input type="text" id="bloq_motivo" name="motivo" class="form-control bloq-campo"
+                           maxlength="150" placeholder="Ej.: congreso, viaje, feriado">
+                </div>
+                <div class="bloq-accion">
+                    <button type="submit" class="btn bloq-btn">Bloquear</button>
+                </div>
+            </form>
+
+            {% if bloqueos %}
+            <ul class="bloq-lista">
+                {% for b in bloqueos %}
+                <li class="bloq-item">
+                    <div class="bloq-item-fila">
+                        <div>
+                            <div class="bloq-fechas">{{ b.texto }}
+                                {% if b.dias > 1 %}<span class="bloq-chip">{{ b.dias }} días</span>{% endif %}
+                            </div>
+                            {% if b.motivo %}<div class="text-muted small">{{ b.motivo }}</div>{% endif %}
+                        </div>
+                        <form method="POST" action="{{ url_for('admin_desbloquear_fecha', bloqueo_id=b.id) }}"
+                              onsubmit="return confirm('¿Quitar este bloqueo? Esas fechas volverán a estar disponibles.');">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Quitar</button>
+                        </form>
+                    </div>
+                    {% if b.citas %}
+                    <div class="bloq-aviso">
+                        <strong><i class="fas fa-triangle-exclamation me-1"></i>
+                            {{ b.citas|length }} cita{{ 's' if b.citas|length > 1 }} ya agendada{{ 's' if b.citas|length > 1 }} en {{ 'esas fechas' if b.dias > 1 else 'ese día' }}.</strong>
+                        Reprográmala{{ 's' if b.citas|length > 1 }} o avisa a la paciente:
+                        <ul class="mb-0 mt-1">
+                            {% for c in b.citas %}
+                            <li><a href="{{ url_for('admin_appointments', estado='todas', cita=c.id) }}">{{ c.nombre }}</a>
+                                — {{ c.fecha }}, {{ c.hora }} ({{ c.estado }})</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted small mb-0 mt-3">No hay días bloqueados.</p>
+            {% endif %}
+        </div>
     </div>
 </section>
+
+<style>
+    .bloq-card { background:#fff; border-radius:12px; padding:1.4rem 1.4rem 1.2rem; box-shadow:0 2px 10px rgba(107,58,75,.08); }
+    .bloq-titulo { font-size:1.25rem; font-weight:700; color:#4A2C36 !important; -webkit-text-fill-color:currentColor; margin-bottom:.4rem; }
+    .bloq-form { display:grid; grid-template-columns: 1fr 1fr 2fr auto; gap:.8rem; align-items:end; }
+    .bloq-form .form-label { font-weight:600; color:#4A2C36 !important; -webkit-text-fill-color:currentColor; margin-bottom:.3rem; font-size:.9rem; }
+    .bloq-campo { height:44px; }
+    .bloq-btn { height:44px; background:#8B5A6B; color:#fff; padding:0 1.4rem; }
+    .bloq-btn:hover { background:#6B3A4B; color:#fff; }
+    .bloq-lista { list-style:none; padding:0; margin:1.2rem 0 0; }
+    .bloq-item { border-top:1px solid #EEDDE2; padding:.8rem 0; }
+    .bloq-item-fila { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+    .bloq-fechas { font-weight:600; color:#4A2C36; }
+    .bloq-chip { display:inline-block; margin-left:.4rem; font-size:.75rem; font-weight:600; background:#F6E4E9; color:#6B3A4B; border-radius:999px; padding:.1rem .55rem; }
+    .bloq-aviso { margin-top:.6rem; background:#FFF6E5; border:1px solid #F2D49B; color:#6B4A12; border-radius:8px; padding:.6rem .8rem; font-size:.9rem; }
+    .bloq-aviso a { color:#6B3A4B !important; -webkit-text-fill-color:currentColor; font-weight:700; }
+    @media (max-width: 768px) {
+        .bloq-form { grid-template-columns: 1fr 1fr; }
+        .bloq-motivo, .bloq-accion { grid-column: 1 / -1; }
+        .bloq-btn { width:100%; }
+    }
+</style>
+<script>
+(function () {
+    var ini = document.getElementById('bloq_inicio'), fin = document.getElementById('bloq_fin');
+    if (!ini || !fin) return;
+    ini.addEventListener('change', function () {
+        fin.min = ini.value || fin.min;
+        if (fin.value && ini.value && fin.value < ini.value) fin.value = '';
+    });
+})();
+</script>
 {% endblock %}
