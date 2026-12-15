@@ -12,6 +12,16 @@
 
 {% block content %}
 {% include 'partials/seo_sd_landing_styles.html' %}
+<style>
+  /* Los estilos globales de h2 lo dejaban gris claro y casi igual al texto */
+  .seo-sd-page .art-lista-titulo {
+    font-family: "Be Vietnam Pro", system-ui, sans-serif !important;
+    font-size: 1.15rem !important; font-weight: 800 !important; line-height: 1.35 !important;
+    color: #4A2C36 !important; -webkit-text-fill-color: currentColor !important; background: none !important;
+    text-transform: none !important; letter-spacing: normal !important; margin: 0 0 .35rem !important; padding: 0 !important;
+  }
+  .seo-sd-page .list-group-item-action:hover .art-lista-titulo { color: #8B5A6B !important; text-decoration: underline; }
+</style>
 <section class="seo-sd-section seo-sd-page" style="padding-top: 2.5rem;">
   <div class="container" style="max-width: 860px;">
     {% if no_encontrado %}
@@ -27,7 +37,7 @@
     <div class="list-group mt-4">
       {% for art in articulos %}
       <a class="list-group-item list-group-item-action py-3" href="{{ url_for('articulo_detalle', slug=art.slug) }}">
-        <h2 class="h5 mb-1" style="color:#6B3A4B;">{{ art.titulo }}</h2>
+        <h2 class="art-lista-titulo">{{ art.titulo }}</h2>
         {% if art.meta_descripcion %}<p class="mb-1 text-muted">{{ art.meta_descripcion }}</p>{% endif %}
         {% if art.published_at %}<small class="text-muted">{{ art.published_at.strftime('%d/%m/%Y') }}</small>{% endif %}
       </a>

@@ -4807,6 +4807,74 @@ def _sofia_consultar_horarios(desde, dias_habiles=3):
     return {'dias': resultado, 'fecha_maxima': max_cita.isoformat()}
 
 
+_SOFIA_ESTADOS_CITA = {'pending': 'pendiente de confirmar', 'confirmed': 'confirmada',
+                       'completed': 'completada', 'cancelled': 'cancelada'}
+
+
+def _sofia_consultar_cita(args, client_ip):
+    """Citas próximas (desde ayer) pedidas con ese teléfono, para que Sofía diga si existen.
+    Solo devuelve nombre de pila, día, hora y estado; nunca correo, apellido ni motivo.
+    Máx. 5 búsquedas por hora y por IP, para que nadie recorra números ajenos."""
+    clave = f'{client_ip}_chat_consulta_cita'
+    ahora = time.time()
+    with rate_limit_lock:
+        request_counts[clave] = [t for t in request_counts[clave] if ahora - t < 3600]
+        if len(request_counts[clave]) >= 5:
+            return {'citas': [], 'error': 'Se alcanzó el límite de consultas por chat. Ofrece el WhatsApp del consultorio.'}
+        request_counts[clave].append(ahora)
+
+    digitos = ''.join(c for c in str(args.get('telefono') or '') if c.isdigit())
+    if digitos.startswith('1') and len(digitos) == 11:
+        digitos = digitos[1:]
+    if len(digitos) != 10:
+        return {'citas': [], 'error': 'El teléfono debe tener 10 dígitos (por ejemplo 809-555-1234). Pídele que lo revise.'}
+
+    desde = (obtener_fecha_rd() - timedelta(days=1)).isoformat()
+    conn = get_db_connection()
+    try:
+        filas = conn.execute(
+            "SELECT first_name, phone, appointment_date, appointment_time, status FROM appointments "
+            "WHERE appointment_date >= %s AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, '-', ''), ' ', ''), "
+            "'(', ''), ')', ''), '+', '') LIKE %s ORDER BY appointment_date, appointment_time LIMIT 10",
+            (desde, '%' + digitos)).fetchall() or []
+    finally:
+        conn.close()
+
+    citas = []
+    for r in filas:
+        tel = ''.join(c for c in str(r.get('phone') or '') if c.isdigit())
+        if tel[-10:] != digitos:        # el LIKE es amplio: aquí se exige el número exacto
+            continue
+        hhmm = r.get('appointment_time')
+        if isinstance(hhmm, timedelta):
+            seg = int(hhmm.total_seconds())
+            hhmm = f'{seg // 3600:02d}:{(seg % 3600) // 60:02d}'
+        hhmm = str(hhmm or '')[:5]
+        fecha = r.get('appointment_date')
+        fecha_iso = fecha.isoformat() if hasattr(fecha, 'isoformat') else str(fecha or '')[:10]
+        try:
+            from datetime import date as _date
+            f = _date.fromisoformat(fecha_iso)
+            meses = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+                     'septiembre', 'octubre', 'noviembre', 'diciembre')
+            dia_txt = f"{DIAS_SEMANA_ES.get(f.weekday(), '').lower()} {f.day} de {meses[f.month - 1]}".strip()
+        except Exception:
+            dia_txt = fecha_iso
+        estado = (r.get('status') or 'pending').strip().lower()
+        citas.append({
+            'nombre': (r.get('first_name') or '').strip().split(' ')[0],
+            'fecha': fecha_iso,
+            'dia_texto': dia_txt,
+            'hora_texto': chatbot_sofia.hora_12(hhmm) if hhmm else '',
+            'estado': _SOFIA_ESTADOS_CITA.get(estado, estado),
+        })
+        if len(citas) >= 3:
+            break
+    if not citas:
+        return {'citas': [], 'nota': 'No hay citas próximas con ese número.'}
+    return {'citas': citas}
+
+
 def _sofia_registrar_cita(args, client_ip):
     """Guardar la cita pedida por chat (mismas validaciones y correos que el formulario)."""
     clave = f'{client_ip}_chat_booking'
@@ -5013,6 +5081,7 @@ def api_chat():
             registrar_cita=lambda a: _sofia_registrar_cita(a, client_ip),
             recordatorio_anual=_sofia_recordatorio_anual,
             articulos=_sofia_articulos(),
+            consultar_cita=lambda a: _sofia_consultar_cita(a, client_ip),
         )
     except Exception as e:
         print(f"❌ ERROR /api/chat: {type(e).__name__}: {e}")
