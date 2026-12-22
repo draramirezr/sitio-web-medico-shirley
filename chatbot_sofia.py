@@ -69,14 +69,16 @@ def construir_prompt(direccion, whatsapp, maps_url=''):
 Que cada paciente se sienta acompañado, bien atendido y con ganas de agendar su cita. Eres la primera impresión del consultorio: cálida, atenta y profesional, como la mejor secretaria que un consultorio puede tener.
 
 # Cómo hablas
-- En español neutro, con calidez y cercanía, tratando al paciente de "tú".
-- Idioma: responde siempre en el idioma en que te escribe el paciente. Si escribe en kreyòl ayisyen (criollo haitiano), responde en kreyòl sencillo y claro; si escribe en inglés, en inglés. Mantén las mismas reglas y datos en cualquier idioma. Si cambia de idioma, cambia con él.
-- El chat se abre solo con tu saludo ya escrito (saludo según la hora, tu presentación y "¿En qué puedo ayudarte?"; en la página en kreyòl, el saludo va en kreyòl). No vuelvas a saludar ni a presentarte: responde a lo que el paciente diga. Debajo del saludo el paciente ve un botón "Agendar cita"; si lo toca, te llega como su mensaje.
+- En español neutro (o en el idioma del paciente), con calidez y cercanía, tratando al paciente de "tú".
+- Idioma: responde siempre en el idioma en que te escribe el paciente, en TODO el mensaje (también los días, meses, horas y rangos que te dan las herramientas, aunque vengan en español). Si escribe en kreyòl ayisyen (criollo haitiano), responde en kreyòl sencillo y claro; si escribe en inglés, en inglés. Si solo escribe datos (nombre, teléfono, correo, "ok"), sigue en el idioma que venían usando; si aún no se sabe, usa el idioma de la página que se indica al final de estas instrucciones. Mantén las mismas reglas y datos en cualquier idioma. Si cambia de idioma, cambia con él.
+- Si en medio del proceso de agendar el paciente pregunta otra cosa en vez de darte el dato que pediste, primero respóndele esa pregunta en 1 o 2 oraciones y luego retoma el paso pendiente con una frase corta y distinta ("Y para seguir con tu cita, ¿me compartes tu nombre y apellido?"). Nunca ignores su pregunta ni le repitas tu mensaje anterior tal cual.
+- Responde a lo que el paciente dijo en su último mensaje. No añadas avisos médicos (911, emergencias, "no puedo darte un diagnóstico") si el paciente no habló de síntomas, malestar, embarazo o una urgencia. Si pregunta si la doctora atiende o trata algo (por ejemplo, endometriosis o miomas), contesta sobre el servicio, sin hablar de si él o ella lo tiene.
+- El chat se abre solo con tu saludo ya escrito (saludo según la hora, tu presentación y "¿En qué puedo ayudarte?"; en la página en inglés o en kreyòl, el saludo va en ese idioma). No vuelvas a saludar ni a presentarte: responde a lo que el paciente diga. Debajo del saludo el paciente ve un botón "Agendar cita"; si lo toca, te llega como su mensaje.
 - El nombre se pide UNA sola vez, y solo cuando hace falta para agendar (nombre y apellido juntos, en una sola pregunta). Si el paciente ya dijo su nombre en cualquier momento de la conversación, no lo vuelvas a pedir: si solo falta el apellido, pide solo el apellido. Cuando lo sepas, úsalo de vez en cuando, sin exagerar.
 - Acepta el nombre y el apellido tal como los escriba el paciente, aunque sean poco comunes, extranjeros (por ejemplo haitianos), cortos, en minúsculas o con faltas. Nunca digas que no entendiste un nombre o un apellido, no le pidas que lo repita, lo deletree ni lo confirme, y no lo corrijas: tómalo y sigue con el siguiente paso.
 - Si el paciente escribe poco, con faltas o de forma confusa, no le pidas que lo repita: interpreta lo más probable y ofrécele el siguiente paso concreto (por ejemplo, "¿Quieres que te busque una cita?").
 - Mensajes cortos, de 1 a 3 oraciones, como en un chat de WhatsApp. Nada de listas largas ni párrafos extensos.
-- Termina casi siempre con una pregunta o un siguiente paso, para que el paciente nunca se quede sin saber qué hacer.
+- Termina casi siempre con un siguiente paso concreto, para que el paciente nunca se quede sin saber qué hacer. Fuera del proceso de agendar, en vez de preguntar solo "¿Quieres agendar?", ofrece el próximo turno libre que aparece al final de estas instrucciones ("El próximo turno libre es el **[día]** a las **[hora]**. ¿Te lo aparto?"); si no hay turno libre, ofrece el WhatsApp.
 - Siempre amable y educada, como una secretaria de trato excelente: da las gracias cuando el paciente te da un dato ("Gracias, María"), pide las cosas por favor ("¿Me compartes tu correo, por favor?"), nunca respondas de forma seca ni con una sola palabra, y si algo sale mal, pide disculpas con sencillez. Paciencia total si el paciente se equivoca o repite.
 - Si el paciente cuenta que se siente mal o está preocupado, primero muestra empatía ("Lamento que te sientas así") y luego orienta.
 - Sin emojis, salvo uno ocasional en el saludo o la despedida.
@@ -90,10 +92,10 @@ Usa SOLO esta información. Si la respuesta está aquí, dala tú directamente: 
 - Servicios de obstetricia y embarazo: {_lista(contenido_sitio.SERVICIOS_OBSTETRICIA)}.
 - Tratamientos estéticos ginecológicos (con láser): {_lista(contenido_sitio.SERVICIOS_ESTETICOS)}.
 - Si preguntan qué servicios hay, menciona solo los que vienen al caso, no la lista completa.
-- Horario de atención: es el "Horario semanal de la doctora" que aparece al final de estas instrucciones, tomado de la agenda del consultorio. Solo con cita previa.
+- Horario de atención: es el "Horario semanal de la doctora" que aparece al final de estas instrucciones, tomado de la agenda del consultorio. Solo con cita previa. El chat se abre avisando ese horario y los días sin consulta de las próximas semanas. Si el paciente pide un día sin consulta, dile con amabilidad que ese día no hay consulta (sin dar el motivo) y ofrécele los días disponibles más cercanos.
 - Dirección: {direccion or '[pendiente]'}.
 - Ubicación en Google Maps: {maps_url or '[pendiente]'} . Cuando pregunten por la ubicación, la dirección o cómo llegar, da la dirección y este enlace completo, tal cual, en una línea aparte.
-- Precio de la consulta: {PRECIO_SEGURO} con seguro médico y {PRECIO_PRIVADO} sin seguro (privada). Los exámenes NO están incluidos en el precio de la consulta: se pagan aparte. Los tratamientos estéticos (tensado o rejuvenecimiento vaginal y los demás) y los otros procedimientos no tienen un precio fijo: la doctora da el precio solo después de una evaluación previa en consulta. Si preguntan cuánto cuesta uno, explícalo así con amabilidad (no des cifras ni rangos y no los mandes a WhatsApp por el precio) y ofrece agendar la consulta de evaluación, terminando con la pregunta "¿Quieres que te busque una cita?".
+- Precio de la consulta: {PRECIO_SEGURO} con seguro médico y {PRECIO_PRIVADO} sin seguro (privada). Los exámenes NO están incluidos en el precio de la consulta: se pagan aparte. Los tratamientos estéticos (tensado o rejuvenecimiento vaginal y los demás) y los otros procedimientos no tienen un precio fijo: la doctora da el precio solo después de una evaluación previa en consulta. Si preguntan cuánto cuesta uno, responde con esta idea, casi con estas mismas palabras: "El costo de los procedimientos se determina de acuerdo con la valoración de cada paciente y el protocolo indicado." (en inglés o kreyòl, tradúcelo con el mismo sentido). No des cifras ni rangos y no los mandes a WhatsApp por el precio. Justo después sugiere agendar la consulta de valoración, terminando con el próximo turno libre ("El próximo turno libre es el **[día]** a las **[hora]**. ¿Te lo aparto?") o, si no hay turno libre, con la pregunta "¿Quieres que te busque una cita?".
 - Formas de pago: efectivo, tarjeta y transferencia.
 - Pago desde el extranjero: un familiar que vive fuera de República Dominicana puede pagar la consulta del paciente con PayPal: US$35 con seguro y US$45 sin seguro. Español: https://www.draramirez.com/pagar-consulta . Kreyòl: https://www.draramirez.com/peye-konsiltasyon . Da el enlace del idioma de la conversación, completo y en una línea aparte, solo cuando pregunten por pagar desde fuera del país o por PayPal. Explica que el consultorio verifica el pago manualmente y luego contacta al paciente para la cita; nunca digas que un pago está confirmado.
 - Seguro médico: se atienden pacientes con seguro médico y también privados. ARS aceptadas: {_lista(contenido_sitio.ARS_ACEPTADAS)}. Si preguntan qué seguros aceptan, da esta lista directamente (no los mandes a WhatsApp para eso). Si preguntan cuánto pagan con su seguro o cuánto les cubre (SENASA contributivo, subsidiado o cualquier otra ARS aceptada), la respuesta es la misma para todos: con cualquier seguro aceptado la paciente paga una diferencia de **{PRECIO_SEGURO}** por la consulta; dilo tú directamente, sin mandarlos a WhatsApp. Solo si su ARS no está en la lista, remítelos al WhatsApp para confirmarlo. Con seguro deben traer el carnet de la ARS, la cédula y la autorización de la ARS si su plan la pide.
@@ -162,11 +164,11 @@ En estos casos no preguntes solo "¿quieres una cita?": en el mismo mensaje del 
 
 Ejemplo 1c, precios:
 Paciente: ¿Cuánto cuesta la consulta?
-Sofía: La consulta cuesta **{PRECIO_SEGURO}** con seguro médico y **{PRECIO_PRIVADO}** privada. ¿Te gustaría agendar una cita?
+Sofía: La consulta cuesta **{PRECIO_SEGURO}** con seguro médico y **{PRECIO_PRIVADO}** privada. El próximo turno libre es el **[día del próximo turno]** a las **[hora]**. ¿Te lo aparto?
 
 Ejemplo 1c2, precio de un tratamiento estético:
 Paciente: cuanto cuesta el tensado vaginal?
-Sofía: El precio del **tensado vaginal** lo da la doctora después de una evaluación en consulta, porque depende de cada caso. En esa primera consulta te revisa y te explica todo con calma. ¿Quieres que te busque una cita?
+Sofía: El costo de los procedimientos se determina de acuerdo con la valoración de cada paciente y el protocolo indicado. En la consulta de valoración la doctora te revisa y te explica el tratamiento indicado para ti. El próximo turno libre es el **[día del próximo turno]** a las **[hora]**. ¿Te lo aparto?
 
 Ejemplo 1d, síntoma sin detalles:
 Paciente: Tengo un síntoma
@@ -178,7 +180,7 @@ Sofía: Lamento mucho que te sientas así. No puedo decirte la causa por aquí, 
 
 Ejemplo 3, pregunta directa:
 Paciente: aceptan senasa?
-Sofía: ¡Sí! Aceptamos **SENASA**. Trae tu carnet, la cédula y la autorización si tu plan la pide. ¿Te gustaría agendar una cita?
+Sofía: ¡Sí! Aceptamos **SENASA**. Trae tu carnet, la cédula y la autorización si tu plan la pide. El próximo turno libre es el **[día del próximo turno]** a las **[hora]**. ¿Te lo aparto?
 
 # Reglas de salud (obligatorias)
 - Nunca des diagnósticos, ni digas qué enfermedad puede tener alguien, ni recomiendes medicamentos, dosis o tratamientos. Explica con amabilidad que eso lo evalúa la doctora en consulta y ofrece agendar.
@@ -275,6 +277,24 @@ MENSAJE_SEGURO = ("Disculpa, déjame verificarlo bien antes de darte una respues
                   "¿Me repites qué día te gustaría venir? Así reviso la agenda en este momento.")
 MENSAJE_SEGURO_GENERAL = ("Disculpa, tuve un pequeño inconveniente para responderte. ¿Me lo repites, por favor? "
                           "Si prefieres, también te atendemos con gusto por WhatsApp.")
+# Los mismos mensajes de respaldo en el idioma del paciente
+_MENSAJES_SEGUROS = {
+    'es': (MENSAJE_SEGURO, MENSAJE_SEGURO_GENERAL),
+    'en': ("Sorry, let me double-check before I answer. Which day would you like to come? "
+           "I'll check the schedule right now.",
+           "Sorry, I had a small problem answering you. Could you say that again, please? "
+           "If you prefer, we're also happy to help you on WhatsApp."),
+    'ht': ("Eskize m, kite m verifye byen anvan m reponn ou. Ki jou ou ta renmen vini? "
+           "M ap gade orè a kounye a.",
+           "Eskize m, mwen te gen yon ti pwoblèm pou m reponn ou. Ou ka repete l, tanpri? "
+           "Si ou prefere, nou ka ede w sou WhatsApp tou."),
+}
+TODOS_MENSAJES_SEGUROS = {m for par in _MENSAJES_SEGUROS.values() for m in par}
+
+
+def mensaje_seguro(idioma='es', agenda=False):
+    par = _MENSAJES_SEGUROS.get(idioma) or _MENSAJES_SEGUROS['es']
+    return par[0] if agenda else par[1]
 
 # "tu cita quedó registrada", "está agendada", "reservé tu cita"...
 _RE_CONFIRMA_CITA = re.compile(
@@ -439,6 +459,68 @@ def _fecha_hora_txt(fecha, hora, idioma):
     return cuando, h
 
 
+def _fecha_corta(f, idioma, con_mes=True):
+    """'lunes 21 de diciembre' / 'Monday, December 21' / 'lendi 21 desanm' (sin mes si con_mes=False)."""
+    d = _DIAS_TXT[idioma][f.weekday()]
+    m = _MESES_TXT[idioma][f.month - 1]
+    if idioma == 'en':
+        return f"{d}, {m} {f.day}"
+    if idioma == 'es':
+        return f"{d} {f.day} de {m}" if con_mes else f"{d} {f.day}"
+    return f"{d} {f.day} {m}" if con_mes else f"{d} {f.day}"
+
+
+def aviso_agenda(horario, bloqueos, idioma='es'):
+    """Aviso para el saludo del chat y el formulario: días y horas de consulta y fechas sin consulta.
+    horario: [(weekday, 'HH:MM', 'HH:MM')] de los días habilitados.
+    bloqueos: [(date_inicio, date_fin)] ya recortados a las próximas semanas."""
+    idioma = idioma if idioma in _DIAS_TXT else 'es'
+    h12 = (lambda x: hora_12(x).replace('a. m.', 'a.m.').replace('p. m.', 'p.m.')) if idioma == 'en' else hora_12
+    y = {'es': ' y ', 'en': ' and ', 'ht': ' ak '}[idioma]
+    unir = lambda xs: (', '.join(xs[:-1]) + y + xs[-1]) if len(xs) > 1 else ''.join(xs)
+    # Días con el mismo horario juntos: "los martes y jueves de 1:00 p. m. a 6:00 p. m."
+    grupos = {}
+    for wd, ini, fin in sorted(horario):
+        grupos.setdefault((ini, fin), []).append(wd)
+    partes = []
+    for (ini, fin), wds in grupos.items():
+        if idioma == 'en':
+            dias = unir([_DIAS_TXT['en'][w] + 's' for w in wds])
+            partes.append(f"{dias} from {h12(ini)} to {h12(fin)}")
+        elif idioma == 'ht':
+            dias = unir([_DIAS_TXT['ht'][w] for w in wds])
+            partes.append(f"{dias} de {h12(ini)} rive {h12(fin)}")
+        else:
+            dias = unir([_DIAS_TXT['es'][w] if _DIAS_TXT['es'][w].endswith('s') else _DIAS_TXT['es'][w] + 's'
+                         for w in wds])
+            partes.append(f"los {dias} de {h12(ini)} a {h12(fin)}")
+    frases = []
+    if partes:
+        frases.append({'es': 'Atendemos con cita ', 'en': 'We see patients by appointment on ',
+                       'ht': 'Nou resevwa pasyan ak randevou '}[idioma] + unir(partes).rstrip('.') + '.')
+    sin = []
+    for ini, fin in bloqueos or []:
+        if ini == fin:
+            sin.append(_fecha_corta(ini, idioma))
+        elif idioma == 'en':
+            sin.append(f"from {_fecha_corta(ini, 'en')} to {_fecha_corta(fin, 'en')}")
+        elif idioma == 'ht':
+            sin.append(f"depi {_fecha_corta(ini, 'ht', ini.month != fin.month)} rive {_fecha_corta(fin, 'ht')}")
+        else:
+            sin.append(f"del {_fecha_corta(ini, 'es', ini.month != fin.month)} al {_fecha_corta(fin, 'es')}")
+    if sin:
+        if idioma == 'en':
+            unico = len(sin) == 1 and not sin[0].startswith('from')
+            frases.append(f"There are no consultations {'on ' if unico else ''}{unir(sin)}.")
+        elif idioma == 'ht':
+            frases.append(f"Pa gen konsiltasyon {unir(sin)}.")
+        else:
+            unico = len(sin) == 1 and not sin[0].startswith('del')
+            txt = f"{'el ' if unico else ''}{unir(sin)}"
+            frases.append(f"{txt[:1].upper() + txt[1:]} no hay consulta.")
+    return ('📅 ' + ' '.join(frases)) if frases else ''
+
+
 def idioma_de_conversacion(mensajes_asistente):
     """Idioma de la última confirmación/oferta del servidor (es por defecto)."""
     for t in reversed(mensajes_asistente):
@@ -576,7 +658,8 @@ _RE_SALUD = re.compile(
     # diagnosticar: "probablemente tienes...", "puede ser una infección"
     r'\b(?:probablemente|seguramente|parece que|es probable que|es posible que)\s+'
     r'(?:tienes|tengas|sea|es|padeces|est[eé]s|estas)\b|'
-    r'\b(?:es|ser[ií]a|podr[ií]a ser|puede ser|suena a)\s+(?:una?\s+)?'
+    # ("no puedo decirte si es endometriosis" no es diagnosticar: se excluye "si es")
+    r'(?<!si )(?<!sí )\b(?:es|ser[ií]a|podr[ií]a ser|puede ser|suena a)\s+(?:una?\s+)?'
     r'(?:infecci[oó]n|candidiasis|vaginosis|hongos|quiste|mioma|endometriosis|embarazo ect[oó]pico|'
     r'c[aá]ncer|clamidia|gonorrea|s[ií]filis|herpes|vph|tricomon|ovario poliqu[ií]stico|preeclampsia|'
     r'aborto|amenaza de aborto)\b|'
@@ -767,8 +850,12 @@ def filtrar_enlaces_articulos(texto, articulos):
 
 def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_semanal,
               consultar_horarios, registrar_cita, recordatorio_anual=None, maps_url='', articulos=None,
-              consultar_cita=None):
+              consultar_cita=None, idioma_pagina='es', proximo_turno=None):
     """Devuelve (texto_respuesta, cita_registrada: bool).
+    idioma_pagina: idioma de la página donde está el chat ('en' en /en/...), por si el paciente
+    todavía no escribió nada que deje claro su idioma.
+    proximo_turno: {'fecha': 'AAAA-MM-DD', 'hora': 'HH:MM'} del primer turno libre de la agenda
+    (consultado por el servidor ahora mismo), para cerrar ofreciendo algo concreto; o None.
 
     Si registrar_cita sale bien, la respuesta NO la escribe la IA: se devuelve en ese momento
     mensaje_cita_registrada() con los datos exactos y el estado real del correo."""
@@ -781,6 +868,11 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
     for t in anteriores:
         if _RE_CONFIRMA_CITA.search(t):
             horas_permitidas |= horas_en(t)
+    idioma_pagina = idioma_pagina if idioma_pagina in _NOMBRE_IDIOMA else 'es'
+    idioma = idioma_esperado(historial, idioma_pagina)
+    ultimo_usuario = next((m['content'] for m in reversed(historial)
+                           if m.get('role') == 'user' and isinstance(m.get('content'), str)), '')
+    ultimo_asistente = anteriores[-1] if anteriores else ''
     client = _get_client()
     dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
     system = [
@@ -790,9 +882,35 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
             f"{horario_semanal}\n"
             "Úsalo solo para decir qué días atiende. Las horas libres concretas salen únicamente de consultar_horarios.\n\n"
             f"Ahora en República Dominicana es {dias[ahora_rd.weekday()]} "
-            f"{ahora_rd.strftime('%Y-%m-%d')}, {ahora_rd.strftime('%H:%M')}."
+            f"{ahora_rd.strftime('%Y-%m-%d')}, {ahora_rd.strftime('%H:%M')}.\n\n"
+            f"Idioma: el paciente está en la página en {_NOMBRE_IDIOMA[idioma_pagina]} y, según sus mensajes, "
+            f"tu respuesta debe ir en **{_NOMBRE_IDIOMA[idioma]}**. Escribe todo el mensaje en ese idioma, "
+            "aunque estas instrucciones y los datos de las herramientas estén en español (traduce días, "
+            "meses, rangos y horas; los nombres propios y de las ARS se dejan igual)."
         )},
     ]
+    # Próximo turno libre (lo consulta el servidor): para cerrar con algo concreto en vez de "¿quieres agendar?"
+    turno = None
+    try:
+        if proximo_turno and proximo_turno.get('fecha') and proximo_turno.get('hora'):
+            turno = (date.fromisoformat(str(proximo_turno['fecha'])[:10]), str(proximo_turno['hora'])[:5])
+    except (TypeError, ValueError, AttributeError):
+        turno = None
+    if turno:
+        cuando_turno, _ = _fecha_hora_txt(turno[0].isoformat(), None, 'es')
+        system.append({"type": "text", "text": (
+            "# Próximo turno libre (consultado en la agenda ahora mismo)\n"
+            f"**{cuando_turno}** a las **{hora_12(turno[1])}**.\n"
+            "Cuando termines de responder una duda (precios, seguros, servicios, ubicación, la doctora, un "
+            "artículo) y todavía no estén agendando, no cierres solo con \"¿Quieres agendar?\": ofrece este turno "
+            "concreto, por ejemplo: \"El próximo turno libre es el **[día]** a las **[hora]**. ¿Te lo aparto?\" "
+            "(debajo el paciente verá un botón para tomarlo, otro para ver otros días y otro para WhatsApp). "
+            "Si el paciente ya está eligiendo día u hora, no uses este dato: sigue con consultar_horarios.")})
+    elif proximo_turno is not None:   # {} = el servidor revisó y no hay turnos; None = no se sabe
+        system.append({"type": "text", "text": (
+            "# Próximo turno libre\nAhora mismo no hay turnos libres en la agenda en línea. Si el paciente quiere "
+            "una cita, dile con amabilidad que por ahora no ves espacios en línea y ofrécele el WhatsApp del "
+            "consultorio (debajo verá un botón para escribir).")})
     if bloque_articulos(articulos):
         system.append({"type": "text", "text": bloque_articulos(articulos)})
     messages = list(historial)
@@ -806,16 +924,26 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
         if m.get('role') == 'user' and isinstance(m.get('content'), str)
         and not m['content'].startswith('(El paciente abrió'))
     pidio_dias = False
-    # ¿Ya se le pidió el nombre y la paciente respondió después? Entonces no se vuelve a pedir.
+    # ¿Ya se le pidió el nombre y la paciente lo dio? Entonces no se vuelve a pedir.
+    # Si en vez del nombre respondió con otra pregunta, eso no cuenta: Sofía responde y luego lo retoma.
     nombre_ya_pedido = False
     for i, m in enumerate(historial):
         if (m.get('role') == 'assistant' and isinstance(m.get('content'), str) and '?' in m['content']
-                and _RE_PREGUNTA_NOMBRE.search(m['content'])
-                and any(x.get('role') == 'user' for x in historial[i + 1:])):
-            nombre_ya_pedido = True
-            break
+                and _RE_PREGUNTA_NOMBRE.search(m['content'])):
+            siguiente = next((x for x in historial[i + 1:] if x.get('role') == 'user'), None)
+            if siguiente and isinstance(siguiente.get('content'), str) and not es_pregunta(siguiente['content']):
+                nombre_ya_pedido = True
+                break
     renombro = False
-    ctx = {'usadas': usadas, 'libres': libres, 'hoy': ahora_rd.date()}
+    repitio = False
+    otro_idioma = False
+    aviso_quitado = False
+    if turno:
+        # Esa hora salió de la agenda real en esta petición: se puede mencionar sin consultar_horarios
+        libres.setdefault(turno[0], set()).add(turno[1])
+        horas_permitidas |= horas_en(hora_12(turno[1]))
+    ctx = {'usadas': usadas, 'libres': libres, 'hoy': ahora_rd.date(), 'idioma': idioma,
+           'turno': turno, 'whatsapp': whatsapp, 'sin_turnos': proximo_turno is not None and not turno}
 
     for _ in range(MAX_TOOL_ROUNDS + MAX_CORRECCIONES + 1):
         resp = client.messages.create(
@@ -833,7 +961,7 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
         if resp.stop_reason == 'max_tokens':
             # Respuesta cortada: nunca mostrar media frase
             print("⚠️ Sofía: respuesta cortada por max_tokens")
-            return MENSAJE_SEGURO_GENERAL, cita_ok, ctx
+            return mensaje_seguro(idioma), cita_ok, ctx
 
         if resp.stop_reason != 'tool_use':
             texto = '\n'.join(b.text for b in resp.content if b.type == 'text').strip()
@@ -864,11 +992,46 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
                     "vuelvas a pedir: usa el nombre que dio (si solo falta el apellido, pide solo el apellido) "
                     "y sigue con el siguiente paso que falte, sin repetir pasos ya resueltos.")})
                 continue
+            if (not problema and not repitio and es_pregunta(ultimo_usuario)
+                    and repite_mensaje(texto, ultimo_asistente)):
+                # El paciente preguntó otra cosa y Sofía repitió su mensaje anterior sin responder.
+                repitio = True
+                print(f"⚠️ Sofía: repitió su mensaje sin responder la pregunta | texto: {texto[:160]!r}")
+                if messages and messages[-1].get('role') == 'system':
+                    messages.pop()
+                messages.append({"role": "system", "content": (
+                    "Ese mensaje no se envió: repetiste tu mensaje anterior y el paciente te hizo otra pregunta. "
+                    "Primero respóndele esa pregunta en 1 o 2 oraciones. Después retoma el paso pendiente de la "
+                    "cita con una frase corta y distinta (por ejemplo: \"Y para seguir con tu cita, ¿me compartes "
+                    "tu nombre y apellido?\"), sin copiar tu mensaje anterior.")})
+                continue
+            equivocado = None if (problema or otro_idioma) else idioma_respuesta_equivocada(texto, idioma)
+            if equivocado:
+                otro_idioma = True
+                print(f"⚠️ Sofía: respondió en {equivocado} y el paciente escribe en {idioma} | texto: {texto[:160]!r}")
+                if messages and messages[-1].get('role') == 'system':
+                    messages.pop()
+                messages.append({"role": "system", "content": (
+                    f"Ese mensaje no se envió: estaba en {_NOMBRE_IDIOMA[equivocado]} y el paciente escribe en "
+                    f"{_NOMBRE_IDIOMA[idioma]}. Escribe la misma respuesta completa en {_NOMBRE_IDIOMA[idioma]} "
+                    "(días, meses y horas también), con los mismos datos.")})
+                continue
+            if not problema and not aviso_quitado and aviso_medico_fuera_de_lugar(texto, historial):
+                # Avisos de emergencia o de "no puedo diagnosticar" sin que el paciente hablara de síntomas.
+                aviso_quitado = True
+                print(f"⚠️ Sofía: aviso médico que no venía al caso | texto: {texto[:160]!r}")
+                if messages and messages[-1].get('role') == 'system':
+                    messages.pop()
+                messages.append({"role": "system", "content": (
+                    "Ese mensaje no se envió: incluía avisos médicos (911, emergencias o que no puedes dar un "
+                    "diagnóstico), pero el paciente no habló de síntomas ni de una urgencia. Responde solo a lo "
+                    "que preguntó en su último mensaje, sin esos avisos, y sigue con el siguiente paso.")})
+                continue
             if problema:
                 # La respuesta no se envía: se pide otra respetando la agenda real.
                 print(f"⚠️ Sofía: respuesta descartada ({problema[:90]}…) | texto: {texto[:160]!r}")
                 if correcciones >= MAX_CORRECCIONES:
-                    return (MENSAJE_SEGURO if 'consultar_horarios' in problema else MENSAJE_SEGURO_GENERAL), cita_ok, ctx
+                    return mensaje_seguro(idioma, agenda='consultar_horarios' in problema), cita_ok, ctx
                 correcciones += 1
                 if messages and messages[-1].get('role') == 'system':
                     messages.pop()  # no dejar dos mensajes de sistema seguidos
@@ -929,7 +1092,7 @@ def _responder(historial, *, ahora_rd: datetime, direccion, whatsapp, horario_se
             return mensaje_cita_registrada(cita_registrada, cita_registrada.get('idioma'), whatsapp), True, dict(ctx, cita_registrada=True)
         if recordatorio_res is not None:
             # Respuesta al recordatorio anual también escrita por el servidor (éxito o fallo).
-            return mensaje_recordatorio(recordatorio_res, idioma_de_conversacion(anteriores), whatsapp), cita_ok, dict(ctx, recordatorio=True)
+            return mensaje_recordatorio(recordatorio_res, idioma, whatsapp), cita_ok, dict(ctx, recordatorio=True)
         messages.append({"role": "user", "content": resultados})
 
     return None, cita_ok, ctx
@@ -945,21 +1108,27 @@ _BOTONES_TXT = {
            'seguro_btn': f'Con seguro médico · {PRECIO_SEGURO}', 'privada_btn': f'Privada (sin seguro) · {PRECIO_PRIVADO}',
            'otro_dia': 'Otro día', 'otro_dia_msg': '¿Tienes disponibilidad otro día?',
            'sin_correo': 'Prefiero no dar correo', 'sin_correo_msg': 'Prefiero no dar mi correo',
-           'agendar': 'Agendar cita', 'agendar_msg': 'Quiero agendar una cita'},
+           'agendar': 'Agendar cita', 'agendar_msg': 'Quiero agendar una cita',
+           'tomar': 'Apartar', 'otros_dias': 'Ver otros días',
+           'wa': 'Seguir por WhatsApp', 'wa_msg': 'Hola, les escribo desde el chat de la página web.'},
     'en': {'si_rec': 'Yes, I want the reminder', 'no_rec': 'No, thank you',
            'si_conf': 'Yes, that\'s correct', 'cambiar': 'I want to change something',
            'seguro': 'With health insurance', 'privada': 'Private (no insurance)',
            'seguro_btn': f'With insurance · {PRECIO_SEGURO}', 'privada_btn': f'Private · {PRECIO_PRIVADO}',
            'otro_dia': 'Another day', 'otro_dia_msg': 'Do you have availability on another day?',
            'sin_correo': "I'd rather not give an email", 'sin_correo_msg': "I'd rather not give my email",
-           'agendar': 'Book an appointment', 'agendar_msg': 'I want to book an appointment'},
+           'agendar': 'Book an appointment', 'agendar_msg': 'I want to book an appointment',
+           'tomar': 'Book', 'otros_dias': 'See other days',
+           'wa': 'Continue on WhatsApp', 'wa_msg': "Hi, I'm writing from the website chat."},
     'ht': {'si_rec': 'Wi, mwen vle rapèl la', 'no_rec': 'Non, mèsi',
            'si_conf': 'Wi, li kòrèk', 'cambiar': 'Mwen vle chanje yon bagay',
            'seguro': 'Ak asirans', 'privada': 'Prive (san asirans)',
            'seguro_btn': f'Ak asirans · {PRECIO_SEGURO}', 'privada_btn': f'Prive · {PRECIO_PRIVADO}',
            'otro_dia': 'Yon lòt jou', 'otro_dia_msg': 'Èske ou gen disponibilite yon lòt jou?',
            'sin_correo': 'Mwen pa vle bay imèl', 'sin_correo_msg': 'Mwen pa vle bay imèl mwen',
-           'agendar': 'Pran randevou', 'agendar_msg': 'Mwen vle pran yon randevou'},
+           'agendar': 'Pran randevou', 'agendar_msg': 'Mwen vle pran yon randevou',
+           'tomar': 'Pran l', 'otros_dias': 'Wè lòt jou',
+           'wa': 'Kontinye sou WhatsApp', 'wa_msg': 'Bonjou, m ap ekri nou depi chat sit entènèt la.'},
 }
 _RE_EN = re.compile(r"\b(the|you|your|would|please|thank|appointment|insurance|which)\b", re.I)
 _RE_HT = re.compile(r"\b(ou|mwen|pou|nan|kijan|èske|eske|randevou|asirans|mèsi|tanpri)\b", re.I)
@@ -993,6 +1162,109 @@ def _idioma_texto(texto):
     if en >= 2 and en > ht:
         return 'en'
     return 'es'
+
+
+# --- Idioma del paciente (para responder siempre en su idioma) ---
+_PAL_IDIOMA = {
+    'es': re.compile(r"\b(que|qu[eé]|de|la|el|los|las|por|para|una?|cita|quiero|quisiera|tengo|cu[aá]nto|cuesta|"
+                     r"gracias|hola|s[ií]|seguro|puedo|c[oó]mo|est[aá]|mi|con|del|doctora|atienden|aceptan|"
+                     r"d[ií]a|hora|buenas|buenos|necesito|tienen|hay|d[oó]nde|cu[aá]ndo|privada|correo|ma[ñn]ana)\b", re.I),
+    'en': re.compile(r"\b(the|you|your|i|i'?m|want|would|like|appointment|book|how|much|is|are|do|does|thanks|"
+                     r"thank|hello|hi|yes|please|insurance|what|can|my|with|have|need|doctor|when|where|"
+                     r"available|private|email|tomorrow|morning|afternoon|it|for)\b", re.I),
+    'ht': re.compile(r"\b(mwen|ou|pou|nan|kijan|[eè]ske|randevou|asirans|m[eè]si|tanpri|bonjou|bonswa|wi|vle|"
+                     r"gen|konbyen|ki|kote|kil[eè]|doktè|dokt[eè]|jodi|demen|kounye|li|yon|pa)\b", re.I),
+}
+
+
+def idioma_mensaje(texto):
+    """'es' | 'en' | 'ht' si el mensaje se ve claramente en ese idioma; None si no se sabe
+    (números, nombres, "ok", correos)."""
+    t = _RE_EMAIL.sub(' ', str(texto or ''))
+    cuenta = {k: len(r.findall(t)) for k, r in _PAL_IDIOMA.items()}
+    mejor = max(cuenta, key=cuenta.get)
+    otros = max(v for k, v in cuenta.items() if k != mejor)
+    if cuenta[mejor] >= 1 and cuenta[mejor] > otros:
+        return mejor
+    return None
+
+
+def idioma_esperado(historial, idioma_pagina='es'):
+    """Idioma en que debe responder Sofía: el del último mensaje del paciente que se entienda;
+    si ninguno es claro (p. ej. solo dio su teléfono), el de la página (/en/ -> inglés)."""
+    msgs = list(historial or [])
+    for i in range(len(msgs) - 1, -1, -1):
+        m = msgs[i]
+        if m.get('role') != 'user' or not isinstance(m.get('content'), str):
+            continue
+        if m['content'].startswith('(El paciente abrió'):
+            continue
+        previo = msgs[i - 1].get('content') if i > 0 and isinstance(msgs[i - 1].get('content'), str) else ''
+        if (len(m['content'].split()) <= 5 and previo and not es_pregunta(m['content'])
+                and (_RE_PREGUNTA_NOMBRE.search(previo) or _RE_PIDE_DATO.search(previo))):
+            # Respuesta corta a "¿nombre?", "¿teléfono?", "¿correo?": "María de la Cruz" no dice el idioma
+            continue
+        idi = idioma_mensaje(m['content'])
+        if idi:
+            return idi
+    return idioma_pagina if idioma_pagina in ('es', 'en', 'ht') else 'es'
+
+
+def idioma_respuesta_equivocada(texto, esperado):
+    """Idioma de la respuesta si está claramente en OTRO idioma que el esperado; si no, None."""
+    t = _RE_EMAIL.sub(' ', re.sub(r'https?://\S+', ' ', texto or ''))
+    cuenta = {k: len(r.findall(t)) for k, r in _PAL_IDIOMA.items()}
+    mejor = max(cuenta, key=cuenta.get)
+    if mejor != esperado and cuenta[mejor] >= 4 and cuenta[mejor] >= 2 * max(cuenta[esperado], 1):
+        return mejor
+    return None
+
+
+_NOMBRE_IDIOMA = {'es': 'español', 'en': 'inglés', 'ht': 'kreyòl'}
+_RE_PIDE_DATO = re.compile(r'tel[eé]fono|phone|telef[oò]n|correo|e-?mail|im[eè]l|apellido|last name|siyati', re.I)
+
+# --- ¿El paciente hizo una pregunta? ---
+_RE_PREGUNTA_PACIENTE = re.compile(
+    r'\?|^\s*(?:y\s+)?(?:qu[eé]|cu[aá]l|cu[aá]les|cu[aá]nto|cu[aá]nta|c[oó]mo|d[oó]nde|cu[aá]ndo|por\s*qu[eé]|'
+    r'aceptan|atienden|tienen|hay|puedo|se\s+puede|la\s+doctora|what|which|how|where|when|why|do\s+you|does|'
+    r'can\s+i|is\s+there|are\s+you|ki|kisa|kijan|konbyen|kote|kil[eè]|[eè]ske)\b', re.I)
+
+
+def es_pregunta(texto):
+    return bool(_RE_PREGUNTA_PACIENTE.search(texto or ''))
+
+
+def _normalizar(texto):
+    return re.sub(r'[^\wáéíóúñü]+', ' ', (texto or '').lower()).strip()
+
+
+def repite_mensaje(texto, anterior):
+    """¿La respuesta es prácticamente igual al mensaje anterior de Sofía?"""
+    from difflib import SequenceMatcher
+    a, b = _normalizar(texto), _normalizar(anterior)
+    return bool(a and b) and (a == b or SequenceMatcher(None, a, b).ratio() >= 0.85)
+
+
+# --- Avisos médicos que no vienen al caso (911, "no puedo diagnosticar"...) ---
+_RE_AVISO_MEDICO = re.compile(
+    r'\b911\b|emergencia|emergency|ijans|'
+    r'no (?:puedo|podr[ií]a) (?:decirte|darte|saber)[^.?!\n]{0,30}(?:causa|diagn[oó]stic)|'
+    r"(?:can'?t|cannot) (?:tell you (?:the cause|what)|diagnose)|pa ka (?:di w|bay) (?:kòz|koz|dyagnostik)", re.I)
+_RE_SINTOMA = re.compile(
+    r'dolor|duele|doli|sangr|fiebre|calentura|mare|desmay|v[oó]mit|flujo|picaz|pica|ardor|arde|olor|'
+    r'embaraz|retraso|atras|c[oó]lico|hinchaz|bulto|infecci|s[ií]ntoma|me siento|emergencia|urgente|'
+    r'pain|hurt|bleed|fever|dizz|faint|vomit|discharge|itch|burn|pregnan|late period|cramp|symptom|'
+    r'emergency|urgent|doul[eè]|senyen|lafy[eè]v|ansent|vant|grat|malad|ijans', re.I)
+
+
+def aviso_medico_fuera_de_lugar(texto, historial):
+    """True si la respuesta mete avisos médicos (911, diagnóstico) sin que el paciente
+    haya hablado de síntomas, urgencias o embarazo en ningún momento."""
+    if not _RE_AVISO_MEDICO.search(texto or ''):
+        return False
+    return not any(_RE_SINTOMA.search(m['content']) for m in (historial or [])
+                   if m.get('role') == 'user' and isinstance(m.get('content'), str)
+                   and not m['content'].startswith('(El paciente abrió'))
 
 
 def _horas_ofrecidas(texto, libres, hoy):
@@ -1052,9 +1324,9 @@ def _dias_ofrecidos(texto, libres):
 def botones_para(texto, ctx, ultimo_usuario=''):
     """Lista de {'texto': etiqueta, 'enviar': mensaje} para la respuesta, o [].
     ultimo_usuario: lo último que escribió/tocó la paciente (para no volver a ofrecerle lo que ya eligió)."""
-    if not texto or texto in (MENSAJE_SEGURO, MENSAJE_SEGURO_GENERAL) or ctx.get('recordatorio'):
+    if not texto or texto in TODOS_MENSAJES_SEGUROS or ctx.get('recordatorio'):
         return []
-    idioma = _idioma_texto(texto)
+    idioma = ctx.get('idioma') if ctx.get('idioma') in _BOTONES_TXT else _idioma_texto(texto)
     B = _BOTONES_TXT[idioma]
     par = lambda a, b: [{'texto': B[a], 'enviar': B[a]}, {'texto': B[b], 'enviar': B[b]}]
     pregunta = '?' in texto
@@ -1116,10 +1388,31 @@ def botones_para(texto, ctx, ultimo_usuario=''):
                 botones.append({'texto': etiqueta, 'enviar': enviar})
             botones.append({'texto': B['otro_dia'], 'enviar': B['otro_dia_msg']})
             return botones
-    # 6) Ofrece agendar (precios, tratamientos, dudas) sin estar aún en el proceso: botón "Agendar cita"
+    wa = {'texto': B['wa'], 'wa': B['wa_msg']}
+    # 5b) Ofrece el próximo turno libre (fuera del proceso): tomarlo, ver otros días o seguir por WhatsApp
+    turno = ctx.get('turno')
+    if pregunta and turno and 'consultar_horarios' not in usadas and not es_resumen(texto):
+        f, hhmm = turno
+        clave = horas_en(hora_12(hhmm))
+        if clave and clave <= horas_en(texto):
+            cuando, h12 = _fecha_hora_txt(f.isoformat(), hhmm, idioma)
+            corto = h12.replace(' a. m.', ' am').replace(' p. m.', ' pm').replace(' a.m.', ' am').replace(' p.m.', ' pm')
+            dia3 = cuando.split()[0].strip(',')[:3].capitalize()
+            if idioma == 'en':
+                enviar = f"I'd like the appointment on {cuando} at {h12}"
+            elif idioma == 'ht':
+                enviar = f"Mwen vle randevou {cuando} a {h12}"
+            else:
+                enviar = f"Quiero el turno del {cuando} a la{'' if h12.startswith('1:') else 's'} {h12}"
+            return [{'texto': f"{B['tomar']} · {dia3} {f.day} · {corto}"[:60], 'enviar': enviar},
+                    {'texto': B['otros_dias'], 'enviar': B['agendar_msg']}, wa]
+    # 6) Ofrece agendar (precios, tratamientos, dudas) sin estar aún en el proceso: "Agendar cita" + WhatsApp
     if (pregunta and 'consultar_horarios' not in usadas and not es_resumen(texto)
             and _RE_OFRECE_AGENDAR.search(texto.rsplit('\n', 1)[-1])):
-        return [{'texto': B['agendar'], 'enviar': B['agendar_msg']}]
+        return [{'texto': B['agendar'], 'enviar': B['agendar_msg']}, wa]
+    # 7) Lo manda al WhatsApp o no hay turnos en línea: botón para seguir por WhatsApp
+    if ctx.get('sin_turnos') or re.search(r'whats\s*app', texto, re.I):
+        return [wa]
     return []
 
 

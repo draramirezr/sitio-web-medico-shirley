@@ -1224,6 +1224,13 @@
         .chatbot-opcion:hover { background: var(--chat-primary); color: #fff; transform: translateY(-1px); }
         .chatbot-opcion:focus-visible { outline: 3px solid rgba(139, 90, 107, 0.35); outline-offset: 2px; }
         .chatbot-opciones.usadas .chatbot-opcion { opacity: .45; cursor: default; pointer-events: none; }
+        /* Botón de WhatsApp entre las opciones (es un enlace: los estilos globales de <a> lo pintan gris) */
+        a.chatbot-opcion--wa, a.chatbot-opcion--wa:visited {
+            display: inline-flex; align-items: center; text-decoration: none !important;
+            border-color: #1FA855 !important; color: #128C4A !important; -webkit-text-fill-color: currentColor;
+        }
+        a.chatbot-opcion--wa:hover { background: #1FA855 !important; color: #fff !important; }
+        .chatbot-opciones.usadas a.chatbot-opcion--wa { opacity: 1; pointer-events: auto; cursor: pointer; }
 
         .chatbot-chip {
             border-radius: 14px;
@@ -2403,12 +2410,15 @@
                     { type: 'wa', label: 'WhatsApp', message: SOFIA_T.waDesdeWeb }
                 ]);
             };
-            const sofiaGreeting = () => {
+            // Días y horas de consulta y fechas sin consulta (del panel "Horario de citas"), en el idioma de la página
+            const SOFIA_AVISO = {{ (sofia_aviso_agenda() if sofia_aviso_agenda is defined else '')|tojson }};
+            const sofiaGreeting = (conAviso) => {
                 const h = new Date().getHours();
                 // En kreyòl solo se usan dos saludos: Bonjou (mañana) y Bonswa (tarde y noche).
                 // De madrugada (antes de las 5:00 a. m.) se sigue diciendo "Buenas noches".
                 const saludo = h < 5 ? SOFIA_T.noche : (h < 12 ? SOFIA_T.manana : (h < 19 ? SOFIA_T.tarde : SOFIA_T.noche));
-                return SOFIA_T.saludo.replace('{saludo}', saludo);
+                const texto = SOFIA_T.saludo.replace('{saludo}', saludo);
+                return conAviso && SOFIA_AVISO ? texto + '\n\n' + SOFIA_AVISO : texto;
             };
             // Botones de inicio bajo el saludo: guían a quien escribe poco o no sabe por dónde empezar
             const sofiaStartButtons = () => [{ texto: SOFIA_T.botonCita, enviar: SOFIA_T.enviarCita }];
@@ -2772,9 +2782,9 @@
             const showWelcomeIfEmpty = () => {
                 if (messagesEl.childElementCount > 0) return;
                 if (AI_ON) {
-                    const greet = sofiaGreeting();
+                    const greet = sofiaGreeting(true);
                     setAiHistory([{ role: 'assistant', content: greet }]);
-                    addMessage('bot', greet);
+                    addMessage('bot', null, sofiaHtml(greet));
                     showSofiaStart();
                     setLastActivity();
                     return;
@@ -4177,6 +4187,17 @@
                 grupo.className = 'chatbot-opciones';
                 grupo.setAttribute('role', 'group');
                 botones.slice(0, 8).forEach((b) => {
+                    if (b && b.texto && b.wa) {
+                        // Botón que abre WhatsApp (no manda nada a Sofía)
+                        const a = document.createElement('a');
+                        a.className = 'chatbot-opcion chatbot-opcion--wa';
+                        a.href = makeWaLink(String(b.wa).slice(0, 300));
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
+                        a.textContent = String(b.texto).slice(0, 60);
+                        grupo.appendChild(a);
+                        return;
+                    }
                     if (!b || !b.texto || !b.enviar) return;
                     const btn = document.createElement('button');
                     btn.type = 'button';
@@ -4210,7 +4231,7 @@
                     const res = await fetch('/api/chat', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ messages: history, formato: 'negritas', conv_id: getConvId(), pagina: pagePath })
+                        body: JSON.stringify({ messages: history, formato: 'negritas', conv_id: getConvId(), pagina: pagePath, idioma: {{ ui_lang|tojson }} })
                     });
                     const data = await res.json().catch(() => ({}));
                     removeTyping();

@@ -5150,6 +5150,67 @@ def _sofia_horario_semanal():
     return '\n'.join(lineas)
 
 
+# Aviso de horario y días sin consulta (saludo de Sofía y formulario). Caché corta: cambia poco y
+# se muestra en todas las páginas; al guardar el horario o un bloqueo se vacía en este proceso.
+_AVISO_AGENDA_CACHE = {}
+_AVISO_AGENDA_TTL = 120
+AVISO_BLOQUEOS_DIAS = 30   # solo se avisan los días sin consulta de las próximas semanas
+
+
+def _vaciar_aviso_agenda():
+    _AVISO_AGENDA_CACHE.clear()
+    _PROXIMO_TURNO_CACHE.update(t=0.0, v=None)
+
+
+def _aviso_agenda(idioma='es', con_horario=True):
+    """'📅 Atendemos con cita los martes de … Del lunes 21 al viernes 25 de diciembre no hay consulta.'"""
+    clave = (idioma, con_horario)
+    ahora = time.time()
+    c = _AVISO_AGENDA_CACHE.get(clave)
+    if c and ahora - c[0] < _AVISO_AGENDA_TTL:
+        return c[1]
+    try:
+        hoy = obtener_fecha_rd()
+        hasta = min(hoy + timedelta(days=AVISO_BLOQUEOS_DIAS), fecha_maxima_cita_rd(hoy))
+        horario = ([(r['day_of_week'], r['start_time'], r['end_time'])
+                    for r in obtener_horario_semanal_citas() if r['enabled']] if con_horario else [])
+        bloqueos = [(max(b['inicio'], hoy), min(b['fin'], hasta)) for b in obtener_bloqueos(hoy, hasta)]
+        texto = chatbot_sofia.aviso_agenda(horario, bloqueos, idioma)
+    except Exception as e:
+        print(f"⚠️ Aviso de agenda: {e}")
+        texto = ''
+    _AVISO_AGENDA_CACHE[clave] = (ahora, texto)
+    return texto
+
+
+@app.context_processor
+def inject_aviso_agenda():
+    # Funciones (no valores): solo consultan la BD si la plantilla las usa
+    ui = _idioma_interfaz()
+    return {'sofia_aviso_agenda': lambda: _aviso_agenda(ui),
+            'aviso_dias_sin_consulta': lambda: _aviso_agenda(ui, con_horario=False)}
+
+
+_PROXIMO_TURNO_CACHE = {'t': 0.0, 'v': None}
+
+
+def _sofia_proximo_turno():
+    """{'fecha', 'hora'} del primer turno libre; {} si no hay ninguno; None si no se pudo consultar."""
+    ahora = time.time()
+    if _PROXIMO_TURNO_CACHE['v'] is not None and ahora - _PROXIMO_TURNO_CACHE['t'] < 60:
+        return _PROXIMO_TURNO_CACHE['v']
+    try:
+        r = _sofia_consultar_horarios(obtener_fecha_rd().isoformat(), dias_habiles=1)
+        d = (r.get('dias') or [None])[0]
+        valor = ({'fecha': d['fecha'], 'hora': d['horas_libres'][0]['hora']}
+                 if d and d.get('horas_libres') else {})
+    except Exception as e:
+        print(f"⚠️ Sofía: no se pudo consultar el próximo turno: {e}")
+        return None
+    _PROXIMO_TURNO_CACHE.update(t=ahora, v=valor)
+    return valor
+
+
 _SOFIA_ARTICULOS_CACHE = {'t': 0.0, 'v': []}
 
 
@@ -5182,6 +5243,11 @@ def api_chat():
     if not historial:
         return jsonify({'error': 'mensaje_vacio'}), 400
     client_ip = request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
+    # Idioma de la página del chat; si es una página vieja que no lo manda, se deduce de la dirección
+    idioma_pagina = str(data.get('idioma') or '')
+    if idioma_pagina not in ('es', 'en', 'ht'):
+        ruta = str(data.get('pagina') or '')
+        idioma_pagina = 'en' if ruta.startswith('/en') else ('ht' if ruta.startswith('/ht') else 'es')
     try:
         texto, cita_ok, botones = chatbot_sofia.responder(
             historial,
@@ -5195,14 +5261,24 @@ def api_chat():
             recordatorio_anual=_sofia_recordatorio_anual,
             articulos=_sofia_articulos(),
             consultar_cita=lambda a: _sofia_consultar_cita(a, client_ip),
+            idioma_pagina=idioma_pagina,
+            proximo_turno=_sofia_proximo_turno(),
         )
     except Exception as e:
         print(f"❌ ERROR /api/chat: {type(e).__name__}: {e}")
         return jsonify({'error': 'ia_error'}), 503
     if not texto:
         botones = []
-        texto = (f'Disculpa, no pude responder eso por aquí. Escríbenos por WhatsApp al '
-                 f'{SITE_PHONE_DISPLAY} y con gusto te ayudamos.')
+        idioma = chatbot_sofia.idioma_esperado(historial, idioma_pagina)
+        if idioma == 'en':
+            texto = (f"Sorry, I couldn't answer that here. Write to us on WhatsApp at "
+                     f"{SITE_PHONE_DISPLAY} and we'll be happy to help.")
+        elif idioma == 'ht':
+            texto = (f"Eskize m, mwen pa t ka reponn sa a isit la. Ekri nou sou WhatsApp nan "
+                     f"{SITE_PHONE_DISPLAY} e n ap ede w ak plezi.")
+        else:
+            texto = (f'Disculpa, no pude responder eso por aquí. Escríbenos por WhatsApp al '
+                     f'{SITE_PHONE_DISPLAY} y con gusto te ayudamos.')
     _sofia_guardar_conversacion(data.get('conv_id'), data.get('pagina'), historial, texto, cita_ok)
     if data.get('formato') != 'negritas':
         # Página vieja (abierta antes de un despliegue): no sabe mostrar **negritas**, se quitan
@@ -5946,6 +6022,7 @@ def admin_horario_citas():
                         slot_minutes = VALUES(slot_minutes)
                 ''', (day, enabled, start, end, slot))
             conn.commit()
+            _vaciar_aviso_agenda()
             flash('Horario de citas guardado. El formulario público ya lo usará.', 'success')
         except Exception as e:
             print(f"❌ Error guardando horario semanal: {e}")
@@ -6043,6 +6120,7 @@ def admin_bloquear_fecha():
                 (inicio.isoformat(), fin.isoformat(), motivo or None, (getattr(current_user, 'email', '') or '')[:255] or None),
             )
             conn.commit()
+            _vaciar_aviso_agenda()
             if inicio == fin:
                 flash(f'Listo: el {_fecha_larga_es(inicio)} ya no aparece disponible para citas.', 'success')
             else:
@@ -6064,6 +6142,7 @@ def admin_desbloquear_fecha(bloqueo_id):
     try:
         conn.execute('DELETE FROM appointment_blocked_dates WHERE id = %s', (bloqueo_id,))
         conn.commit()
+        _vaciar_aviso_agenda()
         flash('Bloqueo quitado: esas fechas vuelven a estar disponibles según el horario semanal.', 'success')
     except Exception as e:
         print(f"❌ Error quitando bloqueo: {e}")
