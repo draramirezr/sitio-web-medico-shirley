@@ -4448,5 +4448,116 @@
         })();
     </script>
     
+    {# ===== Saludo de fiestas (Navidad hasta el 30-dic, Año Nuevo 31-dic al 3-ene). Sale una vez por fase y dispositivo. ===== #}
+    {% set sl = ui_lang if ui_lang in ('es', 'en', 'ht') else 'es' %}
+    {% set saludo_txt = {
+        'es': {'nav_t': '¡Feliz Navidad!', 'nav_m': 'Que esta Navidad llene tu hogar de paz, amor y salud. Gracias por confiar en mí para cuidarte. ¡Felices fiestas!',
+               'ano_t': '¡Feliz Año Nuevo!', 'ano_m': 'Que este nuevo año te traiga salud, paz y muchas razones para sonreír. Gracias por confiar en mí para cuidarte. ¡Feliz 2027!',
+               'btn': 'Gracias, continuar', 'cerrar': 'Cerrar', 'firma_t': 'Ginecóloga y obstetra'},
+        'en': {'nav_t': 'Merry Christmas!', 'nav_m': 'May this Christmas fill your home with peace, love and health. Thank you for trusting me with your care. Happy holidays!',
+               'ano_t': 'Happy New Year!', 'ano_m': 'May this new year bring you health, peace and many reasons to smile. Thank you for trusting me with your care. Happy 2027!',
+               'btn': 'Thank you, continue', 'cerrar': 'Close', 'firma_t': 'Gynecologist and obstetrician'},
+        'ht': {'nav_t': 'Jwaye Nwèl!', 'nav_m': 'Se pou Nwèl sa a ranpli kay ou ak lapè, lanmou ak bon sante. Mèsi paske ou fè m konfyans pou m pran swen ou. Bòn fèt!',
+               'ano_t': 'Bòn Ane!', 'ano_m': 'Se pou nouvo ane sa a pote sante, lapè ak anpil rezon pou w souri. Mèsi paske ou fè m konfyans pou m pran swen ou. Bòn ane 2027!',
+               'btn': 'Mèsi, kontinye', 'cerrar': 'Fèmen', 'firma_t': 'Jinekològ ak obstetrisyen'}
+    }[sl] %}
+    <div id="saludoFiestas" class="saludo-fiestas" role="dialog" aria-modal="true" aria-labelledby="saludoTitulo" hidden
+         data-nav-t="{{ saludo_txt.nav_t }}" data-nav-m="{{ saludo_txt.nav_m }}"
+         data-ano-t="{{ saludo_txt.ano_t }}" data-ano-m="{{ saludo_txt.ano_m }}">
+        <div class="saludo-caja">
+            <button type="button" class="saludo-x" data-cerrar aria-label="{{ saludo_txt.cerrar }}">&times;</button>
+            <div class="saludo-adorno" aria-hidden="true">
+                <svg class="saludo-ic-nav" viewBox="0 0 120 40" width="120" height="40">
+                    <line x1="0" y1="4" x2="120" y2="4" stroke="#CEB0B7" stroke-width="2"/>
+                    <line x1="30" y1="4" x2="30" y2="14" stroke="#ACACAD" stroke-width="1.5"/><circle cx="30" cy="22" r="8" fill="#CEB0B7"/><rect x="27" y="12" width="6" height="4" rx="1" fill="#ACACAD"/>
+                    <line x1="60" y1="4" x2="60" y2="20" stroke="#ACACAD" stroke-width="1.5"/><circle cx="60" cy="29" r="9" fill="#8B5A6B"/><rect x="57" y="18" width="6" height="4" rx="1" fill="#ACACAD"/>
+                    <line x1="90" y1="4" x2="90" y2="12" stroke="#ACACAD" stroke-width="1.5"/><circle cx="90" cy="20" r="7" fill="#DDC3C8"/><rect x="87" y="10" width="6" height="4" rx="1" fill="#ACACAD"/>
+                </svg>
+                <svg class="saludo-ic-ano" viewBox="0 0 120 40" width="120" height="40">
+                    <path d="M60 4 L64 16 L76 20 L64 24 L60 36 L56 24 L44 20 L56 16 Z" fill="#8B5A6B"/>
+                    <path d="M28 12 L30 18 L36 20 L30 22 L28 28 L26 22 L20 20 L26 18 Z" fill="#CEB0B7"/>
+                    <path d="M92 12 L94 18 L100 20 L94 22 L92 28 L90 22 L84 20 L90 18 Z" fill="#CEB0B7"/>
+                </svg>
+            </div>
+            <h2 id="saludoTitulo" class="saludo-titulo"></h2>
+            <p class="saludo-msg"></p>
+            <p class="saludo-firma">{{ 'Dr.' if ui_lang == 'en' else 'Dra.' }} Shirley Ramírez<span>{{ saludo_txt.firma_t }}</span></p>
+            <button type="button" class="saludo-btn" data-cerrar>{{ saludo_txt.btn }}</button>
+        </div>
+    </div>
+    <style>
+        .saludo-fiestas{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(40,40,40,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;transition:opacity .3s ease}
+        .saludo-fiestas[hidden]{display:none}
+        .saludo-fiestas.visible{opacity:1}
+        .saludo-caja{position:relative;width:min(420px,90vw);aspect-ratio:1/1;max-height:92vh;overflow:auto;box-sizing:border-box;padding:28px 30px 26px;border-radius:22px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 0%,#fff 0%,#F2E2E6 70%,#DDC3C8 100%);border:2px solid #CEB0B7;box-shadow:0 20px 60px rgba(107,58,75,.35);transform:scale(.92);transition:transform .3s ease}
+        .saludo-fiestas.visible .saludo-caja{transform:scale(1)}
+        .saludo-x{position:absolute;top:8px;right:12px;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.7);color:#6B3A4B;font-size:26px;line-height:1;cursor:pointer}
+        .saludo-x:hover{background:#fff}
+        .saludo-adorno{line-height:0}
+        .saludo-fiestas .saludo-titulo{margin:4px 0 0;font-family:"Playfair Display","Playfair Display Fallback",Georgia,serif;font-weight:700;font-size:clamp(2rem,8vw,2.7rem);line-height:1.1;color:#8B5A6B !important;-webkit-text-fill-color:#8B5A6B}
+        .saludo-fiestas .saludo-msg{margin:4px 0 0;font-size:1.02rem;line-height:1.55;color:#282828 !important;-webkit-text-fill-color:#282828}
+        .saludo-fiestas .saludo-firma{margin:6px 0 4px;font-family:"Playfair Display","Playfair Display Fallback",Georgia,serif;font-style:italic;font-size:1.1rem;color:#6B3A4B !important;-webkit-text-fill-color:#6B3A4B}
+        .saludo-fiestas .saludo-firma span{display:block;font-family:inherit;font-style:normal;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:#7a7a7b !important;-webkit-text-fill-color:#7a7a7b}
+        .saludo-btn{margin-top:6px;padding:12px 28px;border:0;border-radius:999px;background:linear-gradient(135deg,#8B5A6B,#6B3A4B);color:#fff !important;-webkit-text-fill-color:#fff;font-weight:700;font-size:1rem;cursor:pointer;box-shadow:0 6px 18px rgba(107,58,75,.3)}
+        .saludo-btn:hover{filter:brightness(1.08)}
+        .saludo-btn,.saludo-x{font-family:inherit}
+        .saludo-btn:focus{outline:none}.saludo-btn:focus-visible,.saludo-x:focus-visible{outline:3px solid #CEB0B7;outline-offset:3px}
+        .saludo-fiestas.sacudir .saludo-caja{animation:saludoSacude .35s}
+        @keyframes saludoSacude{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+        @media (max-width:420px){.saludo-caja{padding:24px 20px 20px;aspect-ratio:auto;min-height:min(90vw,420px)}}
+        @media (prefers-reduced-motion:reduce){.saludo-fiestas,.saludo-caja{transition:none}.saludo-fiestas.sacudir .saludo-caja{animation:none}}
+    </style>
+    <script>
+        (function () {
+            var el = document.getElementById('saludoFiestas');
+            if (!el) return;
+            if (/^\/(?:(?:en|ht)\/)?(?:admin|login|cambiar-password|solicitar-recuperacion|cita\/accion|recordatorio\/baja|pagar)/.test(location.pathname)) return;
+            if (/bot|crawl|spider|slurp|lighthouse|headless/i.test(navigator.userAgent)) return;
+            // Hora de República Dominicana (UTC-4, sin horario de verano)
+            var rd = new Date(Date.now() - 4 * 3600 * 1000);
+            var hoy = rd.getUTCFullYear() * 10000 + (rd.getUTCMonth() + 1) * 100 + rd.getUTCDate();
+            var fase = (hoy >= 20261201 && hoy <= 20261230) ? 'nav' : (hoy >= 20261231 && hoy <= 20270103) ? 'ano' : null;
+            if (!fase) return;
+            var clave = 'saludo_fiestas_' + fase + '_2026';
+            try { if (localStorage.getItem(clave)) return; } catch (e) {}
+            el.classList.add('fase-' + fase);
+            el.querySelector('.saludo-ic-' + (fase === 'nav' ? 'ano' : 'nav')).style.display = 'none';
+            el.querySelector('.saludo-titulo').textContent = el.getAttribute('data-' + fase + '-t');
+            el.querySelector('.saludo-msg').textContent = el.getAttribute('data-' + fase + '-m');
+            var overflowPrevio;
+            function cerrar() {
+                try { localStorage.setItem(clave, '1'); } catch (e) {}
+                el.classList.remove('visible');
+                document.documentElement.style.overflow = overflowPrevio || '';
+                document.removeEventListener('keydown', teclas, true);
+                setTimeout(function () { el.hidden = true; }, 300);
+            }
+            function teclas(e) {
+                if (e.key === 'Escape') { e.preventDefault(); cerrar(); return; }
+                if (e.key === 'Tab') { // mantener el foco dentro de la ventana
+                    var b = el.querySelectorAll('button'), f = b[0], u = b[b.length - 1];
+                    if (e.shiftKey && document.activeElement === f) { e.preventDefault(); u.focus(); }
+                    else if (!e.shiftKey && document.activeElement === u) { e.preventDefault(); f.focus(); }
+                }
+            }
+            el.addEventListener('click', function (e) {
+                if (e.target.closest('[data-cerrar]')) { cerrar(); return; }
+                if (e.target === el) { // clic fuera: no cierra, solo avisa con una sacudida
+                    el.classList.remove('sacudir'); void el.offsetWidth; el.classList.add('sacudir');
+                }
+            });
+            function mostrar() {
+                overflowPrevio = document.documentElement.style.overflow;
+                document.documentElement.style.overflow = 'hidden';
+                el.hidden = false;
+                requestAnimationFrame(function () { el.classList.add('visible'); });
+                document.addEventListener('keydown', teclas, true);
+                setTimeout(function () { var b = el.querySelector('.saludo-btn'); if (b) b.focus({ preventScroll: true }); }, 50);
+            }
+            if (document.readyState === 'complete') setTimeout(mostrar, 600);
+            else window.addEventListener('load', function () { setTimeout(mostrar, 600); });
+        })();
+    </script>
+
 </body>
 </html>
